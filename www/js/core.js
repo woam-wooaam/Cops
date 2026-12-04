@@ -255,11 +255,12 @@ addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
   const rep=keys[e.code];keys[e.code]=true;G.initAudio();if(rep)return;
   if(G.split){ // J1 : ZQSD + F tir, G spécial, H transformer, T mine · J2 : flèches + L tir, K spécial, J transformer, I mine
-    const m={KeyG:['special',0],KeyH:['transform',0],KeyT:['heavy',0],KeyK:['special',1],KeyJ:['transform',1],KeyI:['heavy',1]}[e.code];
+    const m={KeyG:['special',0],KeyH:['transform',0],KeyT:['heavy',0],KeyY:['tab',0],KeyK:['special',1],KeyJ:['transform',1],KeyI:['heavy',1],KeyO:['tab',1]}[e.code];
     if(m)act(m[0],m[1]);if(e.code==='Escape'||e.code==='KeyP')act('pause');if(e.code.startsWith('Arrow'))e.preventDefault();return;}
   if(e.code==='Space'){act('special');e.preventDefault();}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyE')act('transform');
   if(e.code==='KeyF'||e.code==='KeyR')act('heavy');
+  if(e.code==='KeyU')act('tab');
   if(e.code==='Escape'||e.code==='KeyP')act('pause');
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
@@ -280,7 +281,7 @@ const dz=v=>Math.abs(v)<0.18?0:v;
 G.pollPads=function(){
   for(let i=0;i<2;i++){const p=pad(i);if(!p)continue;const who=G.split?i:0;if(!G.split&&i>0)break;
     const b=p.buttons.map(x=>x.pressed),prev=padPrev[i];
-    const map={0:'special',1:'transform',2:'heavy',9:'pause',12:'buy:tank',15:'buy:gun',13:'buy:dread',14:'buy:fort',4:'lane:-1',5:'lane:1'};
+    const map={0:'special',1:'transform',2:'heavy',3:'tab',9:'pause',12:'buy:tank',15:'buy:gun',13:'buy:dread',14:'buy:fort',4:'lane:-1',5:'lane:1'};
     for(const k in map)if(b[k]&&!prev[k])act(map[k],who);
     padPrev[i]=b;}
 };

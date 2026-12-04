@@ -34,16 +34,17 @@ G.toMenu=function(){
 G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
 G.btn('btnLan',()=>G.Lobby.open());
 const soloMap=G.mapPicker('soloMaps','cops_map_solo');
+const upgOn=G.optToggle('optSolo');G.optToggle('optSplit');
 G.btn('btnSolo',()=>{$('menu').style.display='none';$('soloOv').style.display='flex';
   const last=G.store.get('cops_diff','normal');document.querySelectorAll('#soloOv [data-d]').forEach(b=>b.style.outline=b.dataset.d===last?'3px solid #fff':'');});
 document.querySelectorAll('#soloOv [data-d]').forEach(b=>G.btn(b.id,()=>{
   const d=b.dataset.d;G.store.set('cops_diff',d);$('soloOv').style.display='none';
-  G.Assault.start('solo',G.store.get('cops_name','Pilote'),'Capitaine Orage',d,soloMap(),[G.loadout(0),null]);}));
+  G.Assault.start('solo',G.store.get('cops_name','Pilote'),'Capitaine Orage',d,soloMap(),[G.loadout(0),null],{upg:upgOn()});}));
 G.btn('btnSoloBack',()=>{$('soloOv').style.display='none';G.toMenu();});
 G.loadoutPicker('soloLoad',0);G.loadoutPicker('lanLoad',0);G.loadoutPicker('splitLoad0',0,'J1 · BLEU');G.loadoutPicker('splitLoad1',1,'J2 · ROUGE');
 const splitMap=G.mapPicker('splitMaps','cops_map_split');
 G.btn('btnSplit',()=>{$('menu').style.display='none';$('splitOv').style.display='flex';});
-G.btn('btnSplitGo',()=>{$('splitOv').style.display='none';G.Assault.start('local','J1','J2',null,splitMap(),[G.loadout(0),G.loadout(1)]);});
+G.btn('btnSplitGo',()=>{$('splitOv').style.display='none';G.Assault.start('local','J1','J2',null,splitMap(),[G.loadout(0),G.loadout(1)],{upg:upgOn()});});
 G.btn('btnSplitBack',()=>{$('splitOv').style.display='none';G.toMenu();});
 function fullscreen(){
   try{const d=document.documentElement;if(!G.Net.isNative&&d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().catch(()=>{});}catch(e){}

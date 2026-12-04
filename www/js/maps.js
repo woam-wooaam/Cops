@@ -146,6 +146,11 @@ G.loadoutPicker=function(boxId,slot,title){
   box.querySelectorAll('.ldb').forEach(b=>b.addEventListener('click',()=>{G.store.set('cops_'+b.dataset.k+'_'+slot,b.dataset.v);sync();}));
   sync();
 };
+G.optToggle=function(id,onChange){
+  const b=$(id),get=()=>G.store.get('cops_upg','1')==='1',sync=()=>{b.textContent='AMÉLIORATIONS : '+(get()?'OUI':'NON');b.classList.toggle('on',get());};
+  b.addEventListener('click',()=>{G.store.set('cops_upg',get()?'0':'1');document.querySelectorAll('.opt').forEach(x=>x.dispatchEvent(new Event('sync')));if(onChange)onChange(get());});
+  b.addEventListener('sync',sync);sync();return get;
+};
 G.mapPicker=function(boxId,key,onChange){
   const box=$(boxId);const cur=()=>G.Maps[G.store.get(key,'secteur')]?G.store.get(key,'secteur'):'secteur';
   box.innerHTML=G.Maps.list.map(m=>`<button class="mapb" data-m="${m.id}"><b>${m.name}</b>${m.desc}</button>`).join('');
