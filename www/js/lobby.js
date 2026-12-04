@@ -1,0 +1,100 @@
+'use strict';
+/* Salons en réseau local : créer, lister, rejoindre, lancer. */
+(function(){
+const {$}=G;
+const PORT=47800;
+const L={mode:null,opp:null,hostName:'',rooms:new Map(),listT:null,joinTimer:null};
+const pseudo=$('pseudo');
+pseudo.value=G.store.get('cops_name','')||('Pilote-'+Math.floor(100+Math.random()*900));
+pseudo.addEventListener('change',()=>{pseudo.value=pseudo.value.trim().slice(0,16)||'Pilote';G.store.set('cops_name',pseudo.value);});
+const myName=()=>(pseudo.value.trim().slice(0,16)||'Pilote');
+function show(id){['lanHome','lanHost','lanJoin'].forEach(s=>$(s).style.display=s===id?'block':'none');}
+function err(t){$('lanErr').textContent=t||'';}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+G.Lobby={
+  open(){
+    $('menu').style.display='none';$('lanOv').style.display='flex';show('lanHome');err('');
+    $('lanMode').textContent=G.Net.isNative?'Les deux téléphones doivent être sur le même wifi (ou l\'un en point d\'accès).':'Mode test navigateur : ouvre ce jeu dans un deuxième onglet pour jouer contre toi-même.';
+    startDiscovery();
+  },
+  close(){stopDiscovery();$('lanOv').style.display='none';},
+  backToRoom(){ // après une partie, l'invité attend la revanche
+  }
+};
+function startDiscovery(){
+  L.rooms.clear();renderRooms();
+  G.Net.discover(r=>{L.rooms.set(r.ip+':'+r.port,Object.assign({seen:performance.now()},r));}).catch(e=>err(e.message||String(e)));
+  clearInterval(L.listT);L.listT=setInterval(renderRooms,1000);
+}
+function stopDiscovery(){clearInterval(L.listT);L.listT=null;G.Net.stopDiscover();}
+function renderRooms(){
+  const now=performance.now(),list=$('rooms');
+  for(const[k,r]of L.rooms)if(now-r.seen>3500)L.rooms.delete(k);
+  if(!L.rooms.size){list.innerHTML='<div class="empty">Recherche des salons…</div>';return;}
+  list.innerHTML=[...L.rooms.values()].map(r=>{
+    const full=r.n>=2,bad=r.v&&r.v!==G.Net.PROTO;
+    return `<button class="room${full||bad?' off':''}" data-k="${esc(r.ip+':'+r.port)}"><b>${esc(r.name)}</b><span>${bad?'version différente':full?'complet':'1 / 2 joueurs'}</span></button>`;}).join('');
+  list.querySelectorAll('.room').forEach(b=>b.addEventListener('click',()=>{const r=L.rooms.get(b.dataset.k);if(r&&!b.classList.contains('off'))join(r.ip,r.port,r.name);}));
+}
+async function host(){
+  err('');stopDiscovery();
+  try{
+    const res=await G.Net.host(myName());
+    L.mode='host';L.opp=null;show('lanHost');
+    $('hostName').textContent=myName();
+    $('hostIp').textContent=G.Net.isNative?`Adresse : ${res.ip||'?'} — port ${res.port}`:'Salon visible dans les autres onglets';
+    updateHost();
+  }catch(e){err(e.message||String(e));startDiscovery();}
+}
+function updateHost(){
+  $('hostStatus').innerHTML=L.opp?`<b>${esc(L.opp.name)}</b> a rejoint le salon.`:'En attente d\'un adversaire…';
+  $('btnLaunch').classList.toggle('off',!L.opp);
+}
+async function join(ip,port,name){
+  err('');stopDiscovery();$('joinStatus').textContent='Connexion…';show('lanJoin');
+  try{
+    await G.Net.join(ip,port);
+    L.mode='client';L.hostName=name||ip;
+    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO});
+    clearTimeout(L.joinTimer);L.joinTimer=setTimeout(()=>{if(L.mode==='client'&&!L.welcomed){fail('L\'hôte ne répond pas.');}},5000);
+    L.welcomed=false;
+  }catch(e){fail(e.message||String(e));}
+}
+function fail(msg){L.mode=null;G.Net.close();show('lanHome');err(msg);startDiscovery();}
+function leaveLobby(){L.mode=null;L.opp=null;G.Net.close();}
+
+G.Net.on('peerJoined',ev=>{});
+G.Net.on('message',({from,msg})=>{
+  if(L.mode==='host'){
+    if(msg.t==='hello'){
+      if(L.opp&&L.opp.id!==from){G.Net.send({t:'full'},from);setTimeout(()=>G.Net.kick(from),300);return;}
+      if(msg.v!==G.Net.PROTO){G.Net.send({t:'bad'},from);setTimeout(()=>G.Net.kick(from),300);return;}
+      L.opp={id:from,name:String(msg.name||'Adversaire').slice(0,16)};
+      G.Net.send({t:'welcome',name:myName()},from);updateHost();G.sfx.capture();
+    }
+  }else if(L.mode==='client'){
+    if(msg.t==='welcome'){L.welcomed=true;clearTimeout(L.joinTimer);L.hostName=String(msg.name||L.hostName).slice(0,16);$('joinStatus').innerHTML=`Connecté au salon de <b>${esc(L.hostName)}</b>.<br>En attente du lancement…`;G.sfx.capture();}
+    else if(msg.t==='full')fail('Ce salon est complet.');
+    else if(msg.t==='bad')fail('Versions différentes : mettez les deux téléphones à jour.');
+    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName);}
+  }
+});
+G.Net.on('peerLeft',ev=>{
+  if(L.mode==='host'&&L.opp&&ev.id===L.opp.id){
+    L.opp=null;
+    if(G.Assault.state==='off')updateHost();
+  }else if(L.mode==='client'&&G.Assault.state==='off'){fail('L\'hôte a fermé le salon.');}
+});
+G.btn('btnHost',()=>host());
+G.btn('btnJoinIp',()=>{const ip=$('joinIp').value.trim();if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){err('Adresse IP invalide (ex. 192.168.1.23).');return;}join(ip,PORT,ip);});
+G.btn('btnLaunch',()=>{
+  if(!L.opp)return;
+  G.Net.send({t:'start'},L.opp.id);G.Lobby.close();
+  G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name);
+});
+G.btn('btnHostCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
+G.btn('btnJoinCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
+G.btn('btnLanBack',()=>{leaveLobby();G.Lobby.close();G.toMenu();});
+G.lobbyReset=()=>{L.mode=null;L.opp=null;};
+})();

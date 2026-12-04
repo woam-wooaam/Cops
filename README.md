@@ -1,0 +1,34 @@
+# Cops — Patrol-X 2098
+
+Jeu de robot policier en 3D low-poly inspiré de Future Cop: L.A.P.D. (PS1), pour Android.
+
+- **Missions** (solo) : détruire les 4 générateurs du gang puis la méga-unité Goliath.
+- **Assaut LAN** (1 contre 1 en wifi local) : créer ou rejoindre un salon, capturer les tourelles, acheter des unités (hovertank, dreadnought, gunship, forteresse volante, avant-poste) et faire entrer un tank dans la base adverse.
+
+## Installation et mises à jour
+
+Chaque envoi sur `main` compile un APK signé et publie une Release `build-N`.
+Au démarrage, l'application compare sa version à la dernière Release et propose de l'installer.
+
+Première installation : télécharger l'APK de la dernière Release depuis le téléphone et l'ouvrir.
+
+## Signature
+
+La clé `android/keystore/cops.p12` est chiffrée. Son mot de passe doit être enregistré dans le secret
+GitHub Actions `KEYSTORE_PASSWORD`. Sans ce secret, le build produit un APK non signé et ne publie pas de Release.
+**Ne jamais changer de clé** : Android refuserait d'installer les mises à jour par-dessus l'ancienne version.
+
+## Structure
+
+- `www/` : le jeu (HTML + JavaScript, Three.js r128)
+  - `js/core.js` moteur, contrôles, robot · `js/missions.js` mode solo · `js/assault.js` mode Assaut
+  - `js/net.js` réseau (plugin natif, ou simulation entre onglets dans un navigateur) · `js/lobby.js` salons · `js/updater.js` mises à jour
+- `android/` : projet Capacitor ; plugins natifs `LanPlugin.java` (TCP + annonces UDP, ports 47800/47801) et `UpdaterPlugin.java`
+- `.github/workflows/build.yml` : compilation et publication
+
+## Tester dans un navigateur
+
+```
+cd www && python3 -m http.server 8000
+```
+Ouvrir deux onglets sur http://localhost:8000 : le mode Assaut LAN fonctionne entre onglets.
