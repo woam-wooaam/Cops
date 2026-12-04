@@ -1,0 +1,16 @@
+{
+  "name": "cops",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Patrol-X 2098 — jeu de robot policier avec mode Assaut en wifi local",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/core": "6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1"
+  }
+}

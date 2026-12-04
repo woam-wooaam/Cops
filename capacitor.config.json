@@ -1,0 +1,9 @@
+{
+  "appId": "com.woam.cops",
+  "appName": "Cops",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#150c2a"
+  }
+}

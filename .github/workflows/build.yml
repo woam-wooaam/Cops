@@ -1,0 +1,73 @@
+name: Build APK
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Copie du jeu dans le projet Android
+        run: |
+          echo "{\"versionCode\":${VERSION_CODE},\"commit\":\"${GITHUB_SHA::7}\"}" > www/build.json
+          npx cap sync android
+
+      - name: Compilation de l'APK
+        working-directory: android
+        env:
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$PASS" ]; then
+            export KEYSTORE_FILE="$PWD/keystore/cops.p12" KEYSTORE_PASSWORD="$PASS" KEY_PASSWORD="$PASS" KEY_ALIAS=cops
+            ./gradlew assembleRelease --no-daemon --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/cops-${VERSION_CODE}.apk"
+          else
+            echo "::warning::Secret KEYSTORE_PASSWORD absent : APK non signé (test de compilation seulement)."
+            ./gradlew assembleRelease --no-daemon --stacktrace
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/cops-${VERSION_CODE}.apk"
+            echo "UNSIGNED=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cops-${{ env.VERSION_CODE }}
+          path: cops-${{ env.VERSION_CODE }}.apk
+
+      - name: Publication de la Release
+        if: github.ref == 'refs/heads/main' && env.UNSIGNED != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MSG=$(git log -1 --pretty=%B)
+          printf "Version 1.0.%s\n\n%s\n" "$VERSION_CODE" "$MSG" > notes.md
+          gh release create "build-${VERSION_CODE}" "cops-${VERSION_CODE}.apk" \
+            --title "Cops 1.0.${VERSION_CODE}" --notes-file notes.md --latest
