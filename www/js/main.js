@@ -27,12 +27,18 @@ G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('menu').style.display='flex';
+  $('lanOv').style.display='none';$('soloOv').style.display='none';$('menu').style.display='flex';
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };
 G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
 G.btn('btnLan',()=>G.Lobby.open());
+G.btn('btnSolo',()=>{$('menu').style.display='none';$('soloOv').style.display='flex';
+  const last=G.store.get('cops_diff','normal');document.querySelectorAll('#soloOv [data-d]').forEach(b=>b.style.outline=b.dataset.d===last?'3px solid #fff':'');});
+document.querySelectorAll('#soloOv [data-d]').forEach(b=>G.btn(b.id,()=>{
+  const d=b.dataset.d;G.store.set('cops_diff',d);$('soloOv').style.display='none';
+  G.Assault.start('solo',G.store.get('cops_name','Pilote'),'Capitaine Orage',d);}));
+G.btn('btnSoloBack',()=>{$('soloOv').style.display='none';G.toMenu();});
 function fullscreen(){
   try{const d=document.documentElement;if(!G.Net.isNative&&d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().catch(()=>{});}catch(e){}
   try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(e){}

@@ -93,14 +93,17 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:no
 
 <style>
 .ov{position:fixed;inset:0;z-index:20;display:flex;background:radial-gradient(ellipse at center,rgba(20,8,50,.55),rgba(0,0,0,.85));padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));overflow:auto}
-.panel{max-width:600px;width:100%;text-align:center;margin:auto}
+.panel{max-width:700px;width:100%;text-align:center;margin:auto}
 .logo{font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(34px,8vw,64px);line-height:1;color:#fff;letter-spacing:2px;text-shadow:0 0 8px #2a8cff,0 0 24px #2a8cff,4px 4px 0 #ff2bd6}
 .sub{font-family:Orbitron,sans-serif;font-size:clamp(12px,2.4vw,15px);color:#ffe060;margin:8px 0 14px;text-shadow:0 0 6px #ff8a00}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 auto 12px;max-width:520px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 auto 12px;max-width:680px}
 .mode{border:2px solid #9fd8ff;background:rgba(10,20,50,.7);color:#fff;padding:12px;min-height:96px;text-align:left;cursor:pointer;box-shadow:0 0 12px rgba(60,160,255,.35)}
 .mode b{display:block;font:900 18px Orbitron,sans-serif;color:#ffe060;margin-bottom:4px}
 .mode span{font-size:13px;color:#cfe6ff;line-height:1.35}
 .mode.lan{border-color:#ff5a8a;box-shadow:0 0 12px rgba(255,60,120,.35)}
+.mode.solo{border-color:#ffb040;box-shadow:0 0 12px rgba(255,160,40,.35)}
+.diffs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:600px;margin:10px auto}
+.diffs .mode{text-align:center}
 details.help{font-size:13px;color:#9fd8ff;max-width:520px;margin:0 auto;text-align:left}
 details.help summary{cursor:pointer;text-align:center;padding:6px}
 details.help p{margin:4px 0;color:#cfe6ff}
@@ -126,7 +129,7 @@ input.txt:focus{outline:2px solid #ffe060}
 #lanErr{color:#ff8a9a;font-size:14px;min-height:18px}
 #hostStatus,#joinStatus{font-size:16px;line-height:1.6;margin:12px 0;color:#cfe6ff}
 @media (max-height:440px){.logo{font-size:40px}.sub{margin:4px 0 8px}.mode{min-height:80px;padding:8px}.go{padding:9px 20px;font-size:16px}}
-@media (max-width:520px){.modes{grid-template-columns:1fr}}
+@media (max-width:600px){.modes,.diffs{grid-template-columns:1fr}}
 </style>
 <div class="ov" id="menu"><div class="panel">
   <div class="logo">PATROL-X</div>
@@ -134,12 +137,13 @@ input.txt:focus{outline:2px solid #ffe060}
   <div id="updBanner"><span id="updTxt"></span><button id="btnUpd">INSTALLER</button></div>
   <div class="modes">
     <button class="mode" id="btnMissions"><b>MISSIONS</b><span>Solo : détruis les 4 générateurs du gang puis la méga-unité Goliath.</span></button>
-    <button class="mode lan" id="btnLan"><b>ASSAUT LAN</b><span>1 contre 1 en wifi : capture les tourelles, achète des unités, envahis la base adverse.</span></button>
+    <button class="mode solo" id="btnSolo"><b>ASSAUT SOLO</b><span>1 contre 1 face au robot Capitaine Orage.</span></button>
+    <button class="mode lan" id="btnLan"><b>ASSAUT LAN</b><span>1 contre 1 en wifi contre un ami.</span></button>
   </div>
   <details class="help"><summary>Commandes et règles</summary>
     <p><b>Pouce gauche</b> : déplacer · <b>pouce droit</b> : viser et tirer (visée assistée).</p>
     <p><b>MISSILES</b> (robot) : salve à tête chercheuse · <b>TURBO</b> (hovercar) : charge qui écrase les unités. La hovercar va 2× plus vite mais encaisse plus.</p>
-    <p><b>Assaut</b> : détruis une tourelle neutre ou ennemie pour la capturer. Les points servent à acheter des unités dans ta base ou un avant-poste. Les tanks suivent la voie choisie (G, C, D). Le premier tank qui entre dans la base adverse gagne la partie.</p>
+    <p><b>Assaut</b> (solo contre le robot ou en wifi) : détruis une tourelle neutre ou ennemie pour la capturer. Les points servent à acheter des unités dans ta base ou un avant-poste. Les tanks suivent la voie choisie (G, C, D). Le premier tank qui entre dans la base adverse gagne la partie.</p>
     <p><b>Clavier</b> : ZQSD / flèches, souris pour viser, Espace spécial, Maj ou E transformer, Échap pause.</p>
   </details>
   <div class="hi" id="hiTxt"></div>
@@ -171,6 +175,16 @@ input.txt:focus{outline:2px solid #ffe060}
   </div>
 </div></div>
 
+<div class="ov" id="soloOv" style="display:none"><div class="panel">
+  <div class="h2">ASSAUT SOLO</div>
+  <div class="note">Affronte le Capitaine Orage : il capture les tourelles, achète ses unités et attaque ta base.</div>
+  <div class="diffs">
+    <button class="mode" data-d="facile" id="dFacile"><b>FACILE</b><span>Tir imprécis, peu d'unités.</span></button>
+    <button class="mode solo" data-d="normal" id="dNormal"><b>NORMAL</b><span>Un adversaire équilibré.</span></button>
+    <button class="mode lan" data-d="difficile" id="dDiff"><b>DIFFICILE</b><span>Précis, agressif, plus riche.</span></button>
+  </div>
+  <div class="row"><button class="go alt" id="btnSoloBack">◀ MENU</button></div>
+</div></div>
 <div class="ov" id="pauseOv" style="display:none"><div class="panel"><div class="big" style="color:#9fd8ff;text-shadow:0 0 12px #2a8cff">PAUSE</div><div class="note" id="pauseNote"></div><button class="go" id="btnResume">▶ REPRENDRE</button><button class="go alt" id="btnQuit">QUITTER</button></div></div>
 <div class="ov" id="endOv" style="display:none"><div class="panel"><div class="big" id="endTitle"></div><div class="stats" id="endStats"></div><div id="endBtns"></div></div></div>
 

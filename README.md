@@ -3,6 +3,7 @@
 Jeu de robot policier en 3D low-poly inspiré de Future Cop: L.A.P.D. (PS1), pour Android.
 
 - **Missions** (solo) : détruire les 4 générateurs du gang puis la méga-unité Goliath.
+- **Assaut solo** : 1 contre 1 face au robot « Capitaine Orage » (facile, normal, difficile).
 - **Assaut LAN** (1 contre 1 en wifi local) : créer ou rejoindre un salon, capturer les tourelles, acheter des unités (hovertank, dreadnought, gunship, forteresse volante, avant-poste) et faire entrer un tank dans la base adverse.
 
 ## Installation et mises à jour

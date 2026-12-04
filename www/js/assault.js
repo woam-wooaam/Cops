@@ -14,6 +14,7 @@ const ST={tank:{hp:120,sp:7,r:2.2,range:26,cd:2.0,dmg:12,reward:6,air:0},
           fort:{hp:600,sp:6,r:4.5,range:42,cd:1.6,dmg:7,reward:20,air:11}};
 const MAXU=8,SNAP=1/15,SEND=1/20;
 const sgn=t=>t===0?1:-1;
+const auth=()=>role!=='client';
 const inBase=(t,x,z,m)=>{m=m||0;const s=sgn(t),z0=s>0?101:-123,z1=s>0?123:-101;return x>-17-m&&x<17+m&&z>z0-m&&z<z1+m;};
 const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
 const TPOS=(()=>{const h=[[-55,-25],[0,-28],[55,-72],[-27,-50]];return h.concat(h.map(([x,z])=>[-x,-z])).concat([[0,0]]).map(([x,z])=>({x,z,base:false,team:-1}))
@@ -207,7 +208,7 @@ function hitTest(b){
   return null;
 }
 function updateBullets(dt){
-  const host=role==='host';
+  const host=auth();
   for(let i=bullets.length-1;i>=0;i--){
     const b=bullets[i];
     if(b.kind==='m'){
@@ -257,7 +258,7 @@ function announce(code,team,extra){
 /* ---------- logique hôte ---------- */
 function hurt(e,d,by){
   if(e.kind==='p'){
-    if(!e.alive||e.inv>0)return;e.hp-=d*(e.mode==='car'?1.25:1);
+    if(!e.alive||e.inv>0)return;if(role==='solo'&&by===1)d*=diff.dmg;e.hp-=d*(e.mode==='car'?1.25:1);
     if(e.hp<=0){e.hp=0;e.alive=false;respawnT[e.team]=5;if(by>=0&&by!==e.team)points[by]+=25;boom(e.pos.x,2,e.pos.z,3.2);announce('kill',e.team);}
     return;}
   if(e.kind==='u'){
@@ -290,11 +291,14 @@ function buy(team,what,laneIdx){
     points[team]-=COST.outpost;setOutpost(pad,team,pad.maxHp);announce('out',team);return;}
   if(!at||!(what in ST)||points[team]<COST[what]){announce('nop',team);return;}
   if(units.filter(u=>!u.dead&&u.team===team).length>=MAXU){announce('nop',team,'max');return;}
+  spawnUnit(team,what,laneIdx,at);
+}
+function spawnUnit(team,what,laneIdx,at){
   points[team]-=COST[what];
-  const s=sgn(team);let x,z,laneX=LANES[laneIdx]!==undefined?LANES[laneIdx]:0;
-  if(at.where==='out'){x=at.o.pos.x;z=at.o.pos.z-6*s;laneX=at.o.pos.x;}else{x=0;z=(ST[what].air?110:96)*s;}
+  const s=sgn(team),out=!!(at&&at.where==='out');let x,z,laneX=LANES[laneIdx]!==undefined?LANES[laneIdx]:0;
+  if(out){x=at.o.pos.x;z=at.o.pos.z-6*s;laneX=at.o.pos.x;}else{x=0;z=(ST[what].air?110:96)*s;}
   const u=makeUnit(nextUnitId++,what,team,x,z);
-  if(!ST[what].air){u.wp=pathFor(team,laneX,at.where==='out');}
+  if(!ST[what].air){u.wp=pathFor(team,laneX,out);}
   units.push(u);announce('buy',team,what);announce('ebuy',team,what);
 }
 function updateUnitsHost(dt){
@@ -360,8 +364,116 @@ function updateTurretsHost(dt){
 }
 function finish(team){
   if(state!=='play')return;winner=team;state='end';
-  G.Net.send({t:'end',w:team});showEnd();
+  if(role==='host')G.Net.send({t:'end',w:team});showEnd();
 }
+
+
+/* ---------- robot adverse (mode solo) : « Capitaine Orage » ---------- */
+const DIFF={facile:{name:'FACILE',err:0.3,react:0.6,buy:13,maxU:3,inc:0.6,miss:0.25,strafe:0.5,dmg:0.6,first:25,dread:false},
+            normal:{name:'NORMAL',err:0.14,react:0.35,buy:7,maxU:6,inc:1,miss:0.6,strafe:0.8,dmg:1,first:10,dread:true},
+            difficile:{name:'DIFFICILE',err:0.05,react:0.2,buy:4.5,maxU:8,inc:1.3,miss:1,strafe:1,dmg:1.15,first:4,dread:true}};
+let diffKey='normal',diff=DIFF.normal;
+// graphe des routes : 3 voies × 5 routes + entrées des bases
+const NODES=[],ADJ=[],NEXT=[],DIST=[];
+(function(){
+  const zs=[-93,-50,0,50,93];
+  LANES.forEach(x=>zs.forEach(z=>NODES.push({x,z})));NODES.push({x:0,z:108},{x:0,z:-108});
+  NODES.forEach(()=>ADJ.push([]));
+  const idx=(x,z)=>NODES.findIndex(n=>n.x===x&&n.z===z);
+  const link=(a,b)=>{const d=Math.hypot(NODES[a].x-NODES[b].x,NODES[a].z-NODES[b].z);ADJ[a].push([b,d]);ADJ[b].push([a,d]);};
+  LANES.forEach(x=>{for(let i=0;i<zs.length-1;i++)link(idx(x,zs[i]),idx(x,zs[i+1]));});
+  zs.forEach(z=>{for(let j=0;j<LANES.length-1;j++)link(idx(LANES[j],z),idx(LANES[j+1],z));});
+  link(idx(0,93),idx(0,108));link(idx(0,-93),idx(0,-108));
+  const n=NODES.length;for(let i=0;i<n;i++){NEXT.push(new Array(n).fill(-1));DIST.push(new Array(n).fill(Infinity));}
+  for(let t=0;t<n;t++){ // Dijkstra depuis chaque cible : prev[v] = prochain nœud de v vers t
+    const dist=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);dist[t]=0;
+    for(let k=0;k<n;k++){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&(u<0||dist[i]<dist[u]))u=i;if(u<0||dist[u]===Infinity)break;done[u]=true;
+      for(const[v,w]of ADJ[u])if(dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u;}}
+    for(let v=0;v<n;v++){NEXT[v][t]=prev[v];DIST[v][t]=dist[v];}
+  }
+})();
+function nearestNodes(x,z,k){return NODES.map((n,i)=>[i,Math.hypot(n.x-x,n.z-z)]).sort((a,b)=>a[1]-b[1]).slice(0,k);}
+function waypoint(px,pz,gx,gz){
+  if(Math.hypot(gx-px,gz-pz)<20)return {x:gx,z:gz};
+  const T=nearestNodes(gx,gz,1)[0][0];
+  let S=-1,best=Infinity;for(const[i,d]of nearestNodes(px,pz,3)){const c=d+DIST[i][T];if(c<best){best=c;S=i;}}
+  if(Math.hypot(NODES[S].x-px,NODES[S].z-pz)<6){if(S===T)return {x:gx,z:gz};return NODES[NEXT[S][T]];}
+  return NODES[S];
+}
+const bot={};
+function botReset(){Object.assign(bot,{state:'',goal:{x:0,z:-90},tgt:null,decT:0,errA:0,errT:0,transCd:2,buyT:diff.first,stuckT:0,stuckA:0,checkT:1,lastX:0,lastZ:-108,side:1,sideT:1});}
+const alive=e=>e&&(e.kind==='p'?e.alive:e.kind==='t'?e.alive:e.kind==='o'?e.owner>=0:!e.dead);
+function botThink(){
+  const p=pilots[1],foes=hostileTo(1),near=(e,r)=>Math.hypot(e.pos.x-p.pos.x,e.pos.z-p.pos.z)<r;
+  // 1. repli pour se soigner
+  if(p.hp<p.maxHp*0.35||(bot.state==='retreat'&&p.hp<p.maxHp*0.9)){bot.state='retreat';bot.goal={x:0,z:-110};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,26);return;}
+  // 2. défense de la base
+  const threat=foes.filter(e=>(e.kind==='u'||e.kind==='p')&&Math.hypot(e.pos.x,e.pos.z+108)<48);
+  if(threat.length){bot.state='defend';bot.tgt=nearestIn(threat,p.pos.x,p.pos.z,999);bot.goal={x:bot.tgt.pos.x,z:bot.tgt.pos.z};return;}
+  // 3. duel contre le joueur s'il est proche
+  const ep=pilots[0];
+  if(ep.alive&&near(ep,30)){bot.state='duel';bot.tgt=ep;bot.goal={x:ep.pos.x,z:ep.pos.z};return;}
+  // 4. avant-poste
+  const pad=outposts.filter(o=>o.owner<0).sort((a,b)=>Math.hypot(a.pos.x-p.pos.x,a.pos.z-p.pos.z)-Math.hypot(b.pos.x-p.pos.x,b.pos.z-p.pos.z))[0];
+  if(pad&&points[1]>=COST.outpost+10&&(bot.state==='outpost'||Math.random()<0.5)){bot.state='outpost';bot.goal={x:pad.pos.x,z:pad.pos.z};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,28);return;}
+  // 5. capture de la tourelle la plus proche
+  const caps=turrets.filter(t=>t.alive&&t.owner!==1&&!t.base).sort((a,b)=>Math.hypot(a.pos.x-p.pos.x,a.pos.z-p.pos.z)-Math.hypot(b.pos.x-p.pos.x,b.pos.z-p.pos.z));
+  if(caps.length&&Math.hypot(caps[0].pos.x-p.pos.x,caps[0].pos.z-p.pos.z)<95){bot.state='capture';bot.tgt=caps[0];bot.goal={x:caps[0].pos.x,z:caps[0].pos.z};return;}
+  // 6. offensive : accompagner le tank le plus avancé, sinon attaquer la base bleue
+  const lead=units.filter(u=>!u.dead&&u.team===1&&!ST[u.type].air).sort((a,b)=>b.pos.z-a.pos.z)[0];
+  bot.state='push';bot.goal=lead?{x:lead.pos.x,z:lead.pos.z-6}:{x:0,z:88};
+  bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,34);
+}
+function botBuy(dt){
+  bot.buyT-=dt;if(bot.buyT>0)return;bot.buyT=diff.buy*R(0.8,1.25);
+  const mine=units.filter(u=>!u.dead&&u.team===1);if(mine.length>=diff.maxU)return;
+  const pts=points[1],air=mine.filter(u=>ST[u.type].air).length;
+  const threat=units.some(u=>!u.dead&&u.team===0&&Math.hypot(u.pos.x,u.pos.z+108)<65)||(pilots[0].alive&&inBase(1,pilots[0].pos.x,pilots[0].pos.z,20));
+  let what=null;
+  if(threat&&air<2)what=pts>=COST.fort&&Math.random()<0.4?'fort':pts>=COST.gun?'gun':null;
+  else if(diff.dread&&pts>=COST.dread&&Math.random()<0.35)what='dread';
+  else if(pts>=COST.tank&&!(diffKey==='difficile'&&pts<COST.dread&&Math.random()<0.3))what='tank';
+  else if(pts>=COST.gun&&air<1&&Math.random()<0.3)what='gun';
+  if(!what)return;
+  // voie : celle où le joueur a le moins de tourelles
+  const score=LANES.map(x=>turrets.filter(t=>t.alive&&t.owner===0&&Math.abs(t.pos.x-x)<20).length+Math.random()*1.5);
+  spawnUnit(1,what,score.indexOf(Math.min(...score)),null);
+}
+function botUpdate(dt){
+  const p=pilots[1];
+  if(!p.alive)return;
+  botBuy(dt);
+  bot.decT-=dt;if(bot.decT<=0){bot.decT=diff.react;botThink();}
+  if(bot.tgt&&!alive(bot.tgt))bot.tgt=null;
+  if(bot.state==='outpost'){const pad=padAt(p);if(pad&&points[1]>=COST.outpost)buy(1,'outpost');}
+  const tg=bot.tgt,gx=bot.goal.x,gz=bot.goal.z,dist=Math.hypot(gx-p.pos.x,gz-p.pos.z);
+  let mx=0,mz=0;
+  const td=tg?Math.hypot(tg.pos.x-p.pos.x,tg.pos.z-p.pos.z):999;
+  bot.losT=(bot.losT||0)-dt;if(bot.losT<=0){bot.losT=0.15;bot.los=tg?clearShot(p.pos.x,p.pos.z,tg.pos.x,tg.pos.z):false;}
+  if(tg&&td<30&&bot.los&&bot.state!=='retreat'){
+    const ux=(tg.pos.x-p.pos.x)/td,uz=(tg.pos.z-p.pos.z)/td,want=tg.kind==='t'?11:15,rad=clampN((td-want)/8);
+    bot.sideT-=dt;if(bot.sideT<=0){bot.side*=-1;bot.sideT=R(1,2.6);}
+    mx=ux*rad-uz*bot.side*diff.strafe*0.8;mz=uz*rad+ux*bot.side*diff.strafe*0.8;
+  }else if(tg&&td<30&&!bot.los&&bot.state!=='retreat'){const w=waypoint(p.pos.x,p.pos.z,tg.pos.x,tg.pos.z);mx=w.x-p.pos.x;mz=w.z-p.pos.z;
+  }else if(dist>2.5){const w=waypoint(p.pos.x,p.pos.z,gx,gz);mx=w.x-p.pos.x;mz=w.z-p.pos.z;}
+  const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
+  bot.checkT-=dt;
+  if(bot.checkT<=0){bot.checkT=0.8;if(Math.hypot(p.pos.x-bot.lastX,p.pos.z-bot.lastZ)<1.2&&ml>0.4&&!(bot.stuckT>0)){bot.stuckT=R(0.5,1.1);bot.stuckA=Math.random()*TAU;}bot.lastX=p.pos.x;bot.lastZ=p.pos.z;}
+  if(bot.stuckT>0){bot.stuckT-=dt;mx=Math.sin(bot.stuckA);mz=Math.cos(bot.stuckA);}
+  let ax=0,az=0,fire=false;
+  if(tg&&td<36&&bot.los){
+    bot.errT-=dt;if(bot.errT<=0){bot.errT=R(0.3,0.8);bot.errA=R(-1,1)*diff.err;}
+    const a=Math.atan2(tg.pos.x-p.pos.x,tg.pos.z-p.pos.z)+bot.errA;ax=Math.sin(a);az=Math.cos(a);fire=true;
+  }
+  bot.transCd-=dt;
+  const wantCar=(!tg||td>40)&&(dist>55||bot.state==='retreat');
+  if(bot.transCd<=0&&wantCar!==(p.mode==='car')&&p.transform(fx))bot.transCd=3;
+  if(p.mode==='mech'&&p.missCd<=0&&tg&&td<34&&Math.random()<diff.miss*dt*1.5){p.missCd=5;fireMissiles(p);}
+  if(p.mode==='car'&&!tg&&dist>60&&p.boostCd<=0&&diffKey!=='facile'&&Math.random()<dt*0.4)p.boost();
+  p.control(dt,{mx,my:mz,ax,ay:az,fire},hostWorld1);
+}
+const clampN=v=>v<-1?-1:v>1?1:v;
+function clearShot(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/2);for(let i=1;i<n;i++){const k=i/n;if(city.inBuilding(ax+(bx-ax)*k,az+(bz-az)*k,3))return false;}return true;}
 
 /* ---------- interfaces pilotes ---------- */
 function worldFor(team,host){
@@ -465,7 +577,7 @@ buyEl.querySelectorAll('[data-l]').forEach(b=>G.btn(b.id,()=>{lane=+b.dataset.l;
 function doBuy(u){
   if(state!=='play')return;
   if(points[myTeam]<COST[u]){G.sfx.deny();G.message('POINTS INSUFFISANTS',1.4,'#ff8a8a');return;}
-  if(role==='host')buy(0,u,lane);else G.Net.send({t:'buy',u,l:lane});
+  if(auth())buy(0,u,lane);else G.Net.send({t:'buy',u,l:lane});
 }
 function drawMini(){
   const c=$('mini').getContext('2d');c.drawImage(miniBg,0,0);
@@ -480,21 +592,21 @@ function showEnd(){
   const pts=points[myTeam];
   if(winner===-2){G.showEnd('ADVERSAIRE DÉCONNECTÉ',false,'La partie est interrompue.',[{label:'MENU',fn:()=>leave()}]);return;}
   const win=winner===myTeam;
-  const btns=role==='host'?[{label:'↻ REVANCHE',fn:()=>{G.Net.send({t:'start'});Assault.start('host',myName,oppName);}},{label:'MENU',fn:()=>leave(),alt:true}]
+  const btns=role==='solo'?[{label:'↻ REJOUER',fn:()=>Assault.start('solo',myName,oppName,diffKey)},{label:'MENU',fn:()=>leave(),alt:true}]:role==='host'?[{label:'↻ REVANCHE',fn:()=>{G.Net.send({t:'start'});Assault.start('host',myName,oppName);}},{label:'MENU',fn:()=>leave(),alt:true}]
                           :[{label:'MENU',fn:()=>leave(),alt:true}];
   G.showEnd(win?'VICTOIRE':'DÉFAITE',win,`Un ${win?'de vos tanks':'tank ennemi'} a pénétré la base ${TEAM[1-winner].name.toLowerCase()}.<br>Points restants : <b>${pts}</b>${role==='client'?'<br><span style="color:#9fd8ff">En attente d\'une revanche de l\'hôte…</span>':''}`,btns);
   G.say(win?'Victoire':'Défaite');
 }
-function leave(){Assault.stop();G.Net.close();G.toMenu();}
+function leave(){const net=role!=='solo';Assault.stop();if(net)G.Net.close();G.toMenu();}
 
 /* ---------- boucle ---------- */
 let myName='',oppName='';
 const Assault=G.Assault={
   get scene(){return scene;},
   get state(){return state;},
-  start(r,me,opp){
+  start(r,me,opp,dk){
     if(!built)build();
-    role=r;myTeam=r==='host'?0:1;myName=me||'';oppName=opp||'';
+    role=r;myTeam=r==='client'?1:0;myName=me||'';oppName=opp||'';
     units.forEach(u=>scene.remove(u.mesh));units=[];bullets.forEach(b=>scene.remove(b.mesh));bullets=[];fx.clear();
     turrets.forEach((t,i)=>{setOwner(t,TPOS[i].team);t.hp=t.maxHp;t.alive=true;t.respawnT=0;t.head=TPOS[i].team===1?0:Math.PI;G.setFlash(t.mesh,false);t.flash=0;});
     outposts.forEach(o=>{setOutpost(o,-1,0);o.flash=0;});
@@ -502,40 +614,44 @@ const Assault=G.Assault={
     pilots[0].reset(0,108,Math.PI);pilots[1].reset(0,-108,0);pilots[0].net=pilots[1].net=null;
     lastHp=100;G.camFlip=myTeam===1;const me0=pilots[myTeam];G.camT.set(me0.pos.x,0,me0.pos.z);
     hostWorld0=worldFor(0,true);hostWorld1=worldFor(1,true);clientWorld=worldFor(1,false);
-    offNet.forEach(f=>f());offNet=[G.Net.on('message',onMessage),G.Net.on('peerLeft',ev=>{if(role==='client'||ev.id===peerId)onPeerLeft();})];
+    offNet.forEach(f=>f());offNet=[];
+    if(r==='solo'){diffKey=DIFF[dk]?dk:'normal';diff=DIFF[diffKey];botReset();}
+    else offNet=[G.Net.on('message',onMessage),G.Net.on('peerLeft',ev=>{if(role==='client'||ev.id===peerId)onPeerLeft();})];
     state='play';G.active=Assault;G.playing=true;G.showGame(true);G.music(true);$('ptsWrap').style.display='block';
     G.message(myTeam===0?'VOUS ÊTES L\'ÉQUIPE BLEUE':'VOUS ÊTES L\'ÉQUIPE ROUGE',3,TEAM[myTeam].css);
-    G.say('Assaut de secteur. Bonne chance.');
+    if(r==='solo'){G.message(`CAPITAINE ORAGE · ${diff.name}`,3,TEAM[1].css);G.say('Capitaine Orage entre en scène.');}else G.say('Assaut de secteur. Bonne chance.');
   },
   setPeer(id){peerId=id;},
-  get debug(){return {units,turrets,outposts,pilots,points,role,buy,hurt};},
+  get debug(){return {units,turrets,outposts,pilots,points,role,buy,hurt,bot,step:dt=>Assault.update(dt)};},
   stop(){state='off';G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;buyEl.className='';buyShown=null;$('ptsWrap').style.display='none';},
   action(a){
-    if(a==='pause'){if(state==='play')G.pause(false,leave);return;}
+    if(a==='pause'||(a==='hidden'&&role==='solo')){if(state==='play')G.pause(role==='solo',leave);return;}
     if(state!=='play')return;
     const p=pilots[myTeam];if(!p.alive)return;
     if(a==='transform')p.transform(fx);
     else if(a==='special'){
       if(p.mode==='car'){p.boost();return;}
       if(p.missCd>0)return;p.missCd=5;
-      if(role==='host')fireMissiles(p);else{G.sfx.missile();G.Net.send({t:'act',a:'sp'});}
+      if(auth())fireMissiles(p);else{G.sfx.missile();G.Net.send({t:'act',a:'sp'});}
     }
   },
   update(dt){
     if(state==='off')return;
     clock+=dt;fx.update(dt);
     if(state!=='play')return;
-    const host=role==='host',me=pilots[myTeam],other=pilots[1-myTeam];
+    const host=auth(),me=pilots[myTeam],other=pilots[1-myTeam];
     // mon robot
     const inp=G.readInput(me.pos.x,me.pos.z);
     if(me.alive)me.control(dt,inp,host?hostWorld0:clientWorld);
     // robot adverse
-    smoothRemote(other,dt);
+    if(role!=='solo')smoothRemote(other,dt);
     if(host){
-      const p1=pilots[1];p1.inv-=dt;p1.missCd-=dt;p1.transT-=dt;if(p1.alive)p1.gun(dt,hostWorld1);
-      if(p1.alive&&p1.boostT>0)for(const s of solidsFor(1)){if(s.rammable&&!s.dead&&s.rammed!=='r'+p1.boostId&&Math.hypot(s.pos.x-p1.pos.x,s.pos.z-p1.pos.z)<s.r+p1.radius+0.4){s.rammed='r'+p1.boostId;hurt(s,45,1);}}
+      const p1=pilots[1];
+      if(role==='solo')botUpdate(dt);
+      else{p1.inv-=dt;p1.missCd-=dt;p1.transT-=dt;if(p1.alive)p1.gun(dt,hostWorld1);}
+      if(role!=='solo'&&p1.alive&&p1.boostT>0)for(const s of solidsFor(1)){if(s.rammable&&!s.dead&&s.rammed!=='r'+p1.boostId&&Math.hypot(s.pos.x-p1.pos.x,s.pos.z-p1.pos.z)<s.r+p1.radius+0.4){s.rammed='r'+p1.boostId;hurt(s,45,1);}}
       for(const t of[0,1]){const p=pilots[t];
-        if(!p.alive){respawnT[t]-=dt;if(respawnT[t]<=0){spawnSeq[t]++;p.reset(0,108*sgn(t),t?0:Math.PI);p.net=null;if(t===myTeam){lastHp=100;G.camT.set(p.pos.x,0,p.pos.z);}}}
+        if(!p.alive){respawnT[t]-=dt;if(respawnT[t]<=0){spawnSeq[t]++;p.reset(0,108*sgn(t),t?0:Math.PI);p.net=null;if(t===1&&role==='solo'){const bt=bot.buyT;botReset();bot.buyT=bt;}if(t===myTeam){lastHp=100;G.camT.set(p.pos.x,0,p.pos.z);}}}
         else{const at=canBuyAt(t,p);if(at)p.hp=Math.min(p.maxHp,p.hp+(at.where==='base'?12:8)*dt);}
         // alerte base
         alertT[t]-=dt;
@@ -544,9 +660,9 @@ const Assault=G.Assault={
       if(me.alive&&me.hp<lastHp-0.5){G.flashDamage();G.sfx.hit();G.shake=Math.max(G.shake,0.35);}lastHp=me.hp;
       updateUnitsHost(dt);if(state!=='play')return;
       updateTurretsHost(dt);
-      incomeT+=dt;if(incomeT>=2){incomeT-=2;points[0]++;points[1]++;}
+      incomeT+=dt;if(incomeT>=2){incomeT-=2;points[0]++;points[1]+=role==='solo'?diff.inc:1;}
       incomeT2+=dt;if(incomeT2>=5){incomeT2-=5;for(const t of turrets)if(!t.base&&t.owner>=0&&t.alive)points[t.owner]++;}
-      snapT+=dt;if(snapT>=SNAP){snapT=0;G.Net.send(packSnap(),peerId);}
+      if(role==='host'){snapT+=dt;if(snapT>=SNAP){snapT=0;G.Net.send(packSnap(),peerId);}}
     }else{
       for(const u of units){if(!u.net)continue;const k=Math.min(1,dt*10);u.pos.x+=(u.net.x-u.pos.x)*k;u.pos.z+=(u.net.z-u.pos.z)*k;u.head=angLerp(u.head,u.net.h,dt*10);u.aux=angLerp(u.aux,u.net.aux,dt*10);
         if(u.flash>0){u.flash-=dt;if(u.flash<=0)G.setFlash(u.mesh,false);}}
