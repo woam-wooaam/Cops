@@ -44,6 +44,7 @@ const secteur={
   turrets:mirrorAll([[-55,-25],[0,-28],[55,-72],[-27,-50]].map(([x,z])=>({x,z,base:false,team:-1}))).concat([{x:0,z:0,base:false,team:-1}])
     .concat([[-10,96,0],[10,96,0],[-10,-96,1],[10,-96,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
   outposts:[{x:-55,z:0},{x:55,z:0}],
+  powerups:[{x:-27,z:0},{x:27,z:0},{x:-55,z:-62},{x:55,z:62},{x:55,z:-40},{x:-55,z:40}],
   costs:{tank:15,dread:50,gun:20,fort:50,outpost:30},units:['tank','dread','gun','fort'],
   build(scene,city){
     const rnd=G.rng(7741),brnd=G.rng(99);
@@ -73,6 +74,7 @@ const port={
   base:{x0:-17,x1:17,zn:104,zf:126},
   hq:{x:0,z:120,w:14,d:5,h:9,hp:1200},
   outposts:[{x:0,z:0},{x:-60,z:-55},{x:60,z:55},{x:60,z:-55},{x:-60,z:55}],
+  powerups:[{x:-30,z:-55},{x:30,z:55},{x:0,z:-40},{x:0,z:40},{x:-60,z:0},{x:60,z:0}],
   turrets:[{x:-14,z:-19,link:0},{x:14,z:19,link:0},{x:-69,z:-55,link:1},{x:-51,z:-55,link:1},{x:69,z:55,link:2},{x:51,z:55,link:2},
            {x:51,z:-55,link:3},{x:69,z:-55,link:3},{x:-51,z:55,link:4},{x:-69,z:55,link:4}].map(o=>Object.assign({base:false,team:-1},o))
     .concat([[-11,99,0],[11,99,0],[-11,-99,1],[11,-99,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
@@ -135,6 +137,15 @@ const port={
 
 G.Maps={secteur,port,list:[secteur,port]};
 const $=G.$;
+G.loadoutPicker=function(boxId,slot,title){
+  const box=$(boxId);
+  const row=(kind,list)=>`<div class="ldRow"><span class="ldK">${kind==='pri'?'ARME':'SECONDAIRE'}</span>${Object.keys(list).map(k=>`<button class="ldb" data-k="${kind}" data-v="${k}" title="${list[k].desc}">${list[k].name}</button>`).join('')}</div>`;
+  box.innerHTML=(title?`<div class="ldT">${title}</div>`:'')+row('pri',G.WEAP)+row('sec',G.SEC)+'<div class="ldD"></div>';
+  const sync=()=>{const L=G.loadout(slot);box.querySelectorAll('.ldb').forEach(b=>b.classList.toggle('sel',L[b.dataset.k]===b.dataset.v));
+    box.querySelector('.ldD').textContent=`${G.WEAP[L.pri].desc} ${G.SEC[L.sec].desc}`;};
+  box.querySelectorAll('.ldb').forEach(b=>b.addEventListener('click',()=>{G.store.set('cops_'+b.dataset.k+'_'+slot,b.dataset.v);sync();}));
+  sync();
+};
 G.mapPicker=function(boxId,key,onChange){
   const box=$(boxId);const cur=()=>G.Maps[G.store.get(key,'secteur')]?G.store.get(key,'secteur'):'secteur';
   box.innerHTML=G.Maps.list.map(m=>`<button class="mapb" data-m="${m.id}"><b>${m.name}</b>${m.desc}</button>`).join('');

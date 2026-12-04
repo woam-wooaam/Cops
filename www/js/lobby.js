@@ -58,7 +58,7 @@ async function join(ip,port,name){
   try{
     await G.Net.join(ip,port);
     L.mode='client';L.hostName=name||ip;
-    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO});
+    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO,load:G.loadout(0)});
     clearTimeout(L.joinTimer);L.joinTimer=setTimeout(()=>{if(L.mode==='client'&&!L.welcomed){fail('L\'hôte ne répond pas.');}},5000);
     L.welcomed=false;
   }catch(e){fail(e.message||String(e));}
@@ -73,7 +73,7 @@ G.Net.on('message',({from,msg})=>{
     if(msg.t==='hello'){
       if(L.opp&&L.opp.id!==from){G.Net.send({t:'full'},from);setTimeout(()=>G.Net.kick(from),300);return;}
       if(msg.v!==G.Net.PROTO){G.Net.send({t:'bad'},from);setTimeout(()=>G.Net.kick(from),300);return;}
-      L.opp={id:from,name:String(msg.name||'Adversaire').slice(0,16)};
+      const ld=msg.load||{};L.opp={id:from,name:String(msg.name||'Adversaire').slice(0,16),load:{pri:G.WEAP[ld.pri]?ld.pri:'mg',sec:G.SEC[ld.sec]?ld.sec:'missile'}};
       G.Net.send({t:'welcome',name:myName(),map:hostMap()},from);updateHost();G.sfx.capture();
     }
   }else if(L.mode==='client'){
@@ -81,7 +81,7 @@ G.Net.on('message',({from,msg})=>{
     else if(msg.t==='map'){L.map=msg.map;showJoin();}
     else if(msg.t==='full')fail('Ce salon est complet.');
     else if(msg.t==='bad')fail('Versions différentes : mettez les deux téléphones à jour.');
-    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName,null,msg.map);}
+    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName,null,msg.map,[null,G.loadout(0)]);}
   }
 });
 G.Net.on('peerLeft',ev=>{
@@ -95,7 +95,7 @@ G.btn('btnJoinIp',()=>{const ip=$('joinIp').value.trim();if(!/^\d{1,3}(\.\d{1,3}
 G.btn('btnLaunch',()=>{
   if(!L.opp)return;
   const m=hostMap();G.Net.send({t:'start',map:m},L.opp.id);G.Lobby.close();
-  G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name,null,m);
+  G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name,null,m,[G.loadout(0),L.opp.load]);
 });
 G.btn('btnHostCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
 G.btn('btnJoinCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});

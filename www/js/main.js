@@ -27,7 +27,7 @@ G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('soloOv').style.display='none';$('menu').style.display='flex';
+  $('lanOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };
@@ -38,8 +38,13 @@ G.btn('btnSolo',()=>{$('menu').style.display='none';$('soloOv').style.display='f
   const last=G.store.get('cops_diff','normal');document.querySelectorAll('#soloOv [data-d]').forEach(b=>b.style.outline=b.dataset.d===last?'3px solid #fff':'');});
 document.querySelectorAll('#soloOv [data-d]').forEach(b=>G.btn(b.id,()=>{
   const d=b.dataset.d;G.store.set('cops_diff',d);$('soloOv').style.display='none';
-  G.Assault.start('solo',G.store.get('cops_name','Pilote'),'Capitaine Orage',d,soloMap());}));
+  G.Assault.start('solo',G.store.get('cops_name','Pilote'),'Capitaine Orage',d,soloMap(),[G.loadout(0),null]);}));
 G.btn('btnSoloBack',()=>{$('soloOv').style.display='none';G.toMenu();});
+G.loadoutPicker('soloLoad',0);G.loadoutPicker('lanLoad',0);G.loadoutPicker('splitLoad0',0,'J1 · BLEU');G.loadoutPicker('splitLoad1',1,'J2 · ROUGE');
+const splitMap=G.mapPicker('splitMaps','cops_map_split');
+G.btn('btnSplit',()=>{$('menu').style.display='none';$('splitOv').style.display='flex';});
+G.btn('btnSplitGo',()=>{$('splitOv').style.display='none';G.Assault.start('local','J1','J2',null,splitMap(),[G.loadout(0),G.loadout(1)]);});
+G.btn('btnSplitBack',()=>{$('splitOv').style.display='none';G.toMenu();});
 function fullscreen(){
   try{const d=document.documentElement;if(!G.Net.isNative&&d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().catch(()=>{});}catch(e){}
   try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(e){}
@@ -52,14 +57,14 @@ let last=performance.now(),orbit=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=(now-last)/1000;last=now;dt=Math.min(dt,0.05);
-  G.hudTick(dt);
+  G.hudTick(dt);G.pollPads();
   let scene=null;
   if(G.active){if(!paused)G.active.update(dt);scene=G.active.scene;}
   if(!scene){
     scene=G.Missions.scene;orbit+=dt*0.06;
     G.camera.position.set(Math.sin(orbit)*70,55,Math.cos(orbit)*70);G.camera.lookAt(0,0,0);
   }
-  G.renderer.render(scene,G.camera);
+  if(G.active&&G.active.render&&G.active.scene===scene)G.active.render();else G.renderer.render(scene,G.camera);
 }
 requestAnimationFrame(frame);
 })();

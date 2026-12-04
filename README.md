@@ -5,6 +5,8 @@ Jeu de robot policier en 3D low-poly inspiré de Future Cop: L.A.P.D. (PS1), pou
 - **Missions** (solo) : détruire les 4 générateurs du gang puis la méga-unité Goliath.
 - **Assaut solo** : 1 contre 1 face au robot « Capitaine Orage » (facile, normal, difficile).
 - **Deux cartes** pour l'Assaut : *Secteur 7* (règles classiques) et *Port de San Pedro* (règles du GDD Precinct Assault : QG à points de structure, 5 avant-postes capturés par présence, tourelles liées, revenu par seconde, surchauffe, missiles et mines limités, canal franchissable en hovercar).
+- **À deux** : 1 contre 1 sur le même écran (écran partagé, joysticks tactiles par moitié, clavier ou 2 manettes).
+- **Armement** au choix (mitrailleuse, lance-flammes, fusil éclair ; missiles, mortier, torpille), **bonus** sur la carte (réparation, bouclier anti-émeute, surpuissance, munitions), un seul Dreadnought et une seule Forteresse par équipe, hélicos défensifs.
 - **Assaut LAN** (1 contre 1 en wifi local) : créer ou rejoindre un salon, capturer les tourelles, acheter des unités (hovertank, dreadnought, gunship, forteresse volante, avant-poste) et faire entrer un tank dans la base adverse.
 
 ## Installation et mises à jour
