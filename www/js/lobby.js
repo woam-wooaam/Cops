@@ -47,6 +47,8 @@ async function host(){
     updateHost();
   }catch(e){err(e.message||String(e));startDiscovery();}
 }
+const hostMap=G.mapPicker('hostMaps','cops_map_lan',m=>{if(L.mode==='host'&&L.opp)G.Net.send({t:'map',map:m},L.opp.id);});
+const mapName=id=>(G.Maps[id]||G.Maps.secteur).name;
 function updateHost(){
   $('hostStatus').innerHTML=L.opp?`<b>${esc(L.opp.name)}</b> a rejoint le salon.`:'En attente d\'un adversaire…';
   $('btnLaunch').classList.toggle('off',!L.opp);
@@ -61,6 +63,7 @@ async function join(ip,port,name){
     L.welcomed=false;
   }catch(e){fail(e.message||String(e));}
 }
+function showJoin(){$('joinStatus').innerHTML=`Connecté au salon de <b>${esc(L.hostName)}</b>.<br>Carte : <b>${esc(mapName(L.map))}</b><br>En attente du lancement…`;}
 function fail(msg){L.mode=null;G.Net.close();show('lanHome');err(msg);startDiscovery();}
 function leaveLobby(){L.mode=null;L.opp=null;G.Net.close();}
 
@@ -71,13 +74,14 @@ G.Net.on('message',({from,msg})=>{
       if(L.opp&&L.opp.id!==from){G.Net.send({t:'full'},from);setTimeout(()=>G.Net.kick(from),300);return;}
       if(msg.v!==G.Net.PROTO){G.Net.send({t:'bad'},from);setTimeout(()=>G.Net.kick(from),300);return;}
       L.opp={id:from,name:String(msg.name||'Adversaire').slice(0,16)};
-      G.Net.send({t:'welcome',name:myName()},from);updateHost();G.sfx.capture();
+      G.Net.send({t:'welcome',name:myName(),map:hostMap()},from);updateHost();G.sfx.capture();
     }
   }else if(L.mode==='client'){
-    if(msg.t==='welcome'){L.welcomed=true;clearTimeout(L.joinTimer);L.hostName=String(msg.name||L.hostName).slice(0,16);$('joinStatus').innerHTML=`Connecté au salon de <b>${esc(L.hostName)}</b>.<br>En attente du lancement…`;G.sfx.capture();}
+    if(msg.t==='welcome'){L.welcomed=true;clearTimeout(L.joinTimer);L.hostName=String(msg.name||L.hostName).slice(0,16);L.map=msg.map;showJoin();G.sfx.capture();}
+    else if(msg.t==='map'){L.map=msg.map;showJoin();}
     else if(msg.t==='full')fail('Ce salon est complet.');
     else if(msg.t==='bad')fail('Versions différentes : mettez les deux téléphones à jour.');
-    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName);}
+    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName,null,msg.map);}
   }
 });
 G.Net.on('peerLeft',ev=>{
@@ -90,8 +94,8 @@ G.btn('btnHost',()=>host());
 G.btn('btnJoinIp',()=>{const ip=$('joinIp').value.trim();if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){err('Adresse IP invalide (ex. 192.168.1.23).');return;}join(ip,PORT,ip);});
 G.btn('btnLaunch',()=>{
   if(!L.opp)return;
-  G.Net.send({t:'start'},L.opp.id);G.Lobby.close();
-  G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name);
+  const m=hostMap();G.Net.send({t:'start',map:m},L.opp.id);G.Lobby.close();
+  G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name,null,m);
 });
 G.btn('btnHostCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
 G.btn('btnJoinCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});

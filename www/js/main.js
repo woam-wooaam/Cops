@@ -33,11 +33,12 @@ G.toMenu=function(){
 };
 G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
 G.btn('btnLan',()=>G.Lobby.open());
+const soloMap=G.mapPicker('soloMaps','cops_map_solo');
 G.btn('btnSolo',()=>{$('menu').style.display='none';$('soloOv').style.display='flex';
   const last=G.store.get('cops_diff','normal');document.querySelectorAll('#soloOv [data-d]').forEach(b=>b.style.outline=b.dataset.d===last?'3px solid #fff':'');});
 document.querySelectorAll('#soloOv [data-d]').forEach(b=>G.btn(b.id,()=>{
   const d=b.dataset.d;G.store.set('cops_diff',d);$('soloOv').style.display='none';
-  G.Assault.start('solo',G.store.get('cops_name','Pilote'),'Capitaine Orage',d);}));
+  G.Assault.start('solo',G.store.get('cops_name','Pilote'),'Capitaine Orage',d,soloMap());}));
 G.btn('btnSoloBack',()=>{$('soloOv').style.display='none';G.toMenu();});
 function fullscreen(){
   try{const d=document.documentElement;if(!G.Net.isNative&&d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().catch(()=>{});}catch(e){}

@@ -1,0 +1,146 @@
+'use strict';
+/* Cartes du mode Assaut. Chaque carte décrit sa géométrie (pour l'équipe BLEU, au sud, z > 0 ;
+   l'équipe ROUGE est le symétrique central), ses entités et ses règles.
+   rules 'classic' : tourelles capturées en les détruisant, avant-postes achetés, un tank dans la base = victoire.
+   rules 'gdd'     : règles du descriptif (QG à points de structure, capture par présence, revenu/s, arsenal limité). */
+(function(){
+const {M,box,basic,lam,TEAM}=G;
+const mirrorAll=list=>list.concat(list.map(o=>Object.assign({},o,{x:-o.x,z:-o.z,team:o.team>=0?1-o.team:o.team})));
+
+function roadMaker(scene){
+  const rt=G.canvasTex(32,64,g=>{g.fillStyle='#1d1c25';g.fillRect(0,0,32,64);g.fillStyle='#d8b23a';g.fillRect(15,4,2,28);g.fillStyle='rgba(255,255,255,.35)';g.fillRect(1,0,1,64);g.fillRect(30,0,1,64);});
+  return (x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),new THREE.MeshLambertMaterial({map:t}));
+    m.rotation.order='YXZ';if(horiz)m.rotation.y=Math.PI/2;m.rotation.x=-Math.PI/2;m.position.set(x,y||0.02,z);scene.add(m);return m;};
+}
+function groundPlane(scene,w,d,x,z,color,dark,cell){
+  const gt=G.canvasTex(64,64,g=>{g.fillStyle=color;g.fillRect(0,0,64,64);g.fillStyle=dark;g.fillRect(0,0,64,2);g.fillRect(0,0,2,64);
+    for(let i=0;i<120;i++){g.fillStyle=`rgba(255,255,255,${(Math.random()*0.05).toFixed(3)})`;g.fillRect(Math.random()*64|0,Math.random()*64|0,2,2);}});
+  gt.repeat.set(w/(cell||8),d/(cell||8));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({map:gt}));m.rotation.x=-Math.PI/2;m.position.set(x,0,z);scene.add(m);return m;
+}
+function borderWalls(scene,XB,ZB){
+  const wm=lam(0x56506e);
+  [[0,-ZB-1,2*XB+4,2],[0,ZB+1,2*XB+4,2],[-XB-1,0,2,2*ZB+4],[XB+1,0,2,2*ZB+4]].forEach(([x,z,w,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,3,d),wm);m.position.set(x,1.5,z);scene.add(m);});
+  const outer=new THREE.Mesh(new THREE.PlaneGeometry(800,900),lam(0x0c0816));outer.rotation.x=-Math.PI/2;outer.position.y=-0.6;scene.add(outer);
+}
+function baseWalls(scene,city,map,rnd){
+  const B=map.base;
+  for(const t of[0,1]){
+    const s=t===0?1:-1,T=TEAM[t],wall=lam(t?0x5a2430:0x24365a),floor=lam(t?0x3a1a24:0x1a2a44);
+    const zc=(B.zn+B.zf)/2,w=B.x1-B.x0+2,d=B.zf-B.zn+2;
+    const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),floor);f.rotation.x=-Math.PI/2;f.position.set(0,0.03,zc*s);scene.add(f);
+    const zb=B.zf+1,zf=B.zn-1,xs=B.x1+1;
+    for(const[x,z,ww,dd]of[[0,zb,2*xs,2],[-xs,zc,2,d],[xs,zc,2,d],[-(xs+6)/2,zf,xs-6,2],[(xs+6)/2,zf,xs-6,2]]){
+      city.add(x,z*s,ww,dd,3.5,rnd,{mat:wall});const n=new THREE.Mesh(box(ww+0.1,0.3,dd+0.1),T.neon);n.position.set(x,3.6,z*s);scene.add(n);}
+    const pad=new THREE.Mesh(new THREE.RingGeometry(5,5.6,24),T.neon);pad.rotation.x=-Math.PI/2;pad.position.set(0,0.05,map.spawnZ*s);scene.add(pad);
+  }
+}
+
+/* ===================== Carte 1 : Secteur 7 (règles classiques) ===================== */
+const secteur={
+  id:'secteur',name:'SECTEUR 7',desc:'Centre-ville, 3 voies. Règles classiques.',rules:'classic',
+  XB:80,ZB:130,sky:0x120a26,lanes:[-55,0,55],zs:[-93,-50,0,50,93],front:93,hqZ:116,spawnZ:108,unitZ:96,airZ:110,gunHomeZ:90,fortZ:80,
+  base:{x0:-17,x1:17,zn:101,zf:123},
+  turrets:mirrorAll([[-55,-25],[0,-28],[55,-72],[-27,-50]].map(([x,z])=>({x,z,base:false,team:-1}))).concat([{x:0,z:0,base:false,team:-1}])
+    .concat([[-10,96,0],[10,96,0],[-10,-96,1],[10,-96,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
+  outposts:[{x:-55,z:0},{x:55,z:0}],
+  costs:{tank:15,dread:50,gun:20,fort:50,outpost:30},units:['tank','dread','gun','fort'],
+  build(scene,city){
+    const rnd=G.rng(7741),brnd=G.rng(99);
+    groundPlane(scene,160,260,0,0,'#2e2b3c','#262333');
+    const road=roadMaker(scene);
+    this.lanes.forEach(x=>road(x,0,200,false));this.zs.forEach(z=>road(0,z,160,true));
+    borderWalls(scene,this.XB,this.ZB);
+    const XR=[[-80,-62],[-48,-7],[7,48],[62,80]],ZR=[[-86,-57],[-43,-7]],half=[];
+    for(const[x0,x1]of XR)for(const[z0,z1]of ZR){
+      const w=x1-x0,d=z1-z0,nx=w>25?2:1,nz=d>25?2:1,cw=(w-(nx-1)*4)/nx,cd=(d-(nz-1)*4)/nz;
+      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){if(rnd()>0.78)continue;
+        const bw=cw*(0.7+rnd()*0.3),bd=cd*(0.7+rnd()*0.3);
+        half.push([x0+i*(cw+4)+cw/2,z0+j*(cd+4)+cd/2,+bw.toFixed(1),+bd.toFixed(1),+(8+rnd()*16).toFixed(1)]);}}
+    for(const[x0,x1]of[[-80,-26],[26,80]])half.push([(x0+x1)/2,-115,x1-x0-6,16,+(10+rnd()*10).toFixed(1)]);
+    for(const b of half){city.add(b[0],b[1],b[2],b[3],b[4],brnd);city.add(-b[0],-b[1],b[2],b[3],b[4],brnd);}
+    baseWalls(scene,city,this,brnd);
+    for(const t of[0,1]){const s=t?-1:1;
+      city.add(0,118*s,12,5,7,brnd,{mat:lam(t?0x7a2a38:0x2a4a8a)});
+      const sign=new THREE.Mesh(box(8,1.6,0.3),TEAM[t].neon);sign.position.set(0,5,(118-2.7)*s);scene.add(sign);}
+  }
+};
+
+/* ===================== Carte 2 : Port de San Pedro (règles du descriptif) ===================== */
+const port={
+  id:'port',name:'PORT DE SAN PEDRO',desc:'Docks et canal, 3 ponts, 5 avant-postes à capturer, QG à détruire.',rules:'gdd',
+  XB:90,ZB:132,sky:0x0c1430,lanes:[-60,0,60],zs:[-95,-55,-20,20,55,95],front:95,hqZ:116,spawnZ:111,unitZ:97,airZ:113,gunHomeZ:92,fortZ:84,
+  base:{x0:-17,x1:17,zn:104,zf:126},
+  hq:{x:0,z:120,w:14,d:5,h:9,hp:1200},
+  outposts:[{x:0,z:0},{x:-60,z:-55},{x:60,z:55},{x:60,z:-55},{x:-60,z:55}],
+  turrets:[{x:-14,z:-19,link:0},{x:14,z:19,link:0},{x:-69,z:-55,link:1},{x:-51,z:-55,link:1},{x:69,z:55,link:2},{x:51,z:55,link:2},
+           {x:51,z:-55,link:3},{x:69,z:-55,link:3},{x:-51,z:55,link:4},{x:-69,z:55,link:4}].map(o=>Object.assign({base:false,team:-1},o))
+    .concat([[-11,99,0],[11,99,0],[-11,-99,1],[11,-99,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
+  costs:{tank:10,dread:45,gun:18},units:['tank','dread','gun'],
+  capR:10,
+  build(scene,city){
+    const rnd=G.rng(4242),brnd=G.rng(313);
+    groundPlane(scene,180,120,0,-72,'#3a3a40','#303036',6);groundPlane(scene,180,120,0,72,'#3a3a40','#303036',6);
+    // canal
+    const wt=G.canvasTex(64,64,g=>{g.fillStyle='#0b2a4a';g.fillRect(0,0,64,64);for(let i=0;i<60;i++){g.fillStyle=Math.random()<0.5?'#14406a':'#0a2038';g.fillRect(Math.random()*64|0,Math.random()*64|0,6+Math.random()*10|0,1);}});
+    wt.repeat.set(12,2);this.water=wt;
+    const water=new THREE.Mesh(new THREE.PlaneGeometry(180,24),new THREE.MeshBasicMaterial({map:wt}));water.rotation.x=-Math.PI/2;water.position.set(0,-0.5,0);scene.add(water);
+    const edge=lam(0x55555e);
+    for(const s of[-1,1]){const e=new THREE.Mesh(box(180,0.6,0.8),edge);e.position.set(0,-0.2,12.4*s);scene.add(e);
+      const n=new THREE.Mesh(box(180,0.1,0.25),M.yellow);n.position.set(0,0.12,12.2*s);scene.add(n);}
+    const road=roadMaker(scene);
+    this.lanes.forEach(x=>{road(x,-58,88,false);road(x,58,88,false);
+      const deck=road(x,0,26,false,0.04);deck.material.color.setHex(0x9a9aa8);
+      for(const sx of[-7.3,7.3]){const r=new THREE.Mesh(box(0.5,1.2,24),lam(0x6a6a7a));r.position.set(x+sx,0.6,0);scene.add(r);
+        const l=new THREE.Mesh(box(0.55,0.15,24),basic(0xffb040));l.position.set(x+sx,1.25,0);scene.add(l);}
+      const p=new THREE.Mesh(box(15.5,1,1.2),lam(0x3a3a46));p.position.set(x,-0.8,0);scene.add(p);});
+    this.zs.forEach(z=>road(0,z,180,true));
+    borderWalls(scene,this.XB,this.ZB);
+    // eau : infranchissable à pied, franchissable en hovercar ; les balles passent au-dessus
+    const gaps=[[-90,-67],[-53,-7],[7,53],[67,90]];
+    for(const[x0,x1]of gaps)city.addCollider(x0,x1,-12,12,0.3,{water:true});
+    // conteneurs et entrepôts (moitié nord, copiée en miroir)
+    const cols=[0xb83a2e,0x2e5cb8,0xd08a22,0x2e8a4a,0x7a7a86,0x8a2e7a];
+    const cmat=cols.map(c=>{const t=G.canvasTex(32,32,g=>{g.fillStyle='#'+c.toString(16).padStart(6,'0');g.fillRect(0,0,32,32);g.fillStyle='rgba(0,0,0,.28)';for(let i=0;i<32;i+=4)g.fillRect(i,0,1,32);g.fillStyle='rgba(255,255,255,.15)';g.fillRect(0,0,32,1);});
+      return new THREE.MeshLambertMaterial({map:t});});
+    const XR=[[-90,-67],[-53,-7],[7,53],[67,90]],ZR=[[-88,-62],[-48,-27]],half=[];
+    for(const[x0,x1]of XR)for(const[z0,z1]of ZR){
+      const w=x1-x0,d=z1-z0;
+      if(rnd()<0.35&&w>30){half.push({k:'w',x:(x0+x1)/2,z:(z0+z1)/2,w:w-6,d:d-5,h:8+rnd()*6});continue;}
+      const cw=6,cl=12,gap=1.2;
+      for(let x=x0+2;x+cw<=x1-1;x+=cw+gap)for(let z=z0+2;z+cl<=z1-1;z+=cl+gap){if(rnd()<0.22)continue;
+        half.push({k:'c',x:x+cw/2,z:z+cl/2,w:cw,d:cl,h:rnd()<0.4?6:3,m:(rnd()*cols.length)|0});}
+    }
+    half.push({k:'w',x:-56,z:-117,w:56,d:16,h:12},{k:'w',x:56,z:-117,w:56,d:16,h:12});
+    for(const b of half)for(const s of[1,-1]){
+      if(b.k==='w')city.add(b.x*s,b.z*s,b.w,b.d,+b.h.toFixed(1),brnd);
+      else city.add(b.x*s,b.z*s,b.w,b.d,b.h,brnd,{mat:cmat[b.m]});
+    }
+    // grues de quai (décor)
+    const crane=lam(0xd8a020);
+    for(const[x,z]of[[-30,-36],[30,36],[-80,36],[80,-36]]){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+      for(const dx of[-3,3])for(const dz of[-3,3]){const l=new THREE.Mesh(box(0.8,22,0.8),crane);l.position.set(dx,11,dz);g.add(l);}
+      const beam=new THREE.Mesh(box(1.4,1.4,26),crane);beam.position.set(0,22.5,z>0?-6:6);g.add(beam);
+      const cab=new THREE.Mesh(box(4,3,4),lam(0x444450));cab.position.set(0,20,0);g.add(cab);
+      const lt=new THREE.Mesh(box(0.6,0.6,0.6),M.red);lt.position.set(0,23.6,z>0?-18:18);g.add(lt);}
+    baseWalls(scene,city,this,brnd);
+    const hq=this.hq;
+    for(const t of[0,1]){const s=t?-1:1;
+      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0x6a2430:0x24407a)});}
+  },
+  tick(dt){if(this.water)this.water.offset.x+=dt*0.02;},
+  miniExtra(g,mm){g.fillStyle='#123a66';const a=mm(-90,-12),b=mm(90,12);g.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));
+    g.fillStyle='#55555e';for(const x of this.lanes){const c=mm(x-7,-12),d=mm(x+7,12);g.fillRect(Math.min(c.x,d.x),Math.min(c.y,d.y),Math.abs(d.x-c.x),Math.abs(d.y-c.y));}}
+};
+
+G.Maps={secteur,port,list:[secteur,port]};
+const $=G.$;
+G.mapPicker=function(boxId,key,onChange){
+  const box=$(boxId);const cur=()=>G.Maps[G.store.get(key,'secteur')]?G.store.get(key,'secteur'):'secteur';
+  box.innerHTML=G.Maps.list.map(m=>`<button class="mapb" data-m="${m.id}"><b>${m.name}</b>${m.desc}</button>`).join('');
+  const sync=()=>box.querySelectorAll('.mapb').forEach(b=>b.classList.toggle('sel',b.dataset.m===cur()));
+  box.querySelectorAll('.mapb').forEach(b=>b.addEventListener('click',()=>{G.store.set(key,b.dataset.m);sync();if(onChange)onChange(b.dataset.m);}));
+  sync();return cur;
+};
+
+})();

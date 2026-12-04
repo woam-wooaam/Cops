@@ -41,6 +41,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:no
 .bar{width:170px;height:12px;border:2px solid #9fd8ff;background:rgba(0,10,30,.6);margin:2px 0 4px;box-shadow:0 0 8px rgba(60,160,255,.6)}
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(#7dffb0,#1fc860);transition:width .15s}
 .bar.low i{background:linear-gradient(#ff8a8a,#e01d3a)}
+#heatWrap{display:none}.bar.heat{height:8px;width:120px}.bar.heat i{background:linear-gradient(#ffd060,#ff7a20);transition:none}#heatWrap.hot .bar i{background:#ff2a2a}#heatWrap.hot .lbl{color:#ff5a5a}
+#hqBars{display:none;margin-top:6px}#hqBars .row2{display:flex;align-items:center;gap:6px;justify-content:center;font-size:12px}#hqBars .bar{width:130px;height:9px;margin:2px 0}
+#hqBars .b0 i{background:linear-gradient(#7ac0ff,#2a7aff)}#hqBars .b1 i{background:linear-gradient(#ff8a9a,#e0203a)}
 #hudL{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top))}
 #modeTxt{font-family:Orbitron,sans-serif;font-size:13px;color:#ffe060;text-shadow:0 0 6px #ff9a00}
 #scoreTxt{font-family:Orbitron,sans-serif;font-size:14px;color:#fff;margin-top:2px;text-shadow:0 0 6px #2a8cff}
@@ -57,6 +60,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:no
 #btnMute{top:calc(58px + env(safe-area-inset-top));right:calc(116px + env(safe-area-inset-right))}
 .act{position:fixed;z-index:8;pointer-events:auto;width:74px;height:74px;border-radius:50%;font:700 11px Orbitron,sans-serif;color:#fff;bottom:calc(42% + env(safe-area-inset-bottom));--p:1;background:conic-gradient(rgba(255,255,255,.28) calc(var(--p)*360deg),rgba(0,0,0,.45) 0);display:none;align-items:center;justify-content:center;text-align:center;line-height:1.15}
 #btnSpecial{right:calc(16px + env(safe-area-inset-right));border:3px solid #ff5a5a;box-shadow:0 0 12px #ff3040;text-shadow:0 0 6px #ff3040}
+#btnHeavy{right:calc(184px + env(safe-area-inset-right));bottom:calc(42% + 6px + env(safe-area-inset-bottom));width:62px;height:62px;font-size:10px;border:3px solid #ffb040;box-shadow:0 0 12px #ff9a20;text-shadow:0 0 6px #ff9a20}
 #btnMode{right:calc(100px + env(safe-area-inset-right));border:3px solid #4ff0ff;box-shadow:0 0 12px #2ad0ff;text-shadow:0 0 6px #2ad0ff}
 .act:active{transform:scale(.93)}
 #buyPanel{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));display:none;gap:6px;align-items:stretch;background:rgba(6,4,20,.78);border:2px solid #ffe060;padding:6px;box-shadow:0 0 14px rgba(255,200,60,.5);max-width:calc(100vw - 300px)}
@@ -72,8 +76,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:no
 @media (max-width:700px){#buyPanel{max-width:calc(100vw - 20px);bottom:auto;top:calc(110px + env(safe-area-inset-top))}}
 </style>
 <div id="hud">
-  <div id="hudL"><div class="lbl">BLINDAGE</div><div class="bar" id="hpBar"><i id="hpFill"></i></div><div id="modeTxt">MODE ROBOT</div><div id="scoreTxt">0</div><div id="ptsWrap">POINTS<span id="ptsTxt">0</span></div></div>
-  <div id="hudC"><div id="objTxt"></div><div id="bossWrap"><div class="lbl" id="bossLbl"></div><div class="bar"><i id="bossFill"></i></div></div><div id="msg"></div></div>
+  <div id="hudL"><div class="lbl">BLINDAGE</div><div class="bar" id="hpBar"><i id="hpFill"></i></div><div id="modeTxt">MODE ROBOT</div><div id="scoreTxt">0</div><div id="heatWrap"><div class="lbl">CHALEUR</div><div class="bar heat"><i id="heatFill"></i></div></div><div id="ptsWrap">POINTS<span id="ptsTxt">0</span></div></div>
+  <div id="hudC"><div id="objTxt"></div><div id="hqBars"><div class="row2"><span style="color:#4fa8ff">QG BLEU</span><div class="bar b0"><i id="hq0"></i></div><div class="bar b1"><i id="hq1"></i></div><span style="color:#ff4a5a">QG ROUGE</span></div></div><div id="bossWrap"><div class="lbl" id="bossLbl"></div><div class="bar"><i id="bossFill"></i></div></div><div id="msg"></div></div>
   <div id="hudR"><canvas id="mini" width="120" height="120"></canvas></div>
 </div>
 <div id="buyPanel">
@@ -90,6 +94,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:no
 <button class="tb" id="btnMute" aria-label="Son">♪</button>
 <button class="act" id="btnSpecial">MISSILES</button>
 <button class="act" id="btnMode">TRANS-<br>FORMER</button>
+<button class="act" id="btnHeavy">MINE</button>
 
 <style>
 .ov{position:fixed;inset:0;z-index:20;display:flex;background:radial-gradient(ellipse at center,rgba(20,8,50,.55),rgba(0,0,0,.85));padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));overflow:auto}
@@ -104,6 +109,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:no
 .mode.solo{border-color:#ffb040;box-shadow:0 0 12px rgba(255,160,40,.35)}
 .diffs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:600px;margin:10px auto}
 .diffs .mode{text-align:center}
+.maps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px auto;max-width:640px}
+.mapb{flex:1 1 220px;max-width:300px;border:2px solid #556;background:rgba(10,20,50,.6);color:#cfe6ff;padding:8px 10px;min-height:52px;text-align:left;font:13px 'Share Tech Mono',monospace;cursor:pointer}
+.mapb b{display:block;font:900 14px Orbitron,sans-serif;color:#fff}.mapb.sel{border-color:#ffe060;box-shadow:0 0 12px rgba(255,200,60,.5)}.mapb.sel b{color:#ffe060}
 details.help{font-size:13px;color:#9fd8ff;max-width:520px;margin:0 auto;text-align:left}
 details.help summary{cursor:pointer;text-align:center;padding:6px}
 details.help p{margin:4px 0;color:#cfe6ff}
@@ -144,7 +152,8 @@ input.txt:focus{outline:2px solid #ffe060}
     <p><b>Pouce gauche</b> : déplacer · <b>pouce droit</b> : viser et tirer (visée assistée).</p>
     <p><b>MISSILES</b> (robot) : salve à tête chercheuse · <b>TURBO</b> (hovercar) : charge qui écrase les unités. La hovercar va 2× plus vite mais encaisse plus.</p>
     <p><b>Assaut</b> (solo contre le robot ou en wifi) : détruis une tourelle neutre ou ennemie pour la capturer. Les points servent à acheter des unités dans ta base ou un avant-poste. Les tanks suivent la voie choisie (G, C, D). Le premier tank qui entre dans la base adverse gagne la partie.</p>
-    <p><b>Clavier</b> : ZQSD / flèches, souris pour viser, Espace spécial, Maj ou E transformer, Échap pause.</p>
+    <p><b>Port de San Pedro</b> (règles du descriptif) : reste dans la zone d'un avant-poste pour le capturer (sans ennemi dedans). Chaque avant-poste rapporte +1 point/s, active ses tourelles, soigne et recharge tes munitions. Les tanks qui entrent dans la base adverse frappent le QG ; quand les tourelles de base tombent, le bouclier du QG disparaît et tu peux le détruire toi-même. Ton arme surchauffe ; missiles et mines sont limités. La hovercar peut traverser le canal.</p>
+    <p><b>Clavier</b> : ZQSD / flèches, souris pour viser, Espace spécial, F mine, Maj ou E transformer, Échap pause.</p>
   </details>
   <div class="hi" id="hiTxt"></div>
   <div class="ver" id="verTxt"></div>
@@ -165,6 +174,7 @@ input.txt:focus{outline:2px solid #ffe060}
   <div id="lanHost" style="display:none">
     <div class="note">Salon de <b id="hostName"></b> · tu joues l'équipe <b style="color:#4fa8ff">BLEUE</b></div>
     <div class="note" id="hostIp"></div>
+    <div class="maps" id="hostMaps"></div>
     <div id="hostStatus"></div>
     <div class="row"><button class="go off" id="btnLaunch">▶ LANCER LA PARTIE</button><button class="go alt" id="btnHostCancel">FERMER</button></div>
   </div>
@@ -177,7 +187,8 @@ input.txt:focus{outline:2px solid #ffe060}
 
 <div class="ov" id="soloOv" style="display:none"><div class="panel">
   <div class="h2">ASSAUT SOLO</div>
-  <div class="note">Affronte le Capitaine Orage : il capture les tourelles, achète ses unités et attaque ta base.</div>
+  <div class="note">Affronte le Capitaine Orage : il capture, achète ses unités et attaque ta base.</div>
+  <div class="maps" id="soloMaps"></div>
   <div class="diffs">
     <button class="mode" data-d="facile" id="dFacile"><b>FACILE</b><span>Tir imprécis, peu d'unités.</span></button>
     <button class="mode solo" data-d="normal" id="dNormal"><b>NORMAL</b><span>Un adversaire équilibré.</span></button>
@@ -193,6 +204,7 @@ input.txt:focus{outline:2px solid #ffe060}
 <script src="js/core.js"></script>
 <script src="js/net.js"></script>
 <script src="js/missions.js"></script>
+<script src="js/maps.js"></script>
 <script src="js/assault.js"></script>
 <script src="js/lobby.js"></script>
 <script src="js/updater.js"></script>

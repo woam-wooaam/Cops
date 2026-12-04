@@ -4,6 +4,7 @@ Jeu de robot policier en 3D low-poly inspiré de Future Cop: L.A.P.D. (PS1), pou
 
 - **Missions** (solo) : détruire les 4 générateurs du gang puis la méga-unité Goliath.
 - **Assaut solo** : 1 contre 1 face au robot « Capitaine Orage » (facile, normal, difficile).
+- **Deux cartes** pour l'Assaut : *Secteur 7* (règles classiques) et *Port de San Pedro* (règles du GDD Precinct Assault : QG à points de structure, 5 avant-postes capturés par présence, tourelles liées, revenu par seconde, surchauffe, missiles et mines limités, canal franchissable en hovercar).
 - **Assaut LAN** (1 contre 1 en wifi local) : créer ou rejoindre un salon, capturer les tourelles, acheter des unités (hovertank, dreadnought, gunship, forteresse volante, avant-poste) et faire entrer un tank dans la base adverse.
 
 ## Installation et mises à jour
@@ -22,7 +23,7 @@ GitHub Actions `KEYSTORE_PASSWORD`. Sans ce secret, le build produit un APK non 
 ## Structure
 
 - `www/` : le jeu (HTML + JavaScript, Three.js r128)
-  - `js/core.js` moteur, contrôles, robot · `js/missions.js` mode solo · `js/assault.js` mode Assaut
+  - `js/core.js` moteur, contrôles, robot · `js/missions.js` mode solo · `js/maps.js` cartes de l'Assaut · `js/assault.js` mode Assaut et IA
   - `js/net.js` réseau (plugin natif, ou simulation entre onglets dans un navigateur) · `js/lobby.js` salons · `js/updater.js` mises à jour
 - `android/` : projet Capacitor ; plugins natifs `LanPlugin.java` (TCP + annonces UDP, ports 47800/47801) et `UpdaterPlugin.java`
 - `.github/workflows/build.yml` : compilation et publication

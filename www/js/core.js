@@ -92,11 +92,16 @@ G.createCity=function(scene,bounds){
     }
     city.buildings.push(b);reg(b);return b;
   };
-  city.collide=function(p,r){
+  city.addCollider=function(minX,maxX,minZ,maxZ,h,flags){
+    const b=Object.assign({minX,maxX,minZ,maxZ,h,mesh:null,mats:null,matsT:null,extras:[],noFade:true},flags||{});
+    city.buildings.push(b);reg(b);return b;
+  };
+  city.collide=function(p,r,opt){
     const cx=Math.floor(p.x/CELL),cz=Math.floor(p.z/CELL);let hit=false;
     for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
       const arr=city.grid.get(i+','+j);if(!arr)continue;
       for(const b of arr){
+        if(b.water&&opt&&(opt.hover||opt.air))continue;
         const nx=clamp(p.x,b.minX,b.maxX),nz=clamp(p.z,b.minZ,b.maxZ);const dx=p.x-nx,dz=p.z-nz,d2=dx*dx+dz*dz;
         if(d2<r*r){hit=true;
           if(d2>1e-6){const d=Math.sqrt(d2);p.x=nx+dx/d*r;p.z=nz+dz/d*r;}
@@ -239,12 +244,14 @@ addEventListener('keydown',e=>{
   keys[e.code]=true;G.initAudio();
   if(e.code==='Space'){act('special');e.preventDefault();}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyE')act('transform');
+  if(e.code==='KeyF'||e.code==='KeyR')act('heavy');
   if(e.code==='Escape'||e.code==='KeyP')act('pause');
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
 G.btn=function(id,fn){$(id).addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.initAudio();fn(e);});};
 G.btn('btnSpecial',()=>act('special'));
 G.btn('btnMode',()=>act('transform'));
+G.btn('btnHeavy',()=>act('heavy'));
 G.btn('btnPause',()=>act('pause'));
 G.btn('btnMute',()=>{A.muted=!A.muted;G.store.set('cops_muted',A.muted?'1':'0');$('btnMute').style.opacity=A.muted?0.4:1;});
 $('btnMute').style.opacity=A.muted?0.4:1;
@@ -264,7 +271,7 @@ G.readInput=function(px,pz){
 };
 
 /* ---------- HUD commun ---------- */
-const hud=G.hud={hpFill:$('hpFill'),hpBar:$('hpBar'),mode:$('modeTxt'),score:$('scoreTxt'),obj:$('objTxt'),bossWrap:$('bossWrap'),bossLbl:$('bossLbl'),bossFill:$('bossFill'),msg:$('msg'),dmg:$('dmg'),special:$('btnSpecial'),modeBtn:$('btnMode'),msgT:0,last:''};
+const hud=G.hud={heatWrap:$('heatWrap'),heatFill:$('heatFill'),hpFill:$('hpFill'),hpBar:$('hpBar'),mode:$('modeTxt'),score:$('scoreTxt'),obj:$('objTxt'),bossWrap:$('bossWrap'),bossLbl:$('bossLbl'),bossFill:$('bossFill'),msg:$('msg'),dmg:$('dmg'),special:$('btnSpecial'),modeBtn:$('btnMode'),msgT:0,last:''};
 G.message=function(t,d,color){hud.msg.textContent=t;hud.msg.style.opacity=1;hud.msg.style.color=color||'#fff';hud.msgT=d||2.5;};
 G.hudTick=function(dt){if(hud.msgT>0){hud.msgT-=dt;if(hud.msgT<=0)hud.msg.style.opacity=0;}};
 G.hudPilot=function(p,scoreText,objText){
@@ -276,6 +283,7 @@ G.hudPilot=function(p,scoreText,objText){
     hud.special.textContent=car?'TURBO':'MISSILES';}
   hud.special.style.setProperty('--p',(car?1-Math.max(0,p.boostCd)/3:1-Math.max(0,p.missCd)/5).toFixed(2));
   hud.modeBtn.style.setProperty('--p',(1-Math.max(0,p.transT)/0.6).toFixed(2));
+  if(p.heatOn){hud.heatWrap.style.display='block';hud.heatFill.style.width=(p.heat*100).toFixed(0)+'%';hud.heatWrap.classList.toggle('hot',p.hot);}else hud.heatWrap.style.display='none';
 };
 G.flashDamage=function(){hud.dmg.style.opacity=0.9;setTimeout(()=>hud.dmg.style.opacity=0,120);};
 G.showGame=function(on){
@@ -284,6 +292,7 @@ G.showGame=function(on){
   ['btnSpecial','btnMode'].forEach(id=>$(id).style.display=on?'flex':'none');
   const touchy=matchMedia('(pointer:coarse)').matches;
   $('ghL').style.display=$('ghR').style.display=on&&touchy?'block':'none';
+  $('btnHeavy').style.display='none';$('hqBars').style.display='none';$('heatWrap').style.display='none';
   if(!on){G.resetSticks();$('bossWrap').style.display='none';}
   hud.last='';
 };
@@ -318,7 +327,7 @@ G.buildRobot=function(scene,team){
 G.Pilot=class{
   constructor(scene,team){this.team=team;this.r=G.buildRobot(scene,team);this.pos=new THREE.Vector3();this.vel=new THREE.Vector3();this.reset(0,0,Math.PI);}
   reset(x,z,face){
-    Object.assign(this,{hp:100,maxHp:100,mode:'mech',aimA:face,legA:face,carA:face,fireCd:0,missCd:0,boostCd:0,boostT:0,boostId:0,gunSide:1,walk:0,inv:1.5,alive:true,transT:0,lock:null,fire:false,speed:0,t:0});
+    Object.assign(this,{heat:0,hot:false,hp:100,maxHp:100,mode:'mech',aimA:face,legA:face,carA:face,fireCd:0,missCd:0,boostCd:0,boostT:0,boostId:0,gunSide:1,walk:0,inv:1.5,alive:true,transT:0,lock:null,fire:false,speed:0,t:0});
     this.pos.set(x,0,z);this.vel.set(0,0,0);this.r.mech.visible=true;this.r.car.visible=false;this.r.mech.scale.set(1,1,1);this.r.car.scale.set(1,1,1);this.r.group.visible=true;
   }
   get radius(){return this.mode==='car'?1.8:1.6;}
@@ -339,6 +348,7 @@ G.Pilot=class{
   control(dt,inp,w){
     if(!this.alive)return;
     this.t+=dt;const car=this.mode==='car';
+    if(this.heatOn){this.heat=Math.max(0,this.heat-dt*(this.hot?0.45:0.32));if(this.hot&&this.heat<0.25)this.hot=false;}
     this.inv-=dt;this.transT-=dt;this.missCd-=dt;this.boostCd-=dt;
     const boosting=this.boostT>0;if(boosting)this.boostT-=dt;
     const speed=car?30:13,accel=car?(boosting?0.5:3.2):12;
@@ -346,7 +356,7 @@ G.Pilot=class{
     const ox=this.pos.x,oz=this.pos.z;
     this.pos.x+=this.vel.x*dt;this.pos.z+=this.vel.z*dt;
     const r=this.radius;
-    if(w.collide(this.pos,r)){this.vel.x=(this.pos.x-ox)/dt;this.vel.z=(this.pos.z-oz)/dt;if(boosting){this.boostT=0;G.shake=Math.max(G.shake,0.5);G.sfx.hit();}}
+    if(w.collide(this.pos,r,this)){this.vel.x=(this.pos.x-ox)/dt;this.vel.z=(this.pos.z-oz)/dt;if(boosting){this.boostT=0;G.shake=Math.max(G.shake,0.5);G.sfx.hit();}}
     for(const s of w.solids()){
       if(s.dead)continue;const dx=this.pos.x-s.pos.x,dz=this.pos.z-s.pos.z,d=Math.hypot(dx,dz),m=s.r+r;
       if(d<m&&d>0.01){if(this.boostT>0&&s.rammable&&s.rammed!==this.boostId){s.rammed=this.boostId;w.onRam(s);}
@@ -363,13 +373,14 @@ G.Pilot=class{
     this.aimA=angLerp(this.aimA,aimA,dt*(fire?25:8));
     if(car){if(this.speed>2)this.carA=angLerp(this.carA,Math.atan2(this.vel.x,this.vel.z),dt*9);}
     else if(this.speed>1)this.legA=angLerp(this.legA,Math.atan2(this.vel.x,this.vel.z),dt*10);
-    this.fire=fire;
+    this.fire=fire&&!(this.heatOn&&this.hot);
     this.gun(dt,w);
   }
   gun(dt,w){
     this.fireCd-=dt;
-    if(!this.fire||this.fireCd>0||!this.alive)return;
+    if(!this.fire||this.fireCd>0||!this.alive||(this.heatOn&&this.hot))return;
     const car=this.mode==='car';this.fireCd=car?0.12:0.09;this.gunSide*=-1;
+    if(this.heatOn){this.heat+=car?0.055:0.045;if(this.heat>=1){this.heat=1;this.hot=true;G.sfx.deny();}}
     const a=this.aimA,ca=Math.cos(a),sa=Math.sin(a);
     const lx=car?0:this.gunSide*1.6,ly=car?2.35:3.4,lz=car?1.9:1.8;
     const wx=this.pos.x+lx*ca+lz*sa,wz=this.pos.z-lx*sa+lz*ca,sp=85,spr=R(-0.03,0.03);
