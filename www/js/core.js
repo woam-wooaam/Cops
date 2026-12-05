@@ -425,37 +425,62 @@ G.showGame=function(on){
 
 /* ---------- robot du joueur ---------- */
 G.buildRobot=function(scene,team){
-  const T=G.TEAM[team];
+  const T=G.TEAM[team],dark=M.dark,gray=M.gray;
   const group=new THREE.Group();scene.add(group);group.add(G.makeShadow(5));
   const mech=new THREE.Group();group.add(mech);
   const legs=new THREE.Group();mech.add(legs);
   const torso=new THREE.Group();torso.position.y=3.2;mech.add(torso);
-  const legL=new THREE.Group(),legR=new THREE.Group();legL.position.set(-0.9,2.4,0);legR.position.set(0.9,2.4,0);legs.add(legL,legR);
-  [legL,legR].forEach(l=>{part(box(0.7,1.4,0.8),M.dark,0,-0.6,0,l);part(box(0.85,1.2,0.95),T.body,0,-1.7,0.1,l);part(box(1,0.3,1.4),M.dark,0,-2.25,0.2,l);});
-  part(box(2.2,0.6,1.2),M.dark,0,2.5,0,legs);
-  part(box(2.6,1.5,2.2),T.body,0,0.3,0,torso);part(box(2.0,0.5,1.6),T.trim,0,1.25,-0.1,torso);
-  part(box(1.2,0.45,0.3),T.glow,0,0.55,1.15,torso);
-  part(box(0.45,0.45,2.0),M.gray,-1.6,0.2,0.7,torso);part(box(0.45,0.45,2.0),M.gray,1.6,0.2,0.7,torso);
-  part(box(0.6,0.8,1.0),M.dark,-1.6,0.2,-0.2,torso);part(box(0.6,0.8,1.0),M.dark,1.6,0.2,-0.2,torso);
-  part(box(1.4,0.6,0.9),M.gray,0,1.0,-1.15,torso);part(box(0.9,0.12,0.5),T.trim,0,0.31,1.11,torso);
-  if(G.hi){
-    part(box(1.1,0.5,1.5),T.body,-1.55,0.95,-0.1,torso);part(box(1.1,0.5,1.5),T.body,1.55,0.95,-0.1,torso);
-    part(box(0.12,1.4,0.12),M.gray,-0.8,2.1,-0.7,torso);part(box(0.2,0.2,0.2),M.red,-0.8,2.85,-0.7,torso);
-    part(box(0.3,0.3,0.3),M.dark,-1.6,0.2,1.75,torso);part(box(0.3,0.3,0.3),M.dark,1.6,0.2,1.75,torso);
-    part(box(0.5,0.25,0.12),basic(0xfff0c0),-0.75,0.0,1.13,torso);part(box(0.5,0.25,0.12),basic(0xfff0c0),0.75,0.0,1.13,torso);
-    part(box(1.6,1.1,0.6),M.dark,0,0.4,-1.3,torso);part(box(0.3,0.5,0.3),T.glow,-0.5,0.4,-1.62,torso);part(box(0.3,0.5,0.3),T.glow,0.5,0.4,-1.62,torso);
-    [legL,legR].forEach(l=>{part(box(0.95,0.45,0.5),T.trim,0,-1.15,0.5,l);part(box(0.6,0.35,0.6),M.gray,0,-2.45,-0.55,l);});
+  const cyl=(a,b,h,mat,x,y,z,par,n)=>part(new THREE.CylinderGeometry(a,b,h,n||10),mat,x,y,z,par);
+  const sph=(r,sx,sy,sz,mat,x,y,z,par,w,h)=>{const m=part(new THREE.SphereGeometry(r,w||12,h||8),mat,x,y,z,par);m.scale.set(sx,sy,sz);return m;};
+  // bassin et jambes digitigrades (cuisse vers l'arrière, tibia vers l'avant, pied à griffes)
+  sph(0.75,1.6,0.7,1,dark,0,2.45,0,legs);
+  const legL=new THREE.Group(),legR=new THREE.Group();legL.position.set(-0.95,2.4,0);legR.position.set(0.95,2.4,0);legs.add(legL,legR);
+  [legL,legR].forEach((l,i)=>{
+    sph(0.42,1,1,1,gray,0,0,0,l);
+    const th=cyl(0.32,0.26,1.35,T.body,0,-0.55,-0.32,l,8);th.rotation.x=-0.5;
+    sph(0.3,1,1,1,dark,0,-1.1,-0.62,l);
+    const sh=cyl(0.24,0.2,1.3,gray,0,-1.68,-0.3,l,8);sh.rotation.x=0.5;
+    const guard=part(box(0.5,0.9,0.18),T.trim,0,-1.55,-0.05,l);guard.rotation.x=0.5;
+    sph(0.2,1,1,1,dark,0,-2.25,0.02,l);
+    part(box(0.75,0.2,0.5),dark,0,-2.42,0.15,l);
+    for(const tx of[-0.22,0.22]){const toe=part(box(0.16,0.14,0.75),gray,tx,-2.46,0.65,l);toe.rotation.y=tx;}
+    part(box(0.18,0.14,0.5),gray,0,-2.46,-0.35,l);
+  });
+  // corps : cockpit bombé, visière, plaques, pods d'épaule, bras-canons, réacteur dorsal
+  sph(1.25,1.2,0.75,1.05,T.body,0,0.3,0,torso);
+  sph(1.2,1.15,0.35,1,dark,0,-0.25,0,torso);
+  sph(0.75,1,0.6,0.55,T.glow,0,0.55,0.92,torso,12,6);
+  part(box(1.4,0.12,0.35),T.trim,0,0.95,0.85,torso);
+  sph(0.6,1.2,0.6,1.3,T.trim,0,1.0,-0.15,torso);
+  for(const sx of[-1,1]){
+    const sh=cyl(0.55,0.55,0.7,T.body,sx*1.45,0.75,-0.05,torso,10);sh.rotation.z=Math.PI/2;
+    cyl(0.6,0.6,0.12,T.trim,sx*1.82,0.75,-0.05,torso,10).rotation.z=Math.PI/2;
+    const casing=cyl(0.38,0.34,1.7,dark,sx*1.6,0.2,0.45,torso,10);casing.rotation.x=Math.PI/2;
+    const brl=cyl(0.13,0.15,1.3,gray,sx*1.6,0.2,1.85,torso,8);brl.rotation.x=Math.PI/2;
+    const mz=cyl(0.2,0.2,0.2,dark,sx*1.6,0.2,2.5,torso,8);mz.rotation.x=Math.PI/2;
+    part(box(0.25,0.18,0.1),basic(0xfff0c0),sx*1.6,0.5,1.3,torso);
   }
-  const sirens=[part(box(0.45,0.25,0.3),M.red,-0.4,1.62,0,torso),part(box(0.45,0.25,0.3),M.bluel,0.4,1.62,0,torso)];
+  part(box(1.5,1.0,0.8),dark,0,0.45,-1.15,torso);
+  for(const sx of[-0.45,0.45]){const n=cyl(0.28,0.36,0.6,gray,sx,0.2,-1.65,torso,8);n.rotation.x=Math.PI/2;cyl(0.26,0.26,0.05,T.glow,sx,0.2,-1.96,torso,8).rotation.x=Math.PI/2;}
+  part(box(1.1,0.4,0.6),gray,0,1.15,-0.85,torso);
+  cyl(0.04,0.06,1.6,gray,-0.7,2.0,-0.6,torso,4);part(new THREE.SphereGeometry(0.12,6,4),M.red,-0.7,2.8,-0.6,torso);
+  part(box(1.2,0.16,0.3),dark,0,1.38,0.1,torso);
+  const sirens=[part(box(0.5,0.22,0.28),M.red,-0.32,1.56,0.1,torso),part(box(0.5,0.22,0.28),M.bluel,0.32,1.56,0.1,torso)];
+  // hovercar : coque fuselée, verrière, flotteurs, ailerons, halo, tourelle ronde
   const car=new THREE.Group();group.add(car);car.visible=false;
-  part(box(2.5,0.7,4.2),T.body,0,1.3,0,car);part(box(2.1,0.5,1.9),T.trim,0,1.88,-0.3,car);
-  part(box(1.9,0.35,0.5),T.glow,0,1.88,0.72,car);part(box(2.6,0.25,0.6),T.trim,0,1.35,1.85,car);
-  if(G.hi){part(box(0.2,0.8,1.2),T.body,-1.1,2.2,-1.7,car);part(box(0.2,0.8,1.2),T.body,1.1,2.2,-1.7,car);part(box(2.4,0.15,0.7),T.trim,0,2.6,-1.75,car);
-    part(box(0.6,0.25,0.12),basic(0xfff0c0),-0.8,1.3,2.12,car);part(box(0.6,0.25,0.12),basic(0xfff0c0),0.8,1.3,2.12,car);part(box(2.2,0.2,0.12),M.red,0,1.4,-2.12,car);}
-  for(const sx of[-1.35,1.35])for(const sz of[-1.4,1.4]){part(box(0.7,0.5,1.1),M.dark,sx,0.9,sz,car);part(box(0.6,0.1,0.9),T.glow,sx,0.6,sz,car);}
-  const carGun=new THREE.Group();carGun.position.y=2.35;car.add(carGun);
-  part(box(0.8,0.4,0.8),M.dark,0,0,0,carGun);part(box(0.35,0.35,1.8),M.gray,0,0,0.9,carGun);
-  sirens.push(part(box(0.5,0.25,0.3),M.red,-0.45,2.2,-0.7,car),part(box(0.5,0.25,0.3),M.bluel,0.45,2.2,-0.7,car));
+  sph(1.8,0.75,0.36,1.25,T.body,0,1.3,0,car,14,8);
+  sph(1.75,0.78,0.22,1.22,dark,0,1.0,0,car,14,6);
+  sph(0.8,0.9,0.5,1.2,T.glow,0,1.75,0.5,car,12,6);
+  for(const sx of[-1,1]){const pt=cyl(0.4,0.45,3.6,T.trim,sx*1.4,0.95,0,car,10);pt.rotation.x=Math.PI/2;
+    cyl(0.3,0.3,0.1,T.glow,sx*1.4,0.95,-1.85,car,8).rotation.x=Math.PI/2;
+    const fin=part(box(0.14,0.8,1.0),T.body,sx*0.8,1.9,-1.7,car);fin.rotation.z=sx*0.35;
+    part(box(0.45,0.16,0.1),basic(0xfff0c0),sx*0.55,1.25,2.2,car);}
+  part(box(2.0,0.14,0.55),T.trim,0,2.15,-1.9,car);part(box(1.6,0.16,0.1),M.red,0,1.35,-2.2,car);
+  const halo=cyl(1.7,1.9,0.1,T.glow,0,0.45,0,car,18);halo.scale.set(1,1,1.6);
+  const carGun=new THREE.Group();carGun.position.y=2.25;car.add(carGun);
+  part(new THREE.SphereGeometry(0.55,10,6,0,Math.PI*2,0,Math.PI/2),dark,0,-0.1,0,carGun);
+  const cg=cyl(0.14,0.16,1.7,gray,0,0.1,0.9,carGun,8);cg.rotation.x=Math.PI/2;
+  sirens.push(part(box(0.5,0.2,0.26),M.red,-0.3,2.05,-0.5,car),part(box(0.5,0.2,0.26),M.bluel,0.3,2.05,-0.5,car));
   const bubble=new THREE.Mesh(new THREE.SphereGeometry(3.4,10,8),new THREE.MeshBasicMaterial({color:0x7fe8ff,transparent:true,opacity:0.22,depthWrite:false}));bubble.position.y=2.6;bubble.visible=false;group.add(bubble);
   return {group,mech,legs,torso,legL,legR,car,carGun,sirens,bubble};
 };
