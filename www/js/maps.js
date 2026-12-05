@@ -23,12 +23,12 @@ function groundPlane(scene,w,d,x,z,color,dark,cell){
     for(let k=0;k<3;k++){g.fillStyle='rgba(0,0,0,.08)';g.beginPath();g.arc(Math.random()*64,Math.random()*64,4+Math.random()*8,0,7);g.fill();}
     g.fillStyle=dark;g.fillRect(0,0,64,2);g.fillRect(0,0,2,64);g.fillRect(32,0,1,64);g.fillRect(0,32,64,1);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(2,2,62,1);});
   gt.repeat.set(w/(cell||8),d/(cell||8));
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({map:gt}));m.rotation.x=-Math.PI/2;m.position.set(x,0,z);scene.add(m);return m;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),G.groundMat(new THREE.MeshLambertMaterial({map:gt})));m.rotation.x=-Math.PI/2;m.position.set(x,0,z);scene.add(m);return m;
 }
 function borderWalls(scene,XB,ZB){
   const wm=lam(0x56506e);
   [[0,-ZB-1,2*XB+4,2],[0,ZB+1,2*XB+4,2],[-XB-1,0,2,2*ZB+4],[XB+1,0,2,2*ZB+4]].forEach(([x,z,w,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,3,d),wm);m.position.set(x,1.5,z);scene.add(m);});
-  const outer=new THREE.Mesh(new THREE.PlaneGeometry(800,900),lam(0x0c0816));outer.rotation.x=-Math.PI/2;outer.position.y=-0.6;scene.add(outer);
+  const outer=new THREE.Mesh(new THREE.PlaneGeometry(800,900),G.groundMat(lam(0x0c0816)));outer.rotation.x=-Math.PI/2;outer.position.y=-0.6;scene.add(outer);
 }
 function baseWalls(scene,city,map,rnd){
   const B=map.base;
@@ -94,7 +94,7 @@ const port={
     // canal
     const wt=G.canvasTex(64,64,g=>{g.fillStyle='#0b2a4a';g.fillRect(0,0,64,64);for(let i=0;i<60;i++){g.fillStyle=Math.random()<0.5?'#14406a':'#0a2038';g.fillRect(Math.random()*64|0,Math.random()*64|0,6+Math.random()*10|0,1);}});
     wt.repeat.set(12,2);this.water=wt;
-    const water=new THREE.Mesh(new THREE.PlaneGeometry(180,24),new THREE.MeshBasicMaterial({map:wt}));water.rotation.x=-Math.PI/2;water.position.set(0,-0.5,0);scene.add(water);
+    const water=new THREE.Mesh(new THREE.PlaneGeometry(180,24),G.groundMat(new THREE.MeshBasicMaterial({map:wt})));water.rotation.x=-Math.PI/2;water.position.set(0,-0.5,0);scene.add(water);
     const edge=lam(0x55555e);
     for(const s of[-1,1]){const e=new THREE.Mesh(box(180,0.6,0.8),edge);e.position.set(0,-0.2,12.4*s);scene.add(e);
       const n=new THREE.Mesh(box(180,0.1,0.25),M.yellow);n.position.set(0,0.12,12.2*s);scene.add(n);}

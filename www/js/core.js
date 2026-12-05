@@ -18,7 +18,11 @@ if(G.hi)THREE.ShaderChunk.project_vertex+='\ngl_Position.xy=floor(gl_Position.xy
 const renderer=G.renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:false,powerPreference:'high-performance'});
 const camera=G.camera=new THREE.PerspectiveCamera(48,1,4,240);
 /* surfaces posées au sol (routes, dalles, anneaux) : dessinées devant le sol pour éviter le scintillement */
-G.decal=(m,k)=>{m.polygonOffset=true;m.polygonOffsetFactor=-(k||1);m.polygonOffsetUnits=-4*(k||1);return m;};
+G.decal=(m,k)=>{m.depthTest=false;m.depthWrite=false;m.userData.order=k||1;return m;};
+G.groundMat=m=>{m.userData.ground=true;return m;};
+/* ordre de dessin fixe : sol, puis surfaces au sol par couche, puis tout le reste (pas de conflit de profondeur) */
+G.applyOrder=function(scene){scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(!m||!m.userData)return;
+  if(m.userData.ground)o.renderOrder=-40;else if(m.userData.order)o.renderOrder=-20+m.userData.order;});};
 G.camOff={y:40,z:25};
 G.resize=function(){
   const w=innerWidth,h=innerHeight;
@@ -166,7 +170,7 @@ G.decorate=function(scene,city,spots){
     inst(scene,new THREE.CylinderGeometry(0.15,0.22,7,5),M.gray,L.map(([x,z])=>mtx(x,3.5,z)));
     inst(scene,box(0.25,0.25,2.4),M.gray,L.map(([x,z,r])=>mtx(x-Math.sin(r)*1.1,7,z-Math.cos(r)*1.1,r)));
     inst(scene,box(0.7,0.3,0.9),basic(0xffd890),L.map(([x,z,r])=>mtx(x-Math.sin(r)*2.2,6.85,z-Math.cos(r)*2.2,r)));
-    const pm=G.decal(new THREE.MeshBasicMaterial({map:lightPool,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),8);
+    const pm=new THREE.MeshBasicMaterial({map:lightPool,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
     inst(scene,new THREE.PlaneGeometry(9,9),pm,L.map(([x,z,r])=>mtx(x-Math.sin(r)*2.2,0.2,z-Math.cos(r)*2.2,0,1,1,1,-Math.PI/2)));
   }
   if(P.length){

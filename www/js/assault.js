@@ -62,7 +62,7 @@ function buildMap(map){
     g.fillStyle='#2b3760';for(const b of c.city.buildings)if(b.h>2){const a=c.mm(b.minX,b.minZ),d=c.mm(b.maxX,b.maxZ);g.fillRect(Math.min(a.x,d.x),Math.min(a.y,d.y),Math.abs(d.x-a.x),Math.abs(d.y-a.y));}
     c.miniBg[flip?1:0]=cv;G.camFlip=was;
   }
-  caches[map.id]=c;return c;
+  G.applyOrder(c.scene);caches[map.id]=c;return c;
 }
 function useMap(map){
   const c=caches[map.id]||buildMap(map);
@@ -83,8 +83,8 @@ function setBar(o,v,show){
   const s=Math.max(0.001,v===undefined?o.hp/o.maxHp:v);o.barFg.scale.x=s;o.barFg.position.x=-(1-s)*o.barW/2;
   o.bar.visible=show===undefined?(s<0.999&&o.hp>0):show;
 }
-const decalCache=new Map();
-const ownerMat=o=>{const m=o<0?basic(0xd8d090):TEAM[o].neon;if(!decalCache.has(m))decalCache.set(m,G.decal(m.clone(),3));return decalCache.get(m);};
+const decalCache=new Map(),dcl=m=>{if(!decalCache.has(m))decalCache.set(m,G.decal(m.clone(),3));return decalCache.get(m);};
+const ownerMat=o=>o<0?basic(0xd8d090):TEAM[o].neon,ownerRing=o=>dcl(ownerMat(o));
 const tActive=t=>t.alive&&(t.link===undefined||t.owner>=0);
 
 function makeTurret(i,p){
@@ -94,21 +94,21 @@ function makeTurret(i,p){
   const h=new THREE.Group();h.position.y=2.2;g.add(h);t.headM=h;
   part(box(1.6*sc,1.2,1.6*sc),M.gray,0,0,0,h);part(box(0.3,0.3,1.8*sc),M.dark,-0.4,0,1.2*sc,h);part(box(0.3,0.3,1.8*sc),M.dark,0.4,0,1.2*sc,h);
   const stripe=part(box(1.7*sc,0.25,1.7*sc),ownerMat(t.owner),0,0.7,0,h);
-  const ring=new THREE.Mesh(new THREE.RingGeometry(2.4*sc,3*sc,16),ownerMat(t.owner));ring.rotation.x=-Math.PI/2;ring.position.y=0.05;ring.userData.noflash=true;g.add(ring);
-  t.ownerMeshes=[stripe,ring];g.add(G.makeShadow(4*sc));hpBar(t,3,4.6);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(2.4*sc,3*sc,16),ownerRing(t.owner));ring.rotation.x=-Math.PI/2;ring.position.y=0.05;ring.userData.noflash=true;g.add(ring);
+  t.stripe=stripe;t.ring=ring;g.add(G.makeShadow(4*sc));hpBar(t,3,4.6);
   g.position.copy(t.pos);scene.add(g);return t;
 }
-function setOwner(t,o){if(t.owner===o)return;G.setFlash(t.mesh,false);t.owner=o;t.ownerMeshes.forEach(m=>m.material=ownerMat(o));}
+function setOwner(t,o){if(t.owner===o)return;G.setFlash(t.mesh,false);t.owner=o;t.stripe.material=ownerMat(o);t.ring.material=ownerRing(o);}
 function makeOutpost(i,x,z){
   const R0=gdd()?MAP.capR:9;
   const o={kind:'o',i,pos:new THREE.Vector3(x,0,z),owner:-1,hp:0,maxHp:300,r:3,zr:R0,mesh:new THREE.Group(),flash:0,dead:true,capT:-1,capP:0};
   const g=o.mesh;
-  o.pad=new THREE.Mesh(new THREE.RingGeometry(R0-0.6,R0,40),ownerMat(-1));o.pad.rotation.x=-Math.PI/2;o.pad.position.y=0.06;o.pad.userData.noflash=true;g.add(o.pad);
-  o.cross=new THREE.Mesh(new THREE.RingGeometry(2,3.2,4),ownerMat(-1));o.cross.rotation.x=-Math.PI/2;o.cross.position.y=0.07;o.cross.userData.noflash=true;g.add(o.cross);
+  o.pad=new THREE.Mesh(new THREE.RingGeometry(R0-0.6,R0,40),ownerRing(-1));o.pad.rotation.x=-Math.PI/2;o.pad.position.y=0.06;o.pad.userData.noflash=true;g.add(o.pad);
+  o.cross=new THREE.Mesh(new THREE.RingGeometry(2,3.2,4),ownerRing(-1));o.cross.rotation.x=-Math.PI/2;o.cross.position.y=0.07;o.cross.userData.noflash=true;g.add(o.cross);
   const b=new THREE.Group();g.add(b);o.bld=b;b.visible=false;
   o.lvl=0;o.spec='';o.baseMax=300;
   o.pips=[0,1].map(k=>{const m=part(box(0.7,0.5,0.7),M.yellow,-1.6+k*0.9,gdd()?2.3:4.7,1.6,b);m.userData.noflash=true;m.visible=false;return m;});
-  o.specM=new THREE.Mesh(new THREE.RingGeometry(3.6,4.2,6),basic(0xffffff));o.specM.rotation.x=-Math.PI/2;o.specM.position.y=0.1;o.specM.visible=false;o.specM.userData.noflash=true;g.add(o.specM);
+  o.specM=new THREE.Mesh(new THREE.RingGeometry(3.6,4.2,6),dcl(basic(0xffffff)));o.specM.rotation.x=-Math.PI/2;o.specM.position.y=0.1;o.specM.visible=false;o.specM.userData.noflash=true;g.add(o.specM);
   if(gdd()){ // balise de capture : mât + plateforme de maintenance
     o.body=part(box(3,2,3),M.gray,0,1,0,b);part(box(0.4,7,0.4),M.gray,0,5,0,b);
     o.lamp=part(box(1.6,0.9,0.2),ownerMat(-1),0.9,7.6,0,b);o.lamp.userData.noflash=true;
@@ -121,7 +121,7 @@ function makeOutpost(i,x,z){
 }
 function setOutpost(o,owner,hp){
   if(o.owner!==owner){G.setFlash(o.mesh,false);o.owner=owner;o.dead=owner<0;o.bld.visible=owner>=0;
-    const m=ownerMat(owner);o.pad.material=m;o.cross.material=m;o.lamp.material=m;if(owner>=0)o.body.material=owner?M.rBody:M.blue;
+    const m=ownerRing(owner);o.pad.material=m;o.cross.material=m;o.lamp.material=ownerMat(owner);if(owner>=0)o.body.material=owner?M.rBody:M.blue;
     setOutLvl(o,owner>=0?1:0,'');
     if(gdd())for(const t of turrets)if(t.link===o.i){setOwner(t,owner);t.hp=t.maxHp;t.alive=true;t.respawnT=0;}}
   o.hp=hp;
@@ -129,7 +129,7 @@ function setOutpost(o,owner,hp){
 function setOutLvl(o,lvl,spec){
   o.lvl=lvl;o.spec=spec;
   o.pips[0].visible=lvl>=2;o.pips[1].visible=lvl>=3;
-  o.specM.visible=!!spec;if(spec)o.specM.material=basic(SPEC[spec].col);
+  o.specM.visible=!!spec;if(spec)o.specM.material=dcl(basic(SPEC[spec].col));
   const mx=o.baseMax*(lvl>=2?1.5:1)*(spec==='bastion'?1.35:1);if(!gdd()&&o.owner>=0){o.hp=Math.min(mx,o.hp+(mx-o.maxHp));}o.maxHp=mx;
   if(gdd())for(const t of turrets)if(t.link===o.i){const m=lvl>=2?120:80;if(t.alive)t.hp=Math.min(m,t.hp+(m-t.maxHp));t.maxHp=m;t.boost=lvl>=2;}
 }
@@ -205,7 +205,7 @@ const PW={rep:{name:'RÉPARATION',col:0x4dff7a},shield:{name:'BOUCLIER ANTI-ÉME
 const PWK=Object.keys(PW);
 function makePower(i,x,z){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
-  const ring=new THREE.Mesh(new THREE.RingGeometry(2.2,2.6,20),basic(0x8890a8));ring.rotation.x=-Math.PI/2;ring.position.y=0.06;g.add(ring);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(2.2,2.6,20),dcl(basic(0x8890a8)));ring.rotation.x=-Math.PI/2;ring.position.y=0.06;g.add(ring);
   const icons={};
   for(const k of PWK){const ic=new THREE.Group();ic.position.y=1.8;ic.visible=false;g.add(ic);const m=basic(PW[k].col);
     if(k==='rep'){part(box(1.6,0.5,0.5),m,0,0,0,ic);part(box(0.5,1.6,0.5),m,0,0,0,ic);}
@@ -215,7 +215,7 @@ function makePower(i,x,z){
     icons[k]=ic;}
   return {i,pos:new THREE.Vector3(x,0,z),type:'',t:0,mesh:g,icons,ring};
 }
-function setPower(w,type){if(w.type===type)return;w.type=type;for(const k of PWK)w.icons[k].visible=k===type;w.ring.material=type?basic(PW[type].col):basic(0x8890a8);}
+function setPower(w,type){if(w.type===type)return;w.type=type;for(const k of PWK)w.icons[k].visible=k===type;w.ring.material=dcl(type?basic(PW[type].col):basic(0x8890a8));}
 function applyPower(p,type){
   if(type==='rep')p.hp=Math.min(p.maxHp,p.hp+50);
   else if(type==='shield')p.shieldT=8;

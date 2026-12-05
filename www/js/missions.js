@@ -19,8 +19,8 @@ function build(){
     g.fillStyle='rgba(230,230,240,.55)';for(let i=0;i<4;i++){g.fillRect(a+4+i*5,a-8,3,6);g.fillRect(b-7-i*5,b+2,3,6);g.fillRect(a-8,a+4+i*5,6,3);g.fillRect(b+2,b-7-i*5,6,3);}
   });
   groundTex.repeat.set(8,8);
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),new THREE.MeshLambertMaterial({map:groundTex}));ground.rotation.x=-Math.PI/2;scene.add(ground);
-  const outer=new THREE.Mesh(new THREE.PlaneGeometry(700,700),G.lam(0x0e0a18));outer.rotation.x=-Math.PI/2;outer.position.y=-0.1;scene.add(outer);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),G.groundMat(new THREE.MeshLambertMaterial({map:groundTex})));ground.rotation.x=-Math.PI/2;scene.add(ground);
+  const outer=new THREE.Mesh(new THREE.PlaneGeometry(700,700),G.groundMat(G.lam(0x0e0a18)));outer.rotation.x=-Math.PI/2;outer.position.y=-0.1;scene.add(outer);
   const wm=G.lam(0x56506e);
   [[0,-HALF-1,2*HALF+4,2],[0,HALF+1,2*HALF+4,2],[-HALF-1,0,2,2*HALF+4],[HALF+1,0,2,2*HALF+4]].forEach(([x,z,w,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,3,d),wm);m.position.set(x,1.5,z);scene.add(m);const s=new THREE.Mesh(new THREE.BoxGeometry(w+.1,.3,d+.1),M.yellow);s.position.set(x,2.6,z);scene.add(s);});
   city=G.createCity(scene,{minX:-HALF,maxX:HALF,minZ:-HALF,maxZ:HALF});
@@ -35,7 +35,7 @@ function build(){
     else{city.add(ox-5,oz,8,18,sr(10,26),srng);city.add(ox+5,oz,8,18,sr(10,26),srng);}
   }
   {const sp={lamps:[],cars:[],palms:[]};const cr=[-120,-90,-60,-30,0,30,60,90,120];for(let k=-3;k<=3;k++){G.roadSpots(sp,k*CELL,-114,114,true,5,10,cr);G.roadSpots(sp,k*CELL,-114,114,false,5,10,cr);}G.decorate(scene,city,sp);G.skyline(scene,HALF,HALF,1);}
-  fx=G.createFx(scene);
+  fx=G.createFx(scene);G.applyOrder(scene);
   pilot=new G.Pilot(scene,0);
   reticle=new THREE.Mesh(new THREE.RingGeometry(1.8,2.3,4),M.yellow);reticle.rotation.x=-Math.PI/2;reticle.visible=false;scene.add(reticle);
   pointer=new THREE.Mesh(new THREE.ConeGeometry(0.7,2,4),M.yellow);pointer.rotation.order='YXZ';scene.add(pointer);
