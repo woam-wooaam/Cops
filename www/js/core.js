@@ -166,8 +166,8 @@ G.decorate=function(scene,city,spots){
     inst(scene,new THREE.CylinderGeometry(0.15,0.22,7,5),M.gray,L.map(([x,z])=>mtx(x,3.5,z)));
     inst(scene,box(0.25,0.25,2.4),M.gray,L.map(([x,z,r])=>mtx(x-Math.sin(r)*1.1,7,z-Math.cos(r)*1.1,r)));
     inst(scene,box(0.7,0.3,0.9),basic(0xffd890),L.map(([x,z,r])=>mtx(x-Math.sin(r)*2.2,6.85,z-Math.cos(r)*2.2,r)));
-    const pm=new THREE.MeshBasicMaterial({map:lightPool,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
-    inst(scene,new THREE.PlaneGeometry(9,9),pm,L.map(([x,z,r])=>mtx(x-Math.sin(r)*2.2,0.08,z-Math.cos(r)*2.2,0,1,1,1,-Math.PI/2)));
+    const pm=G.decal(new THREE.MeshBasicMaterial({map:lightPool,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),8);
+    inst(scene,new THREE.PlaneGeometry(9,9),pm,L.map(([x,z,r])=>mtx(x-Math.sin(r)*2.2,0.2,z-Math.cos(r)*2.2,0,1,1,1,-Math.PI/2)));
   }
   if(P.length){
     inst(scene,new THREE.CylinderGeometry(0.25,0.45,9,6),lam(0x6a4a2a),P.map(([x,z])=>mtx(x,4.5,z,0,1,1,1,0.08)));

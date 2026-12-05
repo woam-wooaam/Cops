@@ -14,7 +14,7 @@ function roadMaker(scene){
     g.fillStyle='#d8b23a';g.fillRect(30,6,3,52);g.fillStyle='rgba(216,178,58,.4)';g.fillRect(30,58,3,2);
     g.fillStyle='rgba(235,235,240,.55)';g.fillRect(3,0,2,128);g.fillRect(59,0,2,128);
     if(Math.random()<1){g.fillStyle='#16151c';g.beginPath();g.arc(16,96,5,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.15)';g.stroke();}});
-  return (x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),G.decal(new THREE.MeshLambertMaterial({map:t}),y?2:1));
+  return (x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),G.decal(new THREE.MeshLambertMaterial({map:t}),y?4:horiz?2:1));
     m.rotation.order='YXZ';if(horiz)m.rotation.y=Math.PI/2;m.rotation.x=-Math.PI/2;m.position.set(x,y||0.02,z);scene.add(m);return m;};
 }
 function groundPlane(scene,w,d,x,z,color,dark,cell){
