@@ -30,6 +30,20 @@ function borderWalls(scene,XB,ZB){
   [[0,-ZB-1,2*XB+4,2],[0,ZB+1,2*XB+4,2],[-XB-1,0,2,2*ZB+4],[XB+1,0,2,2*ZB+4]].forEach(([x,z,w,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,3,d),wm);m.position.set(x,1.5,z);scene.add(m);});
   const outer=new THREE.Mesh(new THREE.PlaneGeometry(800,900),G.groundMat(lam(0x0c0816)));outer.rotation.x=-Math.PI/2;outer.position.y=-0.6;scene.add(outer);
 }
+const hazard=new THREE.MeshLambertMaterial({map:G.canvasTex(32,8,g=>{for(let i=0;i<8;i++){g.fillStyle=i%2?'#1a1a1a':'#e0b020';g.beginPath();g.moveTo(i*8-8,8);g.lineTo(i*8,0);g.lineTo(i*8+4,0);g.lineTo(i*8-4,8);g.fill();}})});
+/* décor d'un QG : piliers d'angle, étage, radar en dôme, parabole, antenne, héliport */
+function hqDecor(scene,x,z,w,d,h,t){
+  const T=TEAM[t],s=t?-1:1,body=lam(t?0x8a3444:0x3456a0),dark=t?M.eDark:M.dark;
+  for(const cx of[-1,1])for(const cz of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,h+1.2,10),body);c.position.set(x+cx*w/2,(h+1.2)/2,z+cz*d/2);scene.add(c);
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,0.3,10),T.neon);r.position.set(x+cx*w/2,h+1.3,z+cz*d/2);scene.add(r);}
+  const top=new THREE.Mesh(box(w*0.6,2.2,d*0.8),body);top.position.set(x,h+1.1,z);scene.add(top);
+  const win=new THREE.Mesh(box(w*0.62,0.5,d*0.82),basic(t?0xffa080:0x9fe0ff));win.position.set(x,h+1.4,z);scene.add(win);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(1.8,12,8,0,Math.PI*2,0,Math.PI/2),M.white);dome.position.set(x-w*0.18,h+2.2,z);scene.add(dome);
+  const dish=new THREE.Mesh(new THREE.SphereGeometry(1.4,10,6,0,Math.PI*2,0,Math.PI/3),M.gray);dish.rotation.x=s*0.9;dish.position.set(x+w*0.2,h+3,z);scene.add(dish);
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,5,5),M.gray);mast.position.set(x+w*0.05,h+4.6,z);scene.add(mast);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(0.3,6,4),M.red);tip.position.set(x+w*0.05,h+7.1,z);scene.add(tip);
+  const sign=new THREE.Mesh(box(w*0.7,1.4,0.3),T.neon);sign.position.set(x,h*0.62,z-(d/2+0.2)*s);scene.add(sign);
+}
 function baseWalls(scene,city,map,rnd){
   const B=map.base;
   for(const t of[0,1]){
@@ -38,7 +52,13 @@ function baseWalls(scene,city,map,rnd){
     const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),G.decal(floor,2));f.rotation.x=-Math.PI/2;f.position.set(0,0.03,zc*s);scene.add(f);
     const zb=B.zf+1,zf=B.zn-1,xs=B.x1+1;
     for(const[x,z,ww,dd]of[[0,zb,2*xs,2],[-xs,zc,2,d],[xs,zc,2,d],[-(xs+6)/2,zf,xs-6,2],[(xs+6)/2,zf,xs-6,2]]){
-      city.add(x,z*s,ww,dd,3.5,rnd,{mat:wall});const n=new THREE.Mesh(box(ww+0.1,0.3,dd+0.1),T.neon);n.position.set(x,3.6,z*s);scene.add(n);}
+      city.add(x,z*s,ww,dd,3.5,rnd,{mat:wall});const n=new THREE.Mesh(box(ww+0.1,0.3,dd+0.1),T.neon);n.position.set(x,3.6,z*s);scene.add(n);
+      // poteaux ronds, chaperon biseauté, bande de danger
+      const len=Math.max(ww,dd),along=ww>dd,cap=new THREE.Mesh(box(+(ww+0.5).toFixed(2),0.45,+(dd+0.5).toFixed(2)),lam(t?0x7a3440:0x34507a));cap.position.set(x,3.95,z*s);scene.add(cap);
+      for(let k=-len/2;k<=len/2+0.01;k+=4){const px=along?x+k:x,pz=along?z*s:z*s+k;
+        const post=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.65,4.6,8),M.gray);post.position.set(px,2.3,pz);scene.add(post);
+        const lt=new THREE.Mesh(new THREE.SphereGeometry(0.25,6,4),basic(0xffb040));lt.position.set(px,4.75,pz);scene.add(lt);}
+      const hz=new THREE.Mesh(box(ww+0.08,0.5,dd+0.08),hazard);hz.position.set(x,0.6,z*s);scene.add(hz);}
     const pad=new THREE.Mesh(new THREE.RingGeometry(5,5.6,24),G.decal(T.neon.clone(),3));pad.rotation.x=-Math.PI/2;pad.position.set(0,0.05,map.spawnZ*s);scene.add(pad);
   }
 }
@@ -70,8 +90,7 @@ const secteur={
     baseWalls(scene,city,this,brnd);
     {const sp={lamps:[],cars:[],palms:[],noCarZ:80};this.lanes.forEach(x=>G.roadSpots(sp,x,-84,84,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-76,76,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,3);}
     for(const t of[0,1]){const s=t?-1:1;
-      city.add(0,118*s,12,5,7,brnd,{mat:lam(t?0x7a2a38:0x2a4a8a)});
-      const sign=new THREE.Mesh(box(8,1.6,0.3),TEAM[t].neon);sign.position.set(0,5,(118-2.7)*s);scene.add(sign);}
+      city.add(0,118*s,12,5,7,brnd,{mat:lam(t?0x7a2a38:0x2a4a8a)});hqDecor(scene,0,118*s,12,5,7,t);}
   }
 };
 
@@ -137,7 +156,7 @@ const port={
     {const sp={lamps:[],cars:[],noCarZ:80};this.lanes.forEach(x=>{G.roadSpots(sp,x,-88,-18,true,7,9,this.zs);G.roadSpots(sp,x,18,88,true,7,9,this.zs);});this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,8);}
     const hq=this.hq;
     for(const t of[0,1]){const s=t?-1:1;
-      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0x6a2430:0x24407a)});}
+      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0x6a2430:0x24407a)});hqDecor(scene,hq.x,hq.z*s,hq.w,hq.d,hq.h,t);}
   },
   tick(dt){if(this.water)this.water.offset.x+=dt*0.02;},
   miniExtra(g,mm){g.fillStyle='#123a66';const a=mm(-90,-12),b=mm(90,12);g.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));

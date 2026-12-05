@@ -89,13 +89,25 @@ const tActive=t=>t.alive&&(t.link===undefined||t.owner>=0);
 
 function makeTurret(i,p){
   const t={kind:'t',i,pos:new THREE.Vector3(p.x,0,p.z),base:p.base,link:p.link,owner:p.team,hp:p.base?200:80,maxHp:p.base?200:80,alive:true,head:0,cd:R(0.5,2),burst:0,respawnT:0,r:p.base?2.2:1.7,flash:0,mesh:new THREE.Group(),dead:false};
-  const g=t.mesh,sc=p.base?1.3:1;
-  part(new THREE.CylinderGeometry(1.3*sc,1.7*sc,1.6,6),M.dark,0,0.8,0,g);
-  const h=new THREE.Group();h.position.y=2.2;g.add(h);t.headM=h;
-  part(box(1.6*sc,1.2,1.6*sc),M.gray,0,0,0,h);part(box(0.3,0.3,1.8*sc),M.dark,-0.4,0,1.2*sc,h);part(box(0.3,0.3,1.8*sc),M.dark,0.4,0,1.2*sc,h);
-  const stripe=part(box(1.7*sc,0.25,1.7*sc),ownerMat(t.owner),0,0.7,0,h);
+  const g=t.mesh,sc=p.base?1.3:1,cyl=(a,b,h,n)=>new THREE.CylinderGeometry(a,b,h,n||10);
+  // socle octogonal à jupe, colonne (pylône plus haut pour les tourelles de base), couronne
+  part(cyl(1.6*sc,2*sc,0.7,8),M.dark,0,0.35,0,g);
+  const ph=p.base?2.6:1.2;part(cyl(0.9*sc,1.2*sc,ph,8),M.gray,0,0.7+ph/2,0,g);
+  part(cyl(1.25*sc,1.0*sc,0.4,10),M.dark,0,0.9+ph,0,g);
+  if(p.base){for(const a of[0,1,2,3]){const r=part(box(0.25,ph,0.25),M.dark,Math.cos(a*Math.PI/2+0.78)*1.3,0.7+ph/2,Math.sin(a*Math.PI/2+0.78)*1.3,g);}
+    part(cyl(0.06,0.06,2.4,4),M.gray,0.9,ph+3.2,-0.6,g);part(new THREE.SphereGeometry(0.18,6,4),M.red,0.9,ph+4.4,-0.6,g);}
+  const hy=1.5+ph;t.headY=hy;
+  const h=new THREE.Group();h.position.y=hy;g.add(h);t.headM=h;
+  // tête en dôme, masque de canon, deux canons ronds, capteur
+  part(new THREE.SphereGeometry(1.1*sc,12,7,0,Math.PI*2,0,Math.PI/2),M.gray,0,0,0,h);
+  part(cyl(1.15*sc,1.15*sc,0.3,12),M.dark,0,0.05,0,h);
+  const mant=part(cyl(0.5*sc,0.5*sc,1.5*sc,10),M.dark,0,0.35,0.75*sc,h);mant.rotation.z=Math.PI/2;
+  for(const sx of[-0.35,0.35]){const b=part(cyl(0.13*sc,0.16*sc,2*sc,8),M.gray,sx*sc,0.35,1.7*sc,h);b.rotation.x=Math.PI/2;
+    const mz=part(cyl(0.2*sc,0.2*sc,0.25,8),M.dark,sx*sc,0.35,2.7*sc,h);mz.rotation.x=Math.PI/2;}
+  part(new THREE.SphereGeometry(0.22*sc,8,6),basic(0xff5040),0,0.75*sc,0.75*sc,h);
+  const stripe=new THREE.Mesh(new THREE.TorusGeometry(1.13*sc,0.12,5,16),ownerMat(t.owner));stripe.rotation.x=Math.PI/2;stripe.position.y=0.2;h.add(stripe);
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.4*sc,3*sc,16),ownerRing(t.owner));ring.rotation.x=-Math.PI/2;ring.position.y=0.05;ring.userData.noflash=true;g.add(ring);
-  t.stripe=stripe;t.ring=ring;g.add(G.makeShadow(4*sc));hpBar(t,3,4.6);
+  t.stripe=stripe;t.ring=ring;g.add(G.makeShadow(4.4*sc));hpBar(t,3,hy+2.4);
   g.position.copy(t.pos);scene.add(g);return t;
 }
 function setOwner(t,o){if(t.owner===o)return;G.setFlash(t.mesh,false);t.owner=o;t.stripe.material=ownerMat(o);t.ring.material=ownerRing(o);}
@@ -1075,7 +1087,7 @@ const Assault=G.Assault={
       if(u.body){u.body.position.y=Math.sin(u.t*2)*0.3;u.shadow.position.y=-u.y+0.06;}
       u.mesh.rotation.y=u.head;u.mesh.position.set(u.pos.x,u.y,u.pos.z);setBar(u);
     }
-    for(const t of turrets){const act=tActive(t);t.headM.visible=t.alive;t.headM.rotation.y=t.head;t.headM.position.y=act?2.2:1.7;setBar(t,undefined,act&&t.hp<t.maxHp);}
+    for(const t of turrets){const act=tActive(t);t.headM.visible=t.alive;t.headM.rotation.y=t.head;t.headM.position.y=act?t.headY:t.headY-0.5;setBar(t,undefined,act&&t.hp<t.maxHp);}
     for(const o of outposts){if(gdd())setBar(o,o.capP,o.capT>=0&&o.capP>0);else setBar(o);if(gdd()&&o.capT>=0)o.barFg.material=ds(TEAM[o.capT].neon);}
     for(const h of hqs){const v=hqVulnerable(h);h.shield.visible=!v;setBar(h,undefined,true);h.core.visible=h.hp>0&&((clock*(v?6:1.5))|0)%2===0;}
     for(const m of mines)m.lamp.visible=((clock*3)|0)%2===0;
