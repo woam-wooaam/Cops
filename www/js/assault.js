@@ -51,6 +51,7 @@ function buildMap(map){
   c.turrets=map.turrets.map((p,i)=>makeTurret(i,p));
   c.outposts=map.outposts.map((p,i)=>makeOutpost(i,p.x,p.z));
   c.hqs=map.hq?[0,1].map(t=>makeHQ(t)):[];
+  c.bays=[0,1].map(t=>makeBay(t));
   const MS=120/(2*map.ZB+2),MOX=(120-2*map.XB*MS)/2;
   c.mm=(x,z)=>G.camFlip?{x:MOX+(map.XB-x)*MS,y:(map.ZB-z)*MS+1}:{x:MOX+(x+map.XB)*MS,y:(z+map.ZB)*MS+1};
   c.miniBg={};
@@ -139,6 +140,10 @@ function makeOutpost(i,x,z){
     hpBar(o,4,9.5);
   }
   o.pips=[0,1].map(k=>{const m=part(box(0.6,0.4,0.6),M.yellow,-0.4+k*0.8,top,gdd()?1.7:-1.6,b);m.userData.noflash=true;m.visible=false;return m;});
+  {const hx=HATCH;const fr=part(box(3.8,0.14,3.8),M.dark,0,0.07,hx,g);fr.userData.noflash=true;
+   o.hatch=[-1,1].map(k=>{const m=part(box(1.75,0.18,3.5),M.gray,k*0.9,0.1,hx,g);m.userData.noflash=true;return m;});
+   for(const[dx,dz]of[[-1.9,-1.9],[1.9,-1.9],[-1.9,1.9],[1.9,1.9]]){const l=part(box(0.3,0.3,0.3),M.yellow,dx,0.2,hx+dz,g);l.userData.noflash=true;}
+   o.hatchT=0;}
   o.specM=new THREE.Mesh(new THREE.RingGeometry(3.6,4.2,6),dcl(basic(0xffffff)));o.specM.rotation.x=-Math.PI/2;o.specM.position.y=0.1;o.specM.visible=false;o.specM.userData.noflash=true;g.add(o.specM);
   g.position.copy(o.pos);scene.add(g);return o;
 }
@@ -181,6 +186,36 @@ function doUpgrade(team,k){
   if(kind==='b'){setBaseUp(team,key,up[team][key]+1);announce('upg',team,`${BUP[key].name} NIVEAU ${up[team][key]}`);}
   else{const o=canBuyAt(team,pilots[team]).o;if(key==='lvl'){setOutLvl(o,2,'');announce('upg',team,'AVANT-POSTE NIVEAU 2');}else{setOutLvl(o,3,key);announce('upg',team,`AVANT-POSTE : ${SPEC[key].name}`);}}
   return true;
+}
+/* garage (unités au sol) et héliport (unités volantes) dans chaque base */
+const bayPos=t=>{const B=MAP.base,s=sgn(t);return {gx:-11*s,gz:(B.zn+4.5)*s,dx:s,hx:11*s,hz:(B.zn+6)*s};};
+function makeBay(t){
+  const T=TEAM[t],P=bayPos(t),s=sgn(t),wall=G.lam(t?0x6a3038:0x2c4470),rnd=G.rng(1);
+  city.add(P.gx,P.gz,10,7,4.6,rnd,{mat:wall});
+  const g=new THREE.Group();g.position.set(P.gx,0,P.gz);scene.add(g);
+  part(box(10.6,0.5,7.6),T.body,0,4.85,0,g);part(box(10.7,0.2,0.4),T.neon,0,4.6,3.6*s,g);
+  const fx=5.02*s; // face de la porte, tournée vers le centre de la base
+  part(box(0.1,3.8,5.4),M.black,fx,1.9,0,g);
+  const door=new THREE.Group();door.position.set(fx+0.06*s,0,0);g.add(door);
+  for(let k=0;k<5;k++)part(box(0.14,0.72,5.2),k%2?M.gray:M.white,0,0.4+k*0.76,0,door);
+  for(const dz of[-3,3])part(box(0.3,4.2,0.3),M.yellow,fx+0.08*s,2.1,dz,g);
+  for(const dz of[-1.6,1.6])part(new THREE.SphereGeometry(0.22,6,4),M.orange,fx+0.25*s,4.25,dz,g);
+  // héliport : anneau, H, feux d'angle
+  const h=new THREE.Group();h.position.set(P.hx,0,P.hz);scene.add(h);
+  const pad=new THREE.Mesh(new THREE.CircleGeometry(4.3,20),dcl(G.lam(0x2a2a34)));pad.rotation.x=-Math.PI/2;pad.position.y=0.04;h.add(pad);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(3.6,4.1,24),dcl(T.neon));ring.rotation.x=-Math.PI/2;ring.position.y=0.05;h.add(ring);
+  const hm=dcl(M.white);for(const[x,z,w,d]of[[-1.1,0,0.45,3],[1.1,0,0.45,3],[0,0,1.8,0.45]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(w,d),hm);b.rotation.x=-Math.PI/2;b.position.set(x,0.06,z);h.add(b);}
+  for(const a of[0,1,2,3]){const l=part(new THREE.SphereGeometry(0.22,6,4),M.red,Math.cos(a*Math.PI/2+0.78)*4.4,0.25,Math.sin(a*Math.PI/2+0.78)*4.4,h);}
+  return {door,openT:0};
+}
+const HATCH=6.5;
+function hatchOf(o){return {x:o.pos.x,z:o.pos.z+HATCH};}
+/* effets d'apparition : porte de garage, trappe d'avant-poste, décollage d'héliport */
+function spawnFx(u){
+  const air=!!ST[u.type].air,P=bayPos(u.team);
+  for(const o of outposts){const h=hatchOf(o);if(Math.hypot(u.pos.x-h.x,u.pos.z-h.z)<3){u.rise=u.riseMax=1.4;u.riseFrom=-3.5;o.hatchT=2.2;return;}}
+  if(air&&Math.hypot(u.pos.x-P.hx,u.pos.z-P.hz)<4){u.rise=u.riseMax=2.2;u.riseFrom=-ST[u.type].air+0.6;return;}
+  if(!air&&Math.hypot(u.pos.x-P.gx,u.pos.z-P.gz)<5){const b=caches[MAP.id].bays[u.team];b.openT=3;u.exitT=2.4;}
 }
 function makeHQ(team){
   const s=sgn(team),d=MAP.hq;
@@ -509,16 +544,20 @@ function spawnUnit(team,what,laneIdx,at){
   if(oneOf(team,what))return false;
   points[team]-=costAt(team,what,at);
   const s=sgn(team),out=!!(at&&at.where==='out');let x,z,laneX=MAP.lanes[laneIdx]!==undefined?MAP.lanes[laneIdx]:0;
-  if(out){x=at.o.pos.x;z=at.o.pos.z-6*s;laneX=at.o.pos.x;}else{x=0;z=(ST[what].air?MAP.airZ:MAP.unitZ)*s;}
+  const P=bayPos(team),air=!!ST[what].air;
+  if(out){const h=hatchOf(at.o);x=h.x;z=h.z;laneX=at.o.pos.x;}else if(air){x=P.hx;z=P.hz;}else{x=P.gx;z=P.gz;}
   const u=makeUnit(nextUnitId++,what,team,x,z);u.hp=u.maxHp=ST[what].hp*(1+0.2*up[team].shop);
-  if(!ST[what].air){u.wp=pathFor(team,laneX,out);}
-  units.push(u);announce('buy',team,what);announce('ebuy',team,what);
+  if(!air){u.wp=pathFor(team,laneX,out);if(!out){u.head=Math.atan2(P.dx,0);u.wp=[{x:-2*s,z:P.gz},{x:0,z:(MAP.base.zn-5)*s}].concat(u.wp);}}
+  units.push(u);spawnFx(u);announce('buy',team,what);announce('ebuy',team,what);
 }
 function updateUnitsHost(dt){
   for(const u of units){
     if(u.dead)continue;u.t+=dt;const s=ST[u.type];
     if(u.flash>0){u.flash-=dt;if(u.flash<=0)G.setFlash(u.mesh,false);}
+    if(u.rise>0){u.rise-=dt;continue;}
     const foes=hostileTo(u.team);let tgt=nearestIn(foes,u.pos.x,u.pos.z,s.range);
+    if(u.exitT>0){u.exitT-=dt;const w=u.wp[u.k];if(w){const want=Math.atan2(w.x-u.pos.x,w.z-u.pos.z);u.head=angLerp(u.head,want,dt*4);
+      u.pos.x+=Math.sin(u.head)*s.sp*dt;u.pos.z+=Math.cos(u.head)*s.sp*dt;if(Math.hypot(w.x-u.pos.x,w.z-u.pos.z)<3)u.k++;}continue;}
     if(!s.air){
       let moving=true;
       if(tgt&&tgt.kind!=='p'&&Math.hypot(tgt.pos.x-u.pos.x,tgt.pos.z-u.pos.z)<s.range*0.75)moving=false;
@@ -847,7 +886,7 @@ function applySnap(m){
   for(const r of m.u){
     const[id,ty,team,x,z,h,aux,hp,mx]=r;seen.add(id);
     let u=units.find(q=>q.id===id);
-    if(!u){u=makeUnit(id,UTN[ty],team,x,z);u.head=h;units.push(u);}
+    if(!u){u=makeUnit(id,UTN[ty],team,x,z);u.head=h;units.push(u);spawnFx(u);}
     if(hp<u.hp)flash(u);
     u.net={x,z,h,aux};u.hp=hp;if(mx)u.maxHp=mx;
   }
@@ -1121,12 +1160,16 @@ const Assault=G.Assault={
       if(u.trot)u.trot.rotation.x+=dt*30;
       if(u.hov){u.hov.position.y=(u.type==='dread'?1:0.7)+Math.sin(u.t*3)*0.12;u.hov.rotation.z=Math.sin(u.t*1.7)*0.03;}
       if(u.body){u.body.position.y=Math.sin(u.t*2)*0.3;u.shadow.position.y=-u.y+0.06;}
-      u.mesh.rotation.y=u.head;u.mesh.position.set(u.pos.x,u.y,u.pos.z);setBar(u);
+      if(!host&&u.rise>0)u.rise-=dt;
+      const ro=u.rise>0?u.riseFrom*(u.rise/u.riseMax):0;
+      u.mesh.rotation.y=u.head;u.mesh.position.set(u.pos.x,u.y+ro,u.pos.z);setBar(u);
     }
     for(const t of turrets){const act=tActive(t);t.headM.visible=t.alive;t.headM.rotation.y=t.head;t.headM.position.y=act?t.headY:t.headY-0.5;setBar(t,undefined,act&&t.hp<t.maxHp);}
     for(const o of outposts){o.lamp.visible=o.capT>=0&&o.capP>0?((clock*6)|0)%2===0:true;if(gdd())setBar(o,o.capP,o.capT>=0&&o.capP>0);else setBar(o);if(gdd()&&o.capT>=0)o.barFg.material=ds(TEAM[o.capT].neon);}
     for(const h of hqs){const v=hqVulnerable(h);h.shield.visible=!v;setBar(h,undefined,true);h.core.visible=h.hp>0&&((clock*(v?6:1.5))|0)%2===0;}
     for(const m of mines)m.lamp.visible=((clock*3)|0)%2===0;
+    for(const b of caches[MAP.id].bays){if(b.openT>0)b.openT-=dt;const k=b.openT>0.6?Math.min(1,(3-b.openT)*2.5):Math.max(0,b.openT/0.6);b.door.position.y=k*3.6;}
+    for(const o of outposts){if(o.hatchT>0)o.hatchT-=dt;const k=o.hatchT>0.5?Math.min(1,(2.2-o.hatchT)*3):Math.max(0,o.hatchT/0.5);o.hatch[0].position.x=-0.9-k*1.6;o.hatch[1].position.x=0.9+k*1.6;}
     for(const w of powers)if(w.type){const ic=w.icons[w.type];ic.rotation.y+=dt*2.5;ic.position.y=1.8+Math.sin(clock*3+w.i)*0.3;}
     updateBullets(dt);
     const views=split()?[0,1]:[myTeam];
