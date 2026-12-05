@@ -68,7 +68,7 @@ const secteur={
     for(const[x0,x1]of[[-80,-26],[26,80]])half.push([(x0+x1)/2,-115,x1-x0-6,16,+(10+rnd()*10).toFixed(1)]);
     for(const b of half){city.add(b[0],b[1],b[2],b[3],b[4],brnd);city.add(-b[0],-b[1],b[2],b[3],b[4],brnd);}
     baseWalls(scene,city,this,brnd);
-    {const sp={lamps:[],cars:[],palms:[]};this.lanes.forEach(x=>G.roadSpots(sp,x,-84,84,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-76,76,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,3);}
+    {const sp={lamps:[],cars:[],palms:[],noCarZ:80};this.lanes.forEach(x=>G.roadSpots(sp,x,-84,84,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-76,76,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,3);}
     for(const t of[0,1]){const s=t?-1:1;
       city.add(0,118*s,12,5,7,brnd,{mat:lam(t?0x7a2a38:0x2a4a8a)});
       const sign=new THREE.Mesh(box(8,1.6,0.3),TEAM[t].neon);sign.position.set(0,5,(118-2.7)*s);scene.add(sign);}
@@ -134,7 +134,7 @@ const port={
       const cab=new THREE.Mesh(box(4,3,4),lam(0x444450));cab.position.set(0,20,0);g.add(cab);
       const lt=new THREE.Mesh(box(0.6,0.6,0.6),M.red);lt.position.set(0,23.6,z>0?-18:18);g.add(lt);}
     baseWalls(scene,city,this,brnd);
-    {const sp={lamps:[],cars:[]};this.lanes.forEach(x=>{G.roadSpots(sp,x,-88,-18,true,7,9,this.zs);G.roadSpots(sp,x,18,88,true,7,9,this.zs);});this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,8);}
+    {const sp={lamps:[],cars:[],noCarZ:80};this.lanes.forEach(x=>{G.roadSpots(sp,x,-88,-18,true,7,9,this.zs);G.roadSpots(sp,x,18,88,true,7,9,this.zs);});this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,8);}
     const hq=this.hq;
     for(const t of[0,1]){const s=t?-1:1;
       city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0x6a2430:0x24407a)});}

@@ -165,7 +165,7 @@ const mtx=(x,y,z,ry,sx,sy,sz,rx,rz)=>new THREE.Matrix4().compose(new THREE.Vecto
 G.decorate=function(scene,city,spots){
   if(!G.hi)return;
   const free=(x,z,r)=>{const p={x,z};return !city.collide(p,r)&&Math.abs(p.x-x)<0.01;};
-  const L=(spots.lamps||[]).filter(a=>free(a[0],a[1],0.8)),P=(spots.palms||[]).filter(a=>free(a[0],a[1],1)),C=(spots.cars||[]).filter(a=>free(a[0],a[1],2.6));
+  const L=(spots.lamps||[]).filter(a=>free(a[0],a[1],0.8)),P=(spots.palms||[]).filter(a=>free(a[0],a[1],1)),C=(spots.cars||[]).filter(a=>free(a[0],a[1],2.6)&&!(spots.noCarZ&&Math.abs(a[1])>spots.noCarZ));
   if(L.length){
     inst(scene,new THREE.CylinderGeometry(0.15,0.22,7,5),M.gray,L.map(([x,z])=>mtx(x,3.5,z)));
     inst(scene,box(0.25,0.25,2.4),M.gray,L.map(([x,z,r])=>mtx(x-Math.sin(r)*1.1,7,z-Math.cos(r)*1.1,r)));
@@ -179,12 +179,14 @@ G.decorate=function(scene,city,spots){
     inst(scene,box(0.9,0.12,3.6),lam(0x2f7a3a),leaves);
   }
   if(C.length){
-    const cols=[0xb83a2e,0x2e5cb8,0xd0d0d0,0x222228,0xd08a22,0x5a2e8a,0x2e8a6a];
-    const body=inst(scene,box(2,0.9,4.2),lam(0xffffff),C.map(([x,z,r])=>mtx(x,0.75,z,r)));
+    const cols=[0xe8e8e8,0xa8a8b0,0x26262c,0xe0c020,0x4a7a4a,0xc8b890,0x6a6a72];
+    const body=inst(scene,box(1.7,0.6,3.6),lam(0xffffff),C.map(([x,z,r])=>mtx(x,0.65,z,r)));
+    const wh=[];C.forEach(([x,z,r])=>{for(const a of[-1,1])for(const b of[-1,1]){const lx=a*0.85,lz=b*1.15;wh.push(mtx(x+lx*Math.cos(r)+lz*Math.sin(r),0.32,z-lx*Math.sin(r)+lz*Math.cos(r),r));}});
+    inst(scene,box(0.3,0.64,0.7),lam(0x111114),wh);
     C.forEach((c,i)=>body.setColorAt(i,new THREE.Color(cols[(i*7+3)%cols.length])));body.instanceColor.needsUpdate=true;
-    inst(scene,box(1.8,0.7,2.2),lam(0x1a1c26),C.map(([x,z,r])=>mtx(x+Math.sin(r)*-0.2,1.5,z+Math.cos(r)*-0.2,r)));
-    inst(scene,box(1.9,0.2,0.1),basic(0xfff0c0),C.map(([x,z,r])=>mtx(x+Math.sin(r)*2.1,0.85,z+Math.cos(r)*2.1,r)));
-    inst(scene,box(1.9,0.2,0.1),basic(0xff2030),C.map(([x,z,r])=>mtx(x-Math.sin(r)*2.1,0.85,z-Math.cos(r)*2.1,r)));
+    inst(scene,box(1.5,0.55,1.8),lam(0x2a3040),C.map(([x,z,r])=>mtx(x+Math.sin(r)*-0.2,1.2,z+Math.cos(r)*-0.2,r)));
+    inst(scene,box(1.5,0.18,0.1),basic(0xfff0c0),C.map(([x,z,r])=>mtx(x+Math.sin(r)*1.82,0.7,z+Math.cos(r)*1.82,r)));
+    inst(scene,box(1.5,0.18,0.1),basic(0xa02020),C.map(([x,z,r])=>mtx(x-Math.sin(r)*1.82,0.7,z-Math.cos(r)*1.82,r)));
   }
 };
 /* lampadaires et voitures le long d'une route (axe vertical si v, sinon horizontal) */
