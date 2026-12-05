@@ -117,23 +117,34 @@ function makeOutpost(i,x,z){
   const g=o.mesh;
   o.pad=new THREE.Mesh(new THREE.RingGeometry(R0-0.6,R0,40),ownerRing(-1));o.pad.rotation.x=-Math.PI/2;o.pad.position.y=0.06;o.pad.userData.noflash=true;g.add(o.pad);
   o.cross=new THREE.Mesh(new THREE.RingGeometry(2,3.2,4),ownerRing(-1));o.cross.rotation.x=-Math.PI/2;o.cross.position.y=0.07;o.cross.userData.noflash=true;g.add(o.cross);
-  const b=new THREE.Group();g.add(b);o.bld=b;b.visible=false;
+  const b=new THREE.Group();g.add(b);o.bld=b;b.visible=gdd();
   o.lvl=0;o.spec='';o.baseMax=300;
-  o.pips=[0,1].map(k=>{const m=part(box(0.7,0.5,0.7),M.yellow,-1.6+k*0.9,gdd()?2.3:4.7,1.6,b);m.userData.noflash=true;m.visible=false;return m;});
-  o.specM=new THREE.Mesh(new THREE.RingGeometry(3.6,4.2,6),dcl(basic(0xffffff)));o.specM.rotation.x=-Math.PI/2;o.specM.position.y=0.1;o.specM.visible=false;o.specM.userData.noflash=true;g.add(o.specM);
-  if(gdd()){ // balise de capture : mât + plateforme de maintenance
-    o.body=part(box(3,2,3),M.gray,0,1,0,b);part(box(0.4,7,0.4),M.gray,0,5,0,b);
-    o.lamp=part(box(1.6,0.9,0.2),ownerMat(-1),0.9,7.6,0,b);o.lamp.userData.noflash=true;
+  const cyl=(r1,r2,h,mat,x,y,z,n)=>part(new THREE.CylinderGeometry(r1,r2,h,n||8),mat,x,y,z,b);
+  let top;
+  if(gdd()){ // plateforme de maintenance : dalle octogonale, pylône, collier aux couleurs, gyrophare, projecteurs
+    cyl(4,4.4,0.35,M.dark,0,0.17,0);cyl(3.3,3.3,0.1,M.gray,0,0.4,0);
+    o.body=cyl(1.4,1.6,1.3,M.gray,0,1.1,0);cyl(0.55,0.85,5.2,M.gray,0,3.9,0);
+    for(const a of[0,1]){const arm=part(box(4.4,0.25,0.3),M.dark,0,4.6,0,b);arm.rotation.y=a*Math.PI/2;}
+    for(const[x,z]of[[2.1,0],[-2.1,0],[0,2.1],[0,-2.1]]){const h=cyl(0.3,0.2,0.4,basic(0xfff0c0),x,4.35,z,6);}
+    o.lamp=cyl(0.55,0.55,0.9,ownerMat(-1),0,7,0,10);o.lamp.userData.noflash=true;
+    cyl(0.6,0.6,0.15,M.dark,0,7.5,0,10);top=7.8;
     hpBar(o,5,10,M.yellow);
-  }else{
-    o.body=part(box(5,4,5),M.gray,0,2,0,b);part(box(5.2,0.4,5.2),M.dark,0,4.2,0,b);part(box(0.3,4,0.3),M.gray,1.6,6.2,1.6,b);
-    o.lamp=part(box(0.8,0.8,0.8),ownerMat(-1),1.6,8.4,1.6,b);o.lamp.userData.noflash=true;hpBar(o,4,7);
+  }else{ // bunker : base ronde, dôme, meurtrière, sacs de sable, mât radio et parabole
+    const sand=new THREE.Mesh(new THREE.TorusGeometry(3.6,0.45,5,18),M.eGold);sand.rotation.x=Math.PI/2;sand.position.y=0.4;b.add(sand);
+    o.body=cyl(2.6,2.9,2.4,M.gray,0,1.2,0,10);
+    const slit=new THREE.Mesh(new THREE.TorusGeometry(2.62,0.16,4,20),M.black);slit.rotation.x=Math.PI/2;slit.position.y=1.8;b.add(slit);
+    part(new THREE.SphereGeometry(2.4,12,7,0,Math.PI*2,0,Math.PI/2),M.gray,0,2.4,0,b);
+    cyl(0.1,0.14,4.5,M.gray,0.9,6.2,0.6,5);const dish=part(new THREE.SphereGeometry(0.9,10,6,0,Math.PI*2,0,Math.PI/3),M.white,-0.9,4.9,0.2,b);dish.rotation.x=0.9;
+    o.lamp=part(new THREE.SphereGeometry(0.4,8,6),ownerMat(-1),0.9,8.6,0.6,b);o.lamp.userData.noflash=true;top=5;
+    hpBar(o,4,9.5);
   }
+  o.pips=[0,1].map(k=>{const m=part(box(0.6,0.4,0.6),M.yellow,-0.4+k*0.8,top,gdd()?1.7:-1.6,b);m.userData.noflash=true;m.visible=false;return m;});
+  o.specM=new THREE.Mesh(new THREE.RingGeometry(3.6,4.2,6),dcl(basic(0xffffff)));o.specM.rotation.x=-Math.PI/2;o.specM.position.y=0.1;o.specM.visible=false;o.specM.userData.noflash=true;g.add(o.specM);
   g.position.copy(o.pos);scene.add(g);return o;
 }
 function setOutpost(o,owner,hp){
-  if(o.owner!==owner){G.setFlash(o.mesh,false);o.owner=owner;o.dead=owner<0;o.bld.visible=owner>=0;
-    const m=ownerRing(owner);o.pad.material=m;o.cross.material=m;o.lamp.material=ownerMat(owner);if(owner>=0)o.body.material=owner?M.rBody:M.blue;
+  if(o.owner!==owner){G.setFlash(o.mesh,false);o.owner=owner;o.dead=owner<0;o.bld.visible=gdd()||owner>=0;
+    const m=ownerRing(owner);o.pad.material=m;o.cross.material=m;o.lamp.material=ownerMat(owner);o.body.material=owner<0?M.gray:owner?M.rBody:M.blue;
     setOutLvl(o,owner>=0?1:0,'');
     if(gdd())for(const t of turrets)if(t.link===o.i){setOwner(t,owner);t.hp=t.maxHp;t.alive=true;t.respawnT=0;}}
   o.hp=hp;
@@ -1113,7 +1124,7 @@ const Assault=G.Assault={
       u.mesh.rotation.y=u.head;u.mesh.position.set(u.pos.x,u.y,u.pos.z);setBar(u);
     }
     for(const t of turrets){const act=tActive(t);t.headM.visible=t.alive;t.headM.rotation.y=t.head;t.headM.position.y=act?t.headY:t.headY-0.5;setBar(t,undefined,act&&t.hp<t.maxHp);}
-    for(const o of outposts){if(gdd())setBar(o,o.capP,o.capT>=0&&o.capP>0);else setBar(o);if(gdd()&&o.capT>=0)o.barFg.material=ds(TEAM[o.capT].neon);}
+    for(const o of outposts){o.lamp.visible=o.capT>=0&&o.capP>0?((clock*6)|0)%2===0:true;if(gdd())setBar(o,o.capP,o.capT>=0&&o.capP>0);else setBar(o);if(gdd()&&o.capT>=0)o.barFg.material=ds(TEAM[o.capT].neon);}
     for(const h of hqs){const v=hqVulnerable(h);h.shield.visible=!v;setBar(h,undefined,true);h.core.visible=h.hp>0&&((clock*(v?6:1.5))|0)%2===0;}
     for(const m of mines)m.lamp.visible=((clock*3)|0)%2===0;
     for(const w of powers)if(w.type){const ic=w.icons[w.type];ic.rotation.y+=dt*2.5;ic.position.y=1.8+Math.sin(clock*3+w.i)*0.3;}
