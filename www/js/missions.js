@@ -34,6 +34,7 @@ function build(){
     else if(r<0.8){for(const dx of[-5,5])for(const dz of[-5,5])if(srng()<0.85)city.add(ox+dx,oz+dz,8,8,sr(8,24),srng);}
     else{city.add(ox-5,oz,8,18,sr(10,26),srng);city.add(ox+5,oz,8,18,sr(10,26),srng);}
   }
+  {const sp={lamps:[],cars:[],palms:[]};const cr=[-120,-90,-60,-30,0,30,60,90,120];for(let k=-3;k<=3;k++){G.roadSpots(sp,k*CELL,-114,114,true,5,10,cr);G.roadSpots(sp,k*CELL,-114,114,false,5,10,cr);}G.decorate(scene,city,sp);G.skyline(scene,HALF,HALF,1);}
   fx=G.createFx(scene);
   pilot=new G.Pilot(scene,0);
   reticle=new THREE.Mesh(new THREE.RingGeometry(1.8,2.3,4),M.yellow);reticle.rotation.x=-Math.PI/2;reticle.visible=false;scene.add(reticle);

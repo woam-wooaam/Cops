@@ -33,6 +33,8 @@ G.toMenu=function(){
 };
 G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
 G.btn('btnLan',()=>G.Lobby.open());
+$('optGfx').textContent='GRAPHISMES : '+(G.hi?'DÉTAILLÉS':'SIMPLES');$('optGfx').classList.toggle('on',G.hi);
+$('optGfx').addEventListener('click',()=>{G.store.set('cops_gfx',G.hi?'lo':'hi');location.reload();});
 const soloMap=G.mapPicker('soloMaps','cops_map_solo');
 const upgOn=G.optToggle('optSolo');G.optToggle('optSplit');
 G.btn('btnSolo',()=>{$('menu').style.display='none';$('soloOv').style.display='flex';

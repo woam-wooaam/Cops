@@ -8,13 +8,20 @@ const {M,box,basic,lam,TEAM}=G;
 const mirrorAll=list=>list.concat(list.map(o=>Object.assign({},o,{x:-o.x,z:-o.z,team:o.team>=0?1-o.team:o.team})));
 
 function roadMaker(scene){
-  const rt=G.canvasTex(32,64,g=>{g.fillStyle='#1d1c25';g.fillRect(0,0,32,64);g.fillStyle='#d8b23a';g.fillRect(15,4,2,28);g.fillStyle='rgba(255,255,255,.35)';g.fillRect(1,0,1,64);g.fillRect(30,0,1,64);});
+  const rt=G.canvasTex(64,128,g=>{g.fillStyle='#22212b';g.fillRect(0,0,64,128);
+    for(let i=0;i<900;i++){g.fillStyle=`rgba(${Math.random()<0.5?'0,0,0':'255,255,255'},${(Math.random()*0.08).toFixed(3)})`;g.fillRect(Math.random()*64|0,Math.random()*128|0,1+Math.random()*2|0,1+Math.random()*2|0);}
+    g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=1;for(let k=0;k<3;k++){g.beginPath();let x=Math.random()*64,y=Math.random()*128;g.moveTo(x,y);for(let j=0;j<5;j++){x+=Math.random()*10-5;y+=Math.random()*10;g.lineTo(x,y);}g.stroke();}
+    g.fillStyle='#d8b23a';g.fillRect(30,6,3,52);g.fillStyle='rgba(216,178,58,.4)';g.fillRect(30,58,3,2);
+    g.fillStyle='rgba(235,235,240,.55)';g.fillRect(3,0,2,128);g.fillRect(59,0,2,128);
+    if(Math.random()<1){g.fillStyle='#16151c';g.beginPath();g.arc(16,96,5,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.15)';g.stroke();}});
   return (x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),new THREE.MeshLambertMaterial({map:t}));
     m.rotation.order='YXZ';if(horiz)m.rotation.y=Math.PI/2;m.rotation.x=-Math.PI/2;m.position.set(x,y||0.02,z);scene.add(m);return m;};
 }
 function groundPlane(scene,w,d,x,z,color,dark,cell){
-  const gt=G.canvasTex(64,64,g=>{g.fillStyle=color;g.fillRect(0,0,64,64);g.fillStyle=dark;g.fillRect(0,0,64,2);g.fillRect(0,0,2,64);
-    for(let i=0;i<120;i++){g.fillStyle=`rgba(255,255,255,${(Math.random()*0.05).toFixed(3)})`;g.fillRect(Math.random()*64|0,Math.random()*64|0,2,2);}});
+  const gt=G.canvasTex(64,64,g=>{g.fillStyle=color;g.fillRect(0,0,64,64);
+    for(let i=0;i<500;i++){g.fillStyle=`rgba(${Math.random()<0.6?'0,0,0':'255,255,255'},${(Math.random()*0.07).toFixed(3)})`;g.fillRect(Math.random()*64|0,Math.random()*64|0,2,2);}
+    for(let k=0;k<3;k++){g.fillStyle='rgba(0,0,0,.08)';g.beginPath();g.arc(Math.random()*64,Math.random()*64,4+Math.random()*8,0,7);g.fill();}
+    g.fillStyle=dark;g.fillRect(0,0,64,2);g.fillRect(0,0,2,64);g.fillRect(32,0,1,64);g.fillRect(0,32,64,1);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(2,2,62,1);});
   gt.repeat.set(w/(cell||8),d/(cell||8));
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({map:gt}));m.rotation.x=-Math.PI/2;m.position.set(x,0,z);scene.add(m);return m;
 }
@@ -61,6 +68,7 @@ const secteur={
     for(const[x0,x1]of[[-80,-26],[26,80]])half.push([(x0+x1)/2,-115,x1-x0-6,16,+(10+rnd()*10).toFixed(1)]);
     for(const b of half){city.add(b[0],b[1],b[2],b[3],b[4],brnd);city.add(-b[0],-b[1],b[2],b[3],b[4],brnd);}
     baseWalls(scene,city,this,brnd);
+    {const sp={lamps:[],cars:[],palms:[]};this.lanes.forEach(x=>G.roadSpots(sp,x,-84,84,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-76,76,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,3);}
     for(const t of[0,1]){const s=t?-1:1;
       city.add(0,118*s,12,5,7,brnd,{mat:lam(t?0x7a2a38:0x2a4a8a)});
       const sign=new THREE.Mesh(box(8,1.6,0.3),TEAM[t].neon);sign.position.set(0,5,(118-2.7)*s);scene.add(sign);}
@@ -126,6 +134,7 @@ const port={
       const cab=new THREE.Mesh(box(4,3,4),lam(0x444450));cab.position.set(0,20,0);g.add(cab);
       const lt=new THREE.Mesh(box(0.6,0.6,0.6),M.red);lt.position.set(0,23.6,z>0?-18:18);g.add(lt);}
     baseWalls(scene,city,this,brnd);
+    {const sp={lamps:[],cars:[]};this.lanes.forEach(x=>{G.roadSpots(sp,x,-88,-18,true,7,9,this.zs);G.roadSpots(sp,x,18,88,true,7,9,this.zs);});this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,8);}
     const hq=this.hq;
     for(const t of[0,1]){const s=t?-1:1;
       city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0x6a2430:0x24407a)});}
