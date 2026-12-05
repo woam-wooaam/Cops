@@ -155,7 +155,7 @@ G.createCity=function(scene,bounds){
 /* ---------- décor (mode détaillé) ---------- */
 const lightPool=canvasTex(64,64,g=>{const gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,190,110,.55)');gr.addColorStop(1,'rgba(255,190,110,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
 lightPool.magFilter=THREE.LinearFilter;
-function inst(scene,geo,mat,mats){const m=new THREE.InstancedMesh(geo,mat,mats.length);mats.forEach((x,i)=>m.setMatrixAt(i,x));m.instanceMatrix.needsUpdate=true;scene.add(m);return m;}
+function inst(scene,geo,mat,mats){const m=new THREE.InstancedMesh(geo,mat,mats.length);m.frustumCulled=false;mats.forEach((x,i)=>m.setMatrixAt(i,x));m.instanceMatrix.needsUpdate=true;scene.add(m);return m;}
 const mtx=(x,y,z,ry,sx,sy,sz,rx,rz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),new THREE.Vector3(sx||1,sy||1,sz||1));
 /* spots = {lamps:[[x,z,ry]], palms:[[x,z]], cars:[[x,z,ry]]} */
 G.decorate=function(scene,city,spots){
