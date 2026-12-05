@@ -605,7 +605,7 @@ function waypoint(px,pz,gx,gz){
   return NODES[S];
 }
 const bot={};
-function botReset(){Object.assign(bot,{state:'',goal:{x:0,z:-MAP.front+5},tgt:null,decT:0,errA:0,errT:0,transCd:2,buyT:diff.first,stuckT:0,stuckA:0,checkT:1,lastX:0,lastZ:-MAP.spawnZ,side:1,sideT:1,queue:[],mineT:0});}
+function botReset(){Object.assign(bot,{state:'',goal:{x:0,z:-MAP.front+5},tgt:null,decT:0,errA:0,errT:0,transCd:2,buyT:diff.first,stuckT:0,stuckA:0,checkT:1,lastX:0,lastZ:-MAP.spawnZ,side:1,sideT:1,queue:[],mineT:0,order:null});}
 const alive=e=>e&&(e.kind==='p'?e.alive:e.kind==='t'?tActive(e):e.kind==='o'?e.owner>=0:e.kind==='h'?e.hp>0:!e.dead);
 const dist2=(a,x,z)=>Math.hypot(a.pos.x-x,a.pos.z-z);
 function botThink(){
@@ -621,6 +621,10 @@ function botThink(){
     const att=outposts.find(o=>o.owner===1&&(clock-(outHurtT[o.i]||-99)<4||(o.capT===0&&o.capP>0)));
     if(att){bot.state='defend';bot.goal={x:att.pos.x,z:att.pos.z};bot.tgt=nearestIn(foes,att.pos.x,att.pos.z,22)||nearestIn(foes,p.pos.x,p.pos.z,28);return;}
   }
+  // Achat : rejoindre la base ou l'avant-poste le plus proche
+  if((bot.order||bot.queue.length)&&!botAt()){
+    let g={x:0,z:hz},bd=dist2(p,0,hz);for(const o of outposts)if(o.owner===1){const d=dist2(p,o.pos.x,o.pos.z);if(d<bd){bd=d;g={x:o.pos.x,z:o.pos.z};}}
+    bot.state='shop';bot.goal=g;bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,28);return;}
   // Duel
   const ep=pilots[0];
   if(ep.alive&&dist2(ep,p.pos.x,p.pos.z)<(gdd()?28:30)){bot.state='duel';bot.tgt=ep;bot.goal={x:ep.pos.x,z:ep.pos.z};return;}
@@ -640,45 +644,48 @@ function botThink(){
   bot.state='push';bot.goal=lead?{x:lead.pos.x,z:lead.pos.z-6}:{x:0,z:MAP.front-5};
   bot.tgt=(lead&&nearestIn(foes.filter(e=>e.kind==='t'||e.kind==='h'),lead.pos.x,lead.pos.z,34))||nearestIn(foes,p.pos.x,p.pos.z,34);
 }
+const botAt=()=>canBuyAt(1,pilots[1]);
+/* le robot achète comme le joueur : il doit se trouver dans sa base ou sur un de ses avant-postes */
 function botUpgrade(){
   if(!UPG||Math.random()>({facile:0.15,normal:0.35,difficile:0.6}[diffKey]))return;
+  const at=botAt();if(!at)return;
   const pts=points[1],reserve=gdd()?15:20;
-  const mine=outposts.filter(o=>o.owner===1);
-  // avant-postes d'abord (à distance : simplification), puis la base
-  for(const o of mine.sort((a,b)=>b.pos.z-a.pos.z)){
-    if(o.lvl<2&&pts>=OUP.lvl+reserve){points[1]-=OUP.lvl;setOutLvl(o,2,'');announce('upg',1,'AVANT-POSTE NIVEAU 2');return;}
-    if(o.lvl===2&&pts>=OUP.spec+reserve){const spec=Math.abs(o.pos.x)<10&&Math.abs(o.pos.z)<10?'bastion':o===mine[0]?'factory':'relay';points[1]-=OUP.spec;setOutLvl(o,3,spec);announce('upg',1,`AVANT-POSTE : ${SPEC[spec].name}`);return;}
-  }
-  const order=['shop','tur','maint'].concat(gdd()?['hq']:[]).filter(k=>up[1][k]<3).sort((a,b)=>up[1][a]-up[1][b]);
-  const k=order[0];if(k&&pts>=UPC[up[1][k]]+reserve){points[1]-=UPC[up[1][k]];setBaseUp(1,k,up[1][k]+1);announce('upg',1,`${BUP[k].name} NIVEAU ${up[1][k]}`);}
+  if(at.where==='out'){const o=at.o;
+    if(o.lvl<2&&pts>=OUP.lvl+reserve)doUpgrade(1,'o:lvl');
+    else if(o.lvl===2&&pts>=OUP.spec+reserve){const fwd=outposts.filter(q=>q.owner===1).sort((x,y)=>y.pos.z-x.pos.z)[0];
+      doUpgrade(1,'o:'+(Math.abs(o.pos.x)<10&&Math.abs(o.pos.z)<10?'bastion':o===fwd?'factory':'relay'));}
+    return;}
+  const order=['shop','tur','maint'].concat(gdd()?['hq']:[]).filter(k=>up[1][k]<3).sort((x,y)=>up[1][x]-up[1][y]);
+  const k=order[0];if(k&&pts>=UPC[up[1][k]]+reserve)doUpgrade(1,'b:'+k);
 }
 function botBuy(dt){
-  if(bot.queue.length){bot.qT=(bot.qT||0)-dt;if(bot.qT<=0){bot.qT=0.7;const[what,lane,at]=bot.queue.shift();
-    if(points[1]>=COST[what]&&units.filter(u=>!u.dead&&u.team===1).length<diff.maxU&&!oneOf(1,what))spawnUnit(1,what,lane,at);}return;}
+  const at=botAt();
+  if(bot.queue.length){if(!at)return;bot.qT=(bot.qT||0)-dt;if(bot.qT<=0){bot.qT=0.7;const[what,lane]=bot.queue.shift();
+    if(points[1]>=costAt(1,what,at)&&units.filter(u=>!u.dead&&u.team===1).length<diff.maxU&&!oneOf(1,what))spawnUnit(1,what,lane,at);}return;}
+  if(bot.order){if(clock-bot.order.t>30)bot.order=null;else if(at){bot.queue=bot.order.list.map(w=>[w,bot.order.lane]);bot.order=null;}return;}
+  if(at&&Math.random()<dt*0.5)botUpgrade();
   bot.buyT-=dt;if(bot.buyT>0)return;bot.buyT=diff.buy*R(0.8,1.25);
-  const mine=units.filter(u=>!u.dead&&u.team===1);if(mine.length>=diff.maxU){botUpgrade();return;}
-  if(!units.some(u=>!u.dead&&u.team===0&&Math.hypot(u.pos.x,u.pos.z+MAP.spawnZ)<70)&&Math.random()<0.25){botUpgrade();return;}
+  const mine=units.filter(u=>!u.dead&&u.team===1);if(mine.length>=diff.maxU)return;
   const pts=points[1],air=mine.filter(u=>ST[u.type].air).length;
   const threat=units.some(u=>!u.dead&&u.team===0&&Math.hypot(u.pos.x,u.pos.z+MAP.spawnZ)<65)||(pilots[0].alive&&inBase(1,pilots[0].pos.x,pilots[0].pos.z,20));
   const score=MAP.lanes.map(x=>turrets.filter(t=>tActive(t)&&t.owner===0&&Math.abs(t.pos.x-x)<20).length+Math.random()*1.5);
   const lane=score.indexOf(Math.min(...score));
+  let list;
   if(gdd()){
-    // Production : vague équilibrée (ex. 2 tanks + 1 hélicoptère) depuis l'avant-poste le plus avancé
-    const front=outposts.filter(o=>o.owner===1).sort((a,b)=>b.pos.z-a.pos.z)[0];
-    const at=front?{where:'out',o:front}:null;
-    let wave=threat&&air<2?['gun','tank']:diff.wave===1?['tank']:diff.wave===2?['tank','tank','gun']:['tank','tank','gun','tank'];
-    if(diff.dread&&!oneOf(1,'dread')&&pts>=COST.dread+COST.tank&&Math.random()<0.3)wave=['dread','tank'];
-    const cost=wave.reduce((a,w)=>a+COST[w],0);
-    if(pts<cost){bot.buyT=1.5;return;}
-    bot.queue=wave.map(w=>[w,lane,at]);return;
+    // Production : vague équilibrée (ex. 2 tanks + 1 hélicoptère)
+    list=threat&&air<2?['gun','tank']:diff.wave===1?['tank']:diff.wave===2?['tank','tank','gun']:['tank','tank','gun','tank'];
+    if(diff.dread&&!oneOf(1,'dread')&&pts>=COST.dread+COST.tank&&Math.random()<0.3)list=['dread','tank'];
+    if(pts<list.reduce((x,w)=>x+COST[w],0)){bot.buyT=1.5;return;}
+  }else{
+    let what=null;
+    if(threat&&air<2)what=pts>=COST.fort&&Math.random()<0.4?'fort':pts>=COST.gun?'gun':null;
+    else if(diff.dread&&pts>=COST.dread&&Math.random()<0.35)what='dread';
+    else if(pts>=COST.tank&&!(diffKey==='difficile'&&pts<COST.dread&&Math.random()<0.3))what='tank';
+    else if(pts>=COST.gun&&air<1&&Math.random()<0.3)what='gun';
+    if(what&&oneOf(1,what))what=pts>=COST.tank?'tank':null;
+    if(!what)return;list=[what];
   }
-  let what=null;
-  if(threat&&air<2)what=pts>=COST.fort&&Math.random()<0.4?'fort':pts>=COST.gun?'gun':null;
-  else if(diff.dread&&pts>=COST.dread&&Math.random()<0.35)what='dread';
-  else if(pts>=COST.tank&&!(diffKey==='difficile'&&pts<COST.dread&&Math.random()<0.3))what='tank';
-  else if(pts>=COST.gun&&air<1&&Math.random()<0.3)what='gun';
-  if(what&&oneOf(1,what))what=pts>=COST.tank?'tank':null;
-  if(what)spawnUnit(1,what,lane,null);
+  bot.order={list,lane,t:clock};
 }
 const clampN=v=>v<-1?-1:v>1?1:v;
 function clearShot(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/2);for(let i=1;i<n;i++){const k=i/n;if(city.inBuilding(ax+(bx-ax)*k,az+(bz-az)*k,3))return false;}return true;}
@@ -693,7 +700,7 @@ function botUpdate(dt){
   let mx=0,mz=0;
   const td=tg?Math.hypot(tg.pos.x-p.pos.x,tg.pos.z-p.pos.z):999;
   bot.losT=(bot.losT||0)-dt;if(bot.losT<=0){bot.losT=0.15;bot.los=tg?(tg.kind==='h'||clearShot(p.pos.x,p.pos.z,tg.pos.x,tg.pos.z)):false;}
-  const holding=bot.state==='expand'&&dist<6;
+  const holding=(bot.state==='expand'||bot.state==='shop')&&dist<6;
   if(tg&&td<30&&bot.los&&bot.state!=='retreat'&&!holding){
     const ux=(tg.pos.x-p.pos.x)/td,uz=(tg.pos.z-p.pos.z)/td,want=p.pri==='flame'?9:tg.kind==='t'?11:tg.kind==='h'?14:15,rad=clampN((td-want)/8);
     bot.sideT-=dt;if(bot.sideT<=0){bot.side*=-1;bot.sideT=R(1,2.6);}
@@ -1033,7 +1040,7 @@ const Assault=G.Assault={
       if(role==='host'&&p1.alive&&p1.boostT>0)for(const s of solidsFor(1)){if(s.rammable&&!s.dead&&s.rammed!=='r'+p1.boostId&&Math.hypot(s.pos.x-p1.pos.x,s.pos.z-p1.pos.z)<s.r+p1.radius+0.4){s.rammed='r'+p1.boostId;hurt(s,45,1);}}
       for(const t of[0,1]){const p=pilots[t];
         if(!p.alive){respawnT[t]-=dt;if(respawnT[t]<=0){spawnSeq[t]++;p.reset(0,MAP.spawnZ*sgn(t),t?0:Math.PI);p.net=null;p.ammoM=AMMO_M;p.ammoH=AMMO_H;p.heatOn=t===myTeam||role==='solo'||role==='local'?gdd():false;
-          if(t===1&&role==='solo'){const bt=bot.buyT,q=bot.queue;botReset();bot.buyT=bt;bot.queue=q;}
+          if(t===1&&role==='solo'){const bt=bot.buyT,q=bot.queue,od=bot.order;botReset();bot.buyT=bt;bot.queue=q;bot.order=od;}
           if(t===myTeam){lastHp=100;G.camT.set(p.pos.x,0,p.pos.z);}if(t===1&&split())camT2.set(p.pos.x,0,p.pos.z);}}
         else{const at=canBuyAt(t,p);
           if(at){const mt=at.where==='base'?1+0.5*up[t].maint:(at.o.spec==='bastion'?1.6:at.o.lvl>=2?1.3:1);
