@@ -183,28 +183,51 @@ function makeHQ(team){
 const hqVulnerable=h=>!turrets.some(t=>t.base&&t.alive&&t.owner===h.team);
 function makeUnit(id,type,team,x,z){
   const s=ST[type],T=TEAM[team],u={kind:'u',id,type,team,pos:new THREE.Vector3(x,0,z),y:s.air,head:team===0?Math.PI:0,aux:0,hp:s.hp,maxHp:s.hp,r:s.r,cd:R(0.5,1.5),wp:[],k:0,dead:false,flash:0,t:Math.random()*9,mesh:new THREE.Group(),rammable:!s.air,net:null};
-  const g=u.mesh,dark=team?M.eDark:M.dark;
-  if(type==='tank'){
-    part(box(3,1.2,4.2),T.body,0,1.1,0,g);part(box(3.6,0.5,4.6),dark,0,0.55,0,g);part(box(3.05,0.2,0.6),T.neon,0,1.75,1.9,g);
-    for(const sx of[-1.5,1.5])part(box(0.5,0.12,3.4),T.glow,sx,0.25,0,g);
-    const tu=new THREE.Group();tu.position.y=2.1;g.add(tu);part(box(1.8,0.8,2),dark,0,0,0,tu);part(box(0.35,0.35,2.4),M.gray,0,0,1.8,tu);u.tur=tu;
-    g.add(G.makeShadow(6));hpBar(u,3,4.4);
-  }else if(type==='dread'){
-    part(box(5,2,7),T.body,0,1.6,0,g);part(box(5.8,0.9,7.6),dark,0,0.6,0,g);part(box(5.1,0.3,1),T.neon,0,2.7,3,g);part(box(3,1,3),dark,0,3.1,-1.6,g);
-    const tu=new THREE.Group();tu.position.y=3.3;g.add(tu);part(box(2.6,1.2,2.6),M.gray,0,0,0.6,tu);part(box(0.45,0.45,3.4),M.dark,-0.6,0,2.6,tu);part(box(0.45,0.45,3.4),M.dark,0.6,0,2.6,tu);u.tur=tu;
-    g.add(G.makeShadow(10));hpBar(u,5,6.5);
-  }else if(type==='gun'){
+  const g=u.mesh,dark=team?M.eDark:M.dark,glow=T.glow;
+  const sph=(r,sx,sy,sz,mat,x,y,z,par)=>{const m=part(new THREE.SphereGeometry(r,12,8),mat,x,y,z,par);m.scale.set(sx,sy,sz);return m;};
+  const cyl=(a,b,h,mat,x,y,z,par,n)=>part(new THREE.CylinderGeometry(a,b,h,n||10),mat,x,y,z,par);
+  const barrel=(len,r,x,y,z,par)=>{const b=cyl(r,r*1.15,len,M.gray,x,y,z+len/2,par,8);b.rotation.x=Math.PI/2;const m=cyl(r*1.5,r*1.5,0.3,M.dark,x,y,z+len,par,8);m.rotation.x=Math.PI/2;return b;};
+  if(type==='tank'){ // hovertank : coque en goutte, jupe de lévitation lumineuse, tourelle en dôme
+    const hv=new THREE.Group();hv.position.y=0.7;g.add(hv);u.hov=hv;
+    sph(1.6,1,0.42,1.45,T.body,0,0.6,0,hv);sph(1.5,1.05,0.25,1.4,dark,0,0.25,0,hv);
+    cyl(1.5,1.7,0.18,glow,0,0.02,0,hv,16).scale.set(1,1,1.4);
+    for(const sx of[-1,1]){const f=part(box(0.15,0.6,1.4),T.body,sx*1.5,0.7,-1.1,hv);f.rotation.z=sx*0.4;}
+    part(box(1.4,0.15,0.5),T.neon,0,1.05,1.7,hv);
+    const tu=new THREE.Group();tu.position.y=1.15;hv.add(tu);
+    part(new THREE.SphereGeometry(0.85,12,7,0,Math.PI*2,0,Math.PI/2),dark,0,0,0,tu);barrel(2.2,0.16,0,0.35,0.5,tu);
+    part(new THREE.SphereGeometry(0.18,6,4),M.red,0.35,0.6,0.55,tu);
+    u.tur=tu;g.add(G.makeShadow(6));hpBar(u,3,4.4);
+  }else if(type==='dread'){ // dreadnought : forteresse flottante en coin, deux tourelles, 4 réacteurs
+    const hv=new THREE.Group();hv.position.y=1;g.add(hv);u.hov=hv;
+    sph(2.8,1,0.45,1.55,T.body,0,1.2,0,hv);sph(2.7,1.05,0.3,1.5,dark,0,0.55,0,hv);
+    part(box(3.2,0.9,3.6),dark,0,2.1,-1.2,hv);part(box(3.4,0.25,0.5),T.neon,0,2.65,0.6,hv);
+    for(const sx of[-1,1])for(const sz of[-1,1]){cyl(0.9,1.1,0.9,M.gray,sx*2.4,0.4,sz*2.8,hv,10);cyl(0.85,0.85,0.08,glow,sx*2.4,-0.1,sz*2.8,hv,10);}
+    cyl(0.07,0.07,3,M.gray,-1.2,3.6,-2.2,hv,4);cyl(0.07,0.07,2.2,M.gray,1.2,3.2,-2.2,hv,4);
+    const tu=new THREE.Group();tu.position.y=2.6;hv.add(tu);
+    part(new THREE.SphereGeometry(1.4,12,7,0,Math.PI*2,0,Math.PI/2),M.gray,0,0,0.6,tu);
+    barrel(3.2,0.24,-0.6,0.5,1.2,tu);barrel(3.2,0.24,0.6,0.5,1.2,tu);
+    u.tur=tu;g.add(G.makeShadow(10));hpBar(u,5,6.8);
+  }else if(type==='gun'){ // hélicoptère d'attaque : fuselage arrondi, verrière, poutre de queue, ailerons à roquettes
     const b=new THREE.Group();g.add(b);u.body=b;
-    part(box(1.6,1.2,3.4),T.body,0,0,0,b);part(box(1.2,0.5,1),T.glow,0,0.3,1.4,b);part(box(0.4,0.4,3),dark,0,0.2,-2.8,b);part(box(1.2,0.8,0.2),T.neon,0,0.5,-4.2,b);
-    part(box(3,0.2,0.5),dark,0,-0.3,0.2,b);
-    const rot=new THREE.Group();rot.position.y=0.9;b.add(rot);part(box(6,0.08,0.35),M.gray,0,0,0,rot);part(box(0.35,0.08,6),M.gray,0,0,0,rot);u.rot=rot;
+    sph(1,0.95,0.8,1.9,T.body,0,0,0.2,b);sph(0.75,0.85,0.6,1.1,basic(team?0xffb090:0x9fe8ff),0,0.35,1.1,b);
+    const tail=cyl(0.18,0.32,3.4,T.body,0,0.25,-2.6,b,8);tail.rotation.x=Math.PI/2;
+    part(box(0.12,1,0.7),T.neon,0,0.75,-4.1,b);const tr=new THREE.Group();tr.position.set(0.15,0.6,-4.1);b.add(tr);part(box(0.05,1.4,0.18),M.gray,0,0,0,tr);u.trot=tr;
+    for(const sx of[-1,1]){part(box(1.1,0.1,0.5),dark,sx*1.2,-0.2,0.2,b);const pod=cyl(0.18,0.18,0.9,M.gray,sx*1.6,-0.35,0.3,b,8);pod.rotation.x=Math.PI/2;
+      const sk=part(box(0.1,0.1,2.2),M.gray,sx*0.6,-0.85,0.2,b);}
+    cyl(0.12,0.12,0.5,M.gray,0,0.85,0.1,b,6);
+    const rot=new THREE.Group();rot.position.y=1.1;b.add(rot);for(const a of[0,1,2])part(box(6.4,0.05,0.3),M.gray,0,0,0,rot).rotation.y=a*Math.PI/3;u.rot=rot;
     u.shadow=G.makeShadow(4);g.add(u.shadow);hpBar(u,3,2.4);
-  }else{
+  }else{ // forteresse volante : dirigeable blindé, nacelle, 4 rotors carénés
     const b=new THREE.Group();g.add(b);u.body=b;
-    part(box(8,2,10),T.body,0,0,0,b);part(box(6,1.2,6),dark,0,1.4,-1,b);part(box(8.2,0.3,1),T.neon,0,0.9,4.6,b);part(box(2.4,0.8,1),T.glow,0,1.6,2.2,b);
+    sph(3,1.25,0.75,2.1,T.body,0,0.4,0,b);sph(2.9,1.28,0.3,2.05,dark,0,-0.3,0,b);
+    part(box(2.6,1.2,3.4),dark,0,-1.3,0.6,b);part(box(2.7,0.35,0.6),glow,0,-1.1,2.35,b);
+    part(box(7.6,0.3,0.6),T.neon,0,0.9,0,b);
+    for(const sx of[-1,1]){const fin=part(box(0.2,1.6,1.6),T.body,sx*1.3,1.2,-5.4,b);fin.rotation.z=sx*0.5;}
     u.rot=new THREE.Group();b.add(u.rot);
-    for(const sx of[-5,5])for(const sz of[-4,4]){part(box(2,0.8,2),dark,sx,0,sz,b);const r=new THREE.Group();r.position.set(sx,0.6,sz);u.rot.add(r);part(box(4,0.08,0.3),M.gray,0,0,0,r);part(box(0.3,0.08,4),M.gray,0,0,0,r);}
-    u.shadow=G.makeShadow(12);g.add(u.shadow);hpBar(u,6,3.4);
+    for(const sx of[-4.8,4.8])for(const sz of[-3,3]){const duct=new THREE.Mesh(new THREE.TorusGeometry(1.3,0.25,6,14),M.gray);duct.rotation.x=Math.PI/2;duct.position.set(sx,0.4,sz);b.add(duct);
+      part(box(sx>0?-1.6:1.6,0.2,0.4),dark,sx*0.82,0.4,sz,b);
+      const r=new THREE.Group();r.position.set(sx,0.4,sz);u.rot.add(r);part(box(2.4,0.05,0.25),M.gray,0,0,0,r);part(box(0.25,0.05,2.4),M.gray,0,0,0,r);}
+    u.shadow=G.makeShadow(12);g.add(u.shadow);hpBar(u,6,3.6);
   }
   g.position.set(x,u.y,z);scene.add(g);return u;
 }
@@ -1083,7 +1106,9 @@ const Assault=G.Assault={
     for(const u of units){
       if(u.dead)continue;u.t+=host?0:dt;
       if(u.tur)u.tur.rotation.y=u.aux;
-      if(u.rot)u.rot.rotation.y+=dt*(u.type==='gun'?25:8);
+      if(u.rot){if(u.type==='fort')u.rot.children.forEach(r=>r.rotation.y+=dt*14);else u.rot.rotation.y+=dt*25;}
+      if(u.trot)u.trot.rotation.x+=dt*30;
+      if(u.hov){u.hov.position.y=(u.type==='dread'?1:0.7)+Math.sin(u.t*3)*0.12;u.hov.rotation.z=Math.sin(u.t*1.7)*0.03;}
       if(u.body){u.body.position.y=Math.sin(u.t*2)*0.3;u.shadow.position.y=-u.y+0.06;}
       u.mesh.rotation.y=u.head;u.mesh.position.set(u.pos.x,u.y,u.pos.z);setBar(u);
     }
