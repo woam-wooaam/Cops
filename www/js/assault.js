@@ -347,7 +347,8 @@ function solidsFor(team){
   const op=pilots[1-team];if(op.alive)out.push({pos:op.pos,r:op.radius,dead:false,rammable:false});
   return out;
 }
-function nearestIn(list,x,z,range){let best=null,bd=range;for(const e of list){const d=Math.hypot(e.pos.x-x,e.pos.z-z)-(e.r||1.5)*0.5;if(d<bd){bd=d;best=e;}}return best;}
+const radOf=e=>e.kind==='p'?e.radius:(typeof e.r==='number'?e.r:1.5);
+function nearestIn(list,x,z,range){let best=null,bd=range;for(const e of list){const d=Math.hypot(e.pos.x-x,e.pos.z-z)-radOf(e)*0.5;if(d<bd){bd=d;best=e;}}return best;}
 function canBuyAt(team,p){
   if(!p.alive)return null;
   if(inBase(team,p.pos.x,p.pos.z))return {where:'base'};
@@ -467,7 +468,7 @@ function updateBullets(dt){
 }
 function splash(x,z,rad,dmg,team,groundOnly){
   for(const e of hostileTo(team)){if(groundOnly&&e.kind==='u'&&ST[e.type].air)continue;
-    const d=Math.hypot(e.pos.x-x,e.pos.z-z);if(d<rad+(e.r||1.6))hurt(e,dmg*(1-Math.min(0.7,d/(rad+(e.r||1.6)+2))),team);}
+    const d=Math.hypot(e.pos.x-x,e.pos.z-z);if(d<rad+radOf(e))hurt(e,dmg*(1-Math.min(0.7,d/(rad+radOf(e)+2))),team);}
 }
 function boom(x,y,z,p){fx.explode(x,y,z,p);if(role==='host')events.push(['x',r1(x),r1(y),r1(z),p]);}
 
@@ -1072,7 +1073,7 @@ const Assault=G.Assault={
     if(r==='solo'){setTimeout(()=>{if(state==='play')G.message(`CAPITAINE ORAGE · ${diff.name}`,2.5,TEAM[1].css);},2600);G.say('Capitaine Orage entre en scène.');}else G.say('Assaut de secteur. Bonne chance.');
   },
   setPeer(id){peerId=id;},
-  get debug(){return {units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
+  get debug(){return {bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
   stop(){state='off';G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
     $('ptsWrap').style.display='none';$('hud').classList.remove('split');document.body.classList.remove('split');$('splitHud').style.display='none';G.renderer.setScissorTest(false);},
   action(a,who){
@@ -1174,7 +1175,7 @@ const Assault=G.Assault={
     updateBullets(dt);
     const views=split()?[0,1]:[myTeam];
     views.forEach((t,k)=>{const p=pilots[t],rt=reticles[k];
-      if(p.lock&&p.alive){const L=p.lock;rt.visible=true;rt.position.set(L.pos.x,(L.y||0)+0.15,L.pos.z);rt.rotation.z+=dt*4;const s=Math.min(4,(L.r||1.6)/1.6);rt.scale.set(s,s,1);}else rt.visible=false;});
+      if(p.lock&&p.alive){const L=p.lock;rt.visible=true;rt.position.set(L.pos.x,(L.y||0)+0.15,L.pos.z);rt.rotation.z+=dt*4;const s=Math.min(4,radOf(L)/1.6);rt.scale.set(s,s,1);}else rt.visible=false;});
     if(!split())reticles[1].visible=false;
     G.listener.x=me.pos.x;G.listener.z=me.pos.z;
     const look=p=>{const car=p.mode==='car';return [p.pos.x+(car?p.vel.x*0.3:Math.sin(p.aimA)*3),p.pos.z+(car?p.vel.z*0.3:Math.cos(p.aimA)*3)];};
