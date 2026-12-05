@@ -83,7 +83,8 @@ function setBar(o,v,show){
   const s=Math.max(0.001,v===undefined?o.hp/o.maxHp:v);o.barFg.scale.x=s;o.barFg.position.x=-(1-s)*o.barW/2;
   o.bar.visible=show===undefined?(s<0.999&&o.hp>0):show;
 }
-const ownerMat=o=>o<0?basic(0xd8d090):TEAM[o].neon;
+const decalCache=new Map();
+const ownerMat=o=>{const m=o<0?basic(0xd8d090):TEAM[o].neon;if(!decalCache.has(m))decalCache.set(m,G.decal(m.clone(),3));return decalCache.get(m);};
 const tActive=t=>t.alive&&(t.link===undefined||t.owner>=0);
 
 function makeTurret(i,p){

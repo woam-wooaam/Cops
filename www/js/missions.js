@@ -25,7 +25,7 @@ function build(){
   [[0,-HALF-1,2*HALF+4,2],[0,HALF+1,2*HALF+4,2],[-HALF-1,0,2,2*HALF+4],[HALF+1,0,2,2*HALF+4]].forEach(([x,z,w,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,3,d),wm);m.position.set(x,1.5,z);scene.add(m);const s=new THREE.Mesh(new THREE.BoxGeometry(w+.1,.3,d+.1),M.yellow);s.position.set(x,2.6,z);scene.add(s);});
   city=G.createCity(scene,{minX:-HALF,maxX:HALF,minZ:-HALF,maxZ:HALF});
   const plaza=new Set(GEN_CELLS.map(c=>c.join(',')).concat(['-1,-1','0,-1','-1,0','0,0']));
-  const plazaMat=G.lam(0x2e2a48);
+  const plazaMat=G.decal(G.lam(0x2e2a48));
   for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){
     const ox=i*CELL+15,oz=j*CELL+15;
     if(plaza.has(i+','+j)){const p=new THREE.Mesh(new THREE.PlaneGeometry(20,20),plazaMat);p.rotation.x=-Math.PI/2;p.position.set(ox,0.03,oz);scene.add(p);continue;}

@@ -16,7 +16,9 @@ G.hi=G.store.get('cops_gfx','hi')!=='lo';
 if(G.hi)THREE.ShaderChunk.project_vertex+='\ngl_Position.xy=floor(gl_Position.xy/gl_Position.w*vec2(210.0,150.0)+0.5)/vec2(210.0,150.0)*gl_Position.w;\n';
 /* ---------- moteur ---------- */
 const renderer=G.renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:false,powerPreference:'high-performance'});
-const camera=G.camera=new THREE.PerspectiveCamera(48,1,1,240);
+const camera=G.camera=new THREE.PerspectiveCamera(48,1,4,240);
+/* surfaces posées au sol (routes, dalles, anneaux) : dessinées devant le sol pour éviter le scintillement */
+G.decal=(m,k)=>{m.polygonOffset=true;m.polygonOffsetFactor=-(k||1);m.polygonOffsetUnits=-4*(k||1);return m;};
 G.camOff={y:40,z:25};
 G.resize=function(){
   const w=innerWidth,h=innerHeight;

@@ -14,7 +14,7 @@ function roadMaker(scene){
     g.fillStyle='#d8b23a';g.fillRect(30,6,3,52);g.fillStyle='rgba(216,178,58,.4)';g.fillRect(30,58,3,2);
     g.fillStyle='rgba(235,235,240,.55)';g.fillRect(3,0,2,128);g.fillRect(59,0,2,128);
     if(Math.random()<1){g.fillStyle='#16151c';g.beginPath();g.arc(16,96,5,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.15)';g.stroke();}});
-  return (x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),new THREE.MeshLambertMaterial({map:t}));
+  return (x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),G.decal(new THREE.MeshLambertMaterial({map:t}),y?2:1));
     m.rotation.order='YXZ';if(horiz)m.rotation.y=Math.PI/2;m.rotation.x=-Math.PI/2;m.position.set(x,y||0.02,z);scene.add(m);return m;};
 }
 function groundPlane(scene,w,d,x,z,color,dark,cell){
@@ -35,11 +35,11 @@ function baseWalls(scene,city,map,rnd){
   for(const t of[0,1]){
     const s=t===0?1:-1,T=TEAM[t],wall=lam(t?0x5a2430:0x24365a),floor=lam(t?0x3a1a24:0x1a2a44);
     const zc=(B.zn+B.zf)/2,w=B.x1-B.x0+2,d=B.zf-B.zn+2;
-    const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),floor);f.rotation.x=-Math.PI/2;f.position.set(0,0.03,zc*s);scene.add(f);
+    const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),G.decal(floor,2));f.rotation.x=-Math.PI/2;f.position.set(0,0.03,zc*s);scene.add(f);
     const zb=B.zf+1,zf=B.zn-1,xs=B.x1+1;
     for(const[x,z,ww,dd]of[[0,zb,2*xs,2],[-xs,zc,2,d],[xs,zc,2,d],[-(xs+6)/2,zf,xs-6,2],[(xs+6)/2,zf,xs-6,2]]){
       city.add(x,z*s,ww,dd,3.5,rnd,{mat:wall});const n=new THREE.Mesh(box(ww+0.1,0.3,dd+0.1),T.neon);n.position.set(x,3.6,z*s);scene.add(n);}
-    const pad=new THREE.Mesh(new THREE.RingGeometry(5,5.6,24),T.neon);pad.rotation.x=-Math.PI/2;pad.position.set(0,0.05,map.spawnZ*s);scene.add(pad);
+    const pad=new THREE.Mesh(new THREE.RingGeometry(5,5.6,24),G.decal(T.neon.clone(),3));pad.rotation.x=-Math.PI/2;pad.position.set(0,0.05,map.spawnZ*s);scene.add(pad);
   }
 }
 
