@@ -60,7 +60,7 @@ let last=performance.now(),orbit=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=(now-last)/1000;last=now;dt=Math.min(dt,0.05);
-  G.hudTick(dt);G.pollPads();
+  G.hudTick(dt);G.pollPads();G.perfTick(dt,!!G.active&&G.playing&&!paused);
   let scene=null;
   if(G.active){if(!paused)G.active.update(dt);scene=G.active.scene;}
   if(!scene){

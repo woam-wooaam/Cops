@@ -1,0 +1,92 @@
+'use strict';
+/* Tests de fumée du jeu (navigateur sans écran) : lancés par GitHub Actions avant la compilation de l'APK.
+   Usage : node tests/smoke.cjs   (PW_MODULE=playwright-core et CHROME_PATH=... en CI)
+   Vérifie : syntaxe, chargement sans erreur, partie solo accélérée sur chaque carte, relief, ascenseur,
+   file de sortie des unités, écran partagé, Missions, Assaut LAN entre deux onglets. */
+const http=require('http'),fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');
+const pw=require(process.env.PW_MODULE||'playwright');
+const ROOT=path.join(__dirname,'..','www');
+const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
+
+let fails=0;
+const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!==undefined?' — '+JSON.stringify(info):''}`);if(!cond)fails++;};
+
+(async()=>{
+  for(const f of fs.readdirSync(path.join(ROOT,'js')).filter(f=>f.endsWith('.js')&&!f.includes('.min.'))){
+    try{execFileSync(process.execPath,['--check',path.join(ROOT,'js',f)]);ok(true,'syntaxe '+f);}catch(e){ok(false,'syntaxe '+f,String(e.stderr||e));}
+  }
+  const server=http.createServer((req,res)=>{
+    const p=path.join(ROOT,decodeURIComponent(req.url.split('?')[0]).replace(/\/$/,'/index.html'));
+    if(!p.startsWith(ROOT)||!fs.existsSync(p)){res.writeHead(404);res.end();return;}
+    res.writeHead(200,{'Content-Type':TYPES[path.extname(p)]||'application/octet-stream'});fs.createReadStream(p).pipe(res);
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const URL=`http://127.0.0.1:${server.address().port}/`;
+  const browser=await pw.chromium.launch({executablePath:process.env.CHROME_PATH||undefined,
+    args:['--use-gl=swiftshader','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--ignore-gpu-blocklist','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']});
+  const ctx=await browser.newContext({viewport:{width:844,height:390}});
+  const errors=[];
+  const watch=pg=>{pg.on('pageerror',e=>errors.push(String(e)));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_/.test(m.text()))errors.push(m.text());});};
+  try{
+    const pg=await ctx.newPage();watch(pg);
+    await pg.goto(URL);await pg.waitForFunction(()=>window.G&&G.Assault&&G.Maps,null,{timeout:15000});
+    ok(true,'chargement');
+
+    for(const map of['secteur','port','collines']){
+      const r=await pg.evaluate(m=>{
+        G.Assault.start('solo','Test','Orage','normal',m,[null,null],{upg:true});
+        const D=G.Assault.debug,b=D.pilots[1],z0=b.pos.z;let maxU=0,bad=0;
+        for(let i=0;i<60*150;i++){D.step(1/60);if(i%60===0){maxU=Math.max(maxU,D.units.length);
+          for(const e of D.pilots.concat(D.units))if(!isFinite(e.pos.x)||!isFinite(e.pos.z)||!isFinite(e.gy||0))bad++;}
+          if(G.Assault.state!=='play')break;}
+        G.Assault.render();
+        const r={state:G.Assault.state,maxU,bad,botMoved:Math.abs(b.pos.z-z0)>5||!b.alive||G.Assault.state!=='play',calls:G.renderer.info.render.calls};
+        G.Assault.stop();return r;},map);
+      ok(r.bad===0&&r.maxU>0&&r.botMoved&&(r.state==='play'||r.state==='end'),'partie solo accélérée : '+map,r);
+    }
+
+    const t=await pg.evaluate(()=>{
+      G.Assault.start('solo','Test','Orage','facile','port',[null,null],{upg:true});
+      const D=G.Assault.debug,c=D.city,p=D.pilots[0];D.pilots[1].alive=false;
+      const r={pont:c.groundAt(0,0),plateau:c.groundAt(-35,-77),rampe:+c.groundAt(0,-15).toFixed(2),
+        falaise:c.settle({x:44,z:66.6},44,64,1.6),balleBloquee:c.inBuilding(44,70,3.4)};
+      // ascenseur : le robot s'arrête dessus, il monte
+      p.pos.set(35,0,64);p.vel.set(0,0,0);for(let i=0;i<60*3;i++)D.step(1/60);r.ascenseur=+(p.gy||0).toFixed(1);
+      // file de sortie : 3 tanks achetés d'un coup sortent un par un
+      p.pos.set(0,0,111);D.step(1/60);D.points[0]=500;const n0=D.units.length;
+      for(let i=0;i<3;i++)D.buy(0,'tank',1);D.step(1/60);r.sortie1=D.units.length-n0;r.file=D.spawnQ[0].length;
+      for(let i=0;i<60*8;i++)D.step(1/60);r.sortieFin=D.units.length-n0;
+      G.Assault.stop();return r;});
+    ok(t.pont===2&&t.plateau===7&&t.rampe>0&&t.rampe<2&&t.falaise===true&&t.balleBloquee===true,'relief du Port',t);
+    ok(t.ascenseur>3,'ascenseur',t.ascenseur);
+    ok(t.sortie1===1&&t.file===2&&t.sortieFin===3,'unités une à une',t);
+
+    const s=await pg.evaluate(()=>{G.Assault.start('local','J1','J2',null,'collines',[null,null],{upg:true});const D=G.Assault.debug;
+      for(let i=0;i<60*20;i++)D.step(1/60);G.Assault.render();const st=G.Assault.state;G.Assault.stop();return st;});
+    ok(s==='play','écran partagé',s);
+
+    const mi=await pg.evaluate(()=>{G.Missions.start();for(let i=0;i<60*20;i++)G.Missions.update(1/60);G.renderer.render(G.Missions.scene,G.camera);const r=!!G.Missions.scene;G.Missions.stop();return r;});
+    ok(mi,'Missions');
+
+    // Assaut LAN entre deux onglets (BroadcastChannel)
+    const h=await ctx.newPage(),c=await ctx.newPage();watch(h);watch(c);
+    for(const q of[h,c]){await q.goto(URL);await q.waitForFunction(()=>window.G&&G.Lobby,null,{timeout:15000});}
+    await h.evaluate(()=>G.store.set('cops_map_lan','collines'));
+    await h.click('#btnLan');await h.click('#btnHost');
+    await c.click('#btnLan');await c.waitForSelector('#rooms .room:not(.off)',{timeout:10000});await c.click('#rooms .room');
+    await h.waitForFunction(()=>!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:10000});
+    await h.click('#btnLaunch');
+    await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:10000});
+    await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(75,0,-65);p.vel.set(0,0,0);});
+    // onglet hôte en arrière-plan (images ralenties par le navigateur) : on fait avancer sa simulation à la main
+    for(let k=0;k<30;k++){await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);});await c.waitForTimeout(150);}
+    const lan=await c.evaluate(()=>({map:G.Assault.map.id,state:G.Assault.state,gy:+(G.Assault.debug.pilots[1].gy||0).toFixed(1),z:+G.Assault.debug.pilots[1].pos.z.toFixed(1)}));
+    const hostSees=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
+    ok(lan.map==='collines'&&lan.state==='play'&&lan.gy>2&&hostSees===75,'Assaut LAN (carte, positions, ascenseur synchronisé)',{lan,hostSees});
+
+    ok(errors.length===0,'aucune erreur JavaScript',errors.slice(0,5));
+  }catch(e){ok(false,'exception',String(e&&e.stack||e));}
+  await browser.close();server.close();
+  console.log(fails?`\n${fails} test(s) en échec`:'\nTous les tests sont passés');
+  process.exit(fails?1:0);
+})();

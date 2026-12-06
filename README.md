@@ -31,6 +31,12 @@ GitHub Actions `KEYSTORE_PASSWORD`. Sans ce secret, le build produit un APK non 
 - `android/` : projet Capacitor ; plugins natifs `LanPlugin.java` (TCP + annonces UDP, ports 47800/47801) et `UpdaterPlugin.java`
 - `.github/workflows/build.yml` : compilation et publication
 
+## Tests automatiques
+
+`node tests/smoke.cjs` (Playwright requis) : syntaxe, partie solo accélérée sur chaque carte, relief, ascenseur,
+sortie des unités une à une, écran partagé, Missions et Assaut LAN entre deux onglets.
+GitHub Actions les lance à chaque envoi ; l'APK n'est compilé et publié que s'ils passent.
+
 ## Tester dans un navigateur
 
 ```

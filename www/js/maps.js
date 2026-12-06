@@ -34,10 +34,11 @@ function slab(scene,x0,x1,z0,z1,ha,hb,axis,top,topUV,base){
   const hm=Math.max(ha,hb)-base,sc=[[d/S,hm/S],[d/S,hm/S],topUV||[w/S,d/S],[w/S,d/S],[w/S,hm/S],[w/S,hm/S]];
   for(let f=0;f<6;f++)for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,uv.getX(i)*sc[f][0],uv.getY(i)*sc[f][1]);}
   geo.computeVertexNormals();
-  const m=new THREE.Mesh(geo,[cliffMat,cliffMat,top||quayTop,cliffMat,cliffMat,cliffMat]);m.position.set((x0+x1)/2,0,(z0+z1)/2);scene.add(m);return m;
+  const cm=skin.cliff||cliffMat,m=new THREE.Mesh(geo,[cm,cm,top||skin.top||quayTop,cm,cm,cm]);m.position.set((x0+x1)/2,0,(z0+z1)/2);scene.add(m);return m;
 }
 /* zones de relief d'une moitié de carte, copiées en miroir central (x,z) -> (-x,-z) */
-function terrain(scene,city,list,road){
+let skin={};
+function terrain(scene,city,list,road,sk){skin=sk||{};
   const roadTop=len=>{const t=road.tex.clone();t.needsUpdate=true;return new THREE.MeshLambertMaterial({map:t});};
   for(const o of list)for(const s of(o.once?[1]:[1,-1])){
     let x0=o.x0,x1=o.x1,z0=o.z0,z1=o.z1,ha=o.ha,hb=o.hb;
@@ -227,6 +228,77 @@ const port={
     g.fillStyle='#55555e';for(const x of this.lanes){const c=mm(x-7,-12),d=mm(x+7,12);g.fillRect(Math.min(c.x,d.x),Math.min(c.y,d.y),Math.abs(d.x-c.x),Math.abs(d.y-c.y));}}
 };
 
+/* ---------- décor des Collines ---------- */
+const rockMat=new THREE.MeshLambertMaterial({map:G.canvasTex(32,32,g=>{g.fillStyle='#6a5a4a';g.fillRect(0,0,32,32);
+  for(let i=0;i<40;i++){g.fillStyle=['#5a4a3c','#7a6a58','#4e4236','#857360'][i%4];g.fillRect(Math.random()*32|0,Math.random()*32|0,3+Math.random()*7|0,2+Math.random()*4|0);}
+  g.fillStyle='rgba(0,0,0,.25)';for(let y=5;y<32;y+=8)g.fillRect(0,y,32,1);})});
+const grassTop=new THREE.MeshLambertMaterial({map:G.canvasTex(32,32,g=>{g.fillStyle='#4a5a34';g.fillRect(0,0,32,32);
+  for(let i=0;i<90;i++){g.fillStyle=['#55683a','#3e4c2c','#62763f','#5a5030'][i%4];g.fillRect(Math.random()*32|0,Math.random()*32|0,2,2);}})});
+const flat=geo=>{const q=geo.toNonIndexed();q.computeVertexNormals();return q;};
+function instanced(scene,geo,mat,list){if(!list.length)return;const m=new THREE.InstancedMesh(geo,mat,list.length),q=new THREE.Quaternion(),e=new THREE.Euler();
+  list.forEach((o,i)=>{q.setFromEuler(e.set(0,o.ry||0,0));m.setMatrixAt(i,new THREE.Matrix4().compose(new THREE.Vector3(o.x,o.y||0,o.z),q,new THREE.Vector3(o.s,o.sy||o.s,o.s)));});
+  m.instanceMatrix.needsUpdate=true;m.frustumCulled=false;scene.add(m);}
+function hillsDecor(scene,city,map){
+  const rnd=G.rng(9090),R2=(a,b)=>a+rnd()*(b-a);
+  const zones=map.relief.map(t=>[t.x0-4,t.x1+4,t.z0-4,t.z1+4]);
+  const onRoad=(x,z,r)=>map.lanes.some(l=>Math.abs(x-l)<7+r+1.5)||map.zs.some(q=>Math.abs(z-q)<7+r+1.5);
+  const used=[];
+  const free=(x,z,r)=>{if(Math.abs(x)>map.XB-4||z<-map.ZB+6||z>-4||onRoad(x,z,r)||Math.abs(x)<26&&z<-84)return false;
+    if(zones.some(b=>x+r>b[0]&&x-r<b[1]&&z+r>b[2]&&z-r<b[3])||used.some(u=>Math.hypot(u[0]-x,u[1]-z)<u[2]+r))return false;
+    const p={x,z};return !city.collide(p,r+1)&&Math.abs(p.x-x)<0.01&&Math.abs(p.z-z)<0.01;};
+  // sapins (avec tronc solide), moitié nord copiée en miroir
+  const trees=[];
+  for(let k=0;k<900&&trees.length<34;k++){const x=R2(-86,86),z=R2(-110,-6);if(!free(x,z,1.6))continue;
+    const s=R2(0.8,1.35);trees.push({x,z,s,ry:R2(0,6.3)});used.push([x,z,2.2]);}
+  const all=trees.concat(trees.map(t=>({x:-t.x,z:-t.z,s:t.s,ry:t.ry})));
+  for(const t of all)city.addCollider(t.x-0.5*t.s,t.x+0.5*t.s,t.z-0.5*t.s,t.z+0.5*t.s,7*t.s);
+  instanced(scene,new THREE.CylinderGeometry(0.28,0.4,2.2,6).translate(0,1.1,0),lam(0x5a3e28),all);
+  instanced(scene,flat(new THREE.ConeGeometry(2.1,3.6,7).translate(0,3.6,0)),lam(0x2e5a34),all);
+  instanced(scene,flat(new THREE.ConeGeometry(1.6,3,7).translate(0,5.4,0)),lam(0x3a6e3e),all);
+  instanced(scene,flat(new THREE.ConeGeometry(1,2.2,7).translate(0,7,0)),lam(0x4a8048),all);
+  // buissons et touffes (décor sans collision)
+  const bush=[];for(let k=0;k<1200&&bush.length<90;k++){const x=R2(-88,88),z=R2(-116,-4);if(!free(x,z,0.6))continue;bush.push({x,z,s:R2(0.6,1.3),sy:R2(0.5,0.9),ry:R2(0,6)});}
+  const bAll=bush.concat(bush.map(b=>Object.assign({},b,{x:-b.x,z:-b.z})));
+  instanced(scene,flat(new THREE.DodecahedronGeometry(1,0).translate(0,0.5,0)),lam(0x3f6a34),bAll.filter((b,i)=>i%3));
+  instanced(scene,flat(new THREE.DodecahedronGeometry(1,0).translate(0,0.5,0)),lam(0x6a7a3a),bAll.filter((b,i)=>!(i%3)));
+  // éboulis au pied des falaises
+  const scree=[];for(const t of map.relief)if(t.k==='plat'&&!t.once)for(let i=0;i<10;i++){const side=i%4,x=side<2?R2(t.x0,t.x1):(side===2?t.x0-1.2:t.x1+1.2),z=side<2?(side===0?t.z0-1.2:t.z1+1.2):R2(t.z0,t.z1);
+    if(onRoad(x,z,0.5)||city.liftAt(x,z))continue;scree.push({x,z,s:R2(0.4,1),ry:R2(0,6)});}
+  const sAll=scree.concat(scree.map(b=>Object.assign({},b,{x:-b.x,z:-b.z})));
+  instanced(scene,flat(new THREE.DodecahedronGeometry(1,0)),lam(0x7a6a58),sAll);
+  // plaques de terre et d'herbe sous les routes
+  const pm=[0x4a4430,0x36452c,0x524a36].map(c=>{const m=new THREE.MeshLambertMaterial({color:c});m.depthTest=false;m.depthWrite=false;m.userData.order=0.5;return m;});
+  for(let i=0;i<22;i++){const x=R2(-80,80),z=R2(-120,-6),w=R2(8,22),d=R2(6,18);
+    for(const s of[1,-1]){const m=new THREE.Mesh(new THREE.CircleGeometry(1,9),pm[i%3]);m.rotation.x=-Math.PI/2;m.rotation.z=R2(0,6);m.scale.set(w/2,d/2,1);m.position.set(x*s,0.01,z*s);scene.add(m);}}
+  // cabanes
+  const wood=lam(0x7a5434),roof=lam(0x5a2a22);
+  for(let k=0,n=0;k<400&&n<3;k++){const x=R2(-84,84),z=R2(-110,-10);if(!free(x,z,4))continue;n++;used.push([x,z,6]);const ry=R2(0,3);
+    for(const s of[1,-1]){const g=new THREE.Group();g.position.set(x*s,0,z*s);g.rotation.y=ry;scene.add(g);
+      const b=new THREE.Mesh(box(6,3,4.5),wood);b.position.y=1.5;g.add(b);
+      const r=new THREE.Mesh(new THREE.CylinderGeometry(0.01,3.9,2,4,1),roof);r.rotation.y=Math.PI/4;r.scale.set(1.15,1,0.85);r.position.y=4;g.add(r);
+      const d=new THREE.Mesh(box(1.2,2,0.1),M.dark);d.position.set(0,1,2.27);g.add(d);
+      const w=new THREE.Mesh(box(1,0.8,0.1),basic(0xffd890));w.position.set(1.8,1.8,2.27);g.add(w);
+      city.addCollider(x*s-3.3,x*s+3.3,z*s-3.3,z*s+3.3,5);}}
+  // éoliennes (rotors animés) et mâts radio sur la crête
+  map.rotors=[];const white=lam(0xe4e6ee);
+  for(const[x,z]of[[-87,-24],[87,24],[-87,-88],[87,88],[-87,46],[87,-46]]){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);city.addCollider(x-0.8,x+0.8,z-0.8,z+0.8,22);
+    const tw=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.7,22,8),white);tw.position.y=11;g.add(tw);
+    const nac=new THREE.Mesh(box(1.2,1.2,2.6),white);nac.position.set(0,22,0);g.add(nac);
+    const rot=new THREE.Group();rot.position.set(0,22,x>0?-1.5:1.5);g.add(rot);
+    for(let i=0;i<3;i++){const bl=new THREE.Mesh(box(0.5,9,0.15),white);bl.position.y=4.5;const a=new THREE.Group();a.rotation.z=i*TAU3;a.add(bl);rot.add(a);}
+    const tip=new THREE.Mesh(new THREE.SphereGeometry(0.25,6,4),M.red);tip.position.y=23;g.add(tip);
+    rot.rotation.z=rnd()*6;map.rotors.push(rot);}
+  for(const s of[1,-1]){const m=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.25,9,5),M.gray);m.position.set(84*s,8+4.5,-82*s);scene.add(m);
+    const l=new THREE.Mesh(box(0.5,0.5,0.5),M.red);l.position.set(84*s,17.2,-82*s);scene.add(l);city.addCollider(84*s-0.4,84*s+0.4,-82*s-0.4,-82*s+0.4,17);}
+  // montagnes à l'horizon (à la place des immeubles lointains)
+  const mtn=[lam(0x3a3446),lam(0x463c4e),lam(0x2e2a3a)],snow=lam(0xd8dce8);
+  for(let i=0;i<46;i++){const side=i%4,t=rnd()*2-1,dd=R2(24,70),r=R2(14,30),h=R2(18,46);
+    const x=side<2?t*(map.XB+50):(side===2?-(map.XB+dd):map.XB+dd),z=side<2?(side===0?-(map.ZB+dd):map.ZB+dd):t*(map.ZB+50);
+    const m=new THREE.Mesh(flat(new THREE.ConeGeometry(r,h,6+(i%3))),mtn[i%3]);m.position.set(x,h/2-2,z);m.rotation.y=rnd()*6;scene.add(m);
+    if(h>34){const c=new THREE.Mesh(flat(new THREE.ConeGeometry(r*0.3,h*0.3,6+(i%3))),snow);c.position.set(x,h-2-h*0.15+0.3,z);c.rotation.y=m.rotation.y;scene.add(c);}}
+}
+const TAU3=Math.PI*2/3;
+
 /* ===================== Carte 3 : Collines (règles du descriptif, relief marqué) ===================== */
 const collines={
   id:'collines',name:'COLLINES',desc:'Colline centrale, mesas et crête à ascenseur. 5 avant-postes, QG à détruire.',rules:'gdd',
@@ -253,7 +325,7 @@ const collines={
     const road=roadMaker(scene);
     this.lanes.forEach(x=>road(x,0,236,false));this.zs.forEach(z=>road(0,z,180,true));
     borderWalls(scene,this.XB,this.ZB);
-    terrain(scene,city,this.relief,road);
+    terrain(scene,city,this.relief,road,{cliff:rockMat,top:grassTop});
     // rochers (moitié nord, copiés en miroir), hors routes, relief et base
     const rock=[0x6a5a48,0x5a5048,0x7a6a52].map(c=>lam(c)),busy=[];
     for(const t of this.relief)busy.push([t.x0-3,t.x1+3,t.z0-3,t.z1+3]);
@@ -265,11 +337,13 @@ const collines={
       for(const s of[1,-1])city.add(+(x*s).toFixed(1),+(z*s).toFixed(1),+w.toFixed(1),+d.toFixed(1),h,brnd,{mat:m});}
     for(const[x,z]of[[-56,-117],[56,-117]])for(const s of[1,-1])city.add(x*s,z*s,56,16,10,brnd,{mat:lam(0x4a4440)});
     baseWalls(scene,city,this,brnd);
-    {const sp={lamps:[],cars:[],palms:[],noCarZ:80};this.lanes.forEach(x=>G.roadSpots(sp,x,-88,88,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,5);}
+    {const sp={lamps:[],cars:[],palms:[],noCarZ:80};this.lanes.forEach(x=>G.roadSpots(sp,x,-88,88,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);}
+    hillsDecor(scene,city,this);
     const hq=this.hq;
     for(const t of[0,1]){const s=t?-1:1;
       city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0x6a2430:0x24407a)});hqDecor(scene,hq.x,hq.z*s,hq.w,hq.d,hq.h,t);}
-  }
+  },
+  tick(dt){if(this.rotors)for(const r of this.rotors)r.rotation.z+=dt*1.1;}
 };
 
 G.Maps={secteur,port,collines,list:[secteur,port,collines]};
