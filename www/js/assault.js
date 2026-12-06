@@ -60,6 +60,7 @@ function buildMap(map){
     const cv=document.createElement('canvas');cv.width=cv.height=120;const g=cv.getContext('2d');
     g.fillStyle='#0a0f22';g.fillRect(0,0,120,120);
     if(map.miniExtra)map.miniExtra(g,c.mm);
+    for(const t of c.city.terr){g.fillStyle=t.lift?'#4dff7a':t.h>4?'#3c4a7a':'#2e3a62';const a=c.mm(t.x0,t.z0),d=c.mm(t.x1,t.z1);g.fillRect(Math.min(a.x,d.x),Math.min(a.y,d.y),Math.abs(d.x-a.x),Math.abs(d.y-a.y));}
     g.fillStyle='#2b3760';for(const b of c.city.buildings)if(b.h>2){const a=c.mm(b.minX,b.minZ),d=c.mm(b.maxX,b.maxZ);g.fillRect(Math.min(a.x,d.x),Math.min(a.y,d.y),Math.abs(d.x-a.x),Math.abs(d.y-a.y));}
     c.miniBg[flip?1:0]=cv;G.camFlip=was;
   }
@@ -109,7 +110,7 @@ function makeTurret(i,p){
   const stripe=new THREE.Mesh(new THREE.TorusGeometry(1.13*sc,0.12,5,16),ownerMat(t.owner));stripe.rotation.x=Math.PI/2;stripe.position.y=0.2;h.add(stripe);
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.4*sc,3*sc,16),ownerRing(t.owner));ring.rotation.x=-Math.PI/2;ring.position.y=0.05;ring.userData.noflash=true;g.add(ring);
   t.stripe=stripe;t.ring=ring;g.add(G.makeShadow(4.4*sc));hpBar(t,3,hy+2.4);
-  g.position.copy(t.pos);scene.add(g);return t;
+  t.gy=city.groundAt(p.x,p.z);g.position.set(p.x,t.gy,p.z);scene.add(g);return t;
 }
 function setOwner(t,o){if(t.owner===o)return;G.setFlash(t.mesh,false);t.owner=o;t.stripe.material=ownerMat(o);t.ring.material=ownerRing(o);}
 function makeOutpost(i,x,z){
@@ -145,7 +146,7 @@ function makeOutpost(i,x,z){
    for(const[dx,dz]of[[-1.9,-1.9],[1.9,-1.9],[-1.9,1.9],[1.9,1.9]]){const l=part(box(0.3,0.3,0.3),M.yellow,dx,0.2,hx+dz,g);l.userData.noflash=true;}
    o.hatchT=0;}
   o.specM=new THREE.Mesh(new THREE.RingGeometry(3.6,4.2,6),dcl(basic(0xffffff)));o.specM.rotation.x=-Math.PI/2;o.specM.position.y=0.1;o.specM.visible=false;o.specM.userData.noflash=true;g.add(o.specM);
-  g.position.copy(o.pos);scene.add(g);return o;
+  o.gy=city.groundAt(x,z);g.position.set(x,o.gy,z);scene.add(g);return o;
 }
 function setOutpost(o,owner,hp){
   if(o.owner!==owner){G.setFlash(o.mesh,false);o.owner=owner;o.dead=owner<0;o.bld.visible=gdd()||owner>=0;
@@ -279,13 +280,13 @@ function makeUnit(id,type,team,x,z){
 }
 function makeMine(id,team,x,z){
   const g=new THREE.Group();part(new THREE.CylinderGeometry(0.9,1.1,0.4,8),M.dark,0,0.2,0,g);
-  const l=part(box(0.5,0.25,0.5),team?M.red:M.bluel,0,0.5,0,g);g.position.set(x,0,z);scene.add(g);
+  const l=part(box(0.5,0.25,0.5),team?M.red:M.bluel,0,0.5,0,g);g.position.set(x,city.groundAt(x,z),z);scene.add(g);
   return {id,team,pos:new THREE.Vector3(x,0,z),arm:1,life:90,mesh:g,lamp:l};
 }
 const PW={rep:{name:'RÉPARATION',col:0x4dff7a},shield:{name:'BOUCLIER ANTI-ÉMEUTE',col:0x7fe8ff},power:{name:'SURPUISSANCE',col:0xff7a20},ammo:{name:'MUNITIONS',col:0xffe060}};
 const PWK=Object.keys(PW);
 function makePower(i,x,z){
-  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+  const gy=city.groundAt(x,z),g=new THREE.Group();g.position.set(x,gy,z);scene.add(g);
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.2,2.6,20),dcl(basic(0x8890a8)));ring.rotation.x=-Math.PI/2;ring.position.y=0.06;g.add(ring);
   const icons={};
   for(const k of PWK){const ic=new THREE.Group();ic.position.y=1.8;ic.visible=false;g.add(ic);const m=basic(PW[k].col);
@@ -294,7 +295,7 @@ function makePower(i,x,z){
     else if(k==='power'){part(new THREE.OctahedronGeometry(0.9,0),m,0,0,0,ic);}
     else{part(box(0.5,1.2,0.5),m,-0.4,0,0,ic);part(box(0.5,1.2,0.5),m,0.4,0,0,ic);}
     icons[k]=ic;}
-  return {i,pos:new THREE.Vector3(x,0,z),type:'',t:0,mesh:g,icons,ring};
+  return {i,pos:new THREE.Vector3(x,0,z),gy,type:'',t:0,mesh:g,icons,ring};
 }
 function setPower(w,type){if(w.type===type)return;w.type=type;for(const k of PWK)w.icons[k].visible=k===type;w.ring.material=dcl(type?basic(PW[type].col):basic(0x8890a8));}
 function applyPower(p,type){
@@ -360,7 +361,7 @@ function padAt(p){if(gdd())return null;for(const o of outposts)if(o.owner<0&&Mat
 /* ---------- tirs ---------- */
 function spawnBullet(b){
   b.mesh=bulletMesh(b.kind,b.team);b.mesh.position.set(b.x,b.y,b.z);scene.add(b.mesh);
-  b.rad=b.rad||(b.kind==='shell'?0.7:b.kind==='p'?0.3:b.kind==='f'?0.9:b.kind==='to'?1.4:0.45);b.trail=0;b.dur=b.life;b.y0=b.y;if(b.kind==='to')b.hits=new Set();bullets.push(b);
+  b.rad=b.rad||(b.kind==='shell'?0.7:b.kind==='p'?0.3:b.kind==='f'?0.9:b.kind==='to'?1.4:0.45);b.trail=0;b.dur=b.life;b.y0=b.y;if(b.kind==='to')b.hits=new Set();if(b.kind==='mo')b.g1=city.groundAt(b.x+b.vx*b.life,b.z+b.vz*b.life);bullets.push(b);
   if(role==='host'&&b.send)events.push(['b',r1(b.x),r1(b.y),r1(b.z),r1(b.vx),r1(b.vz),b.kind,b.team,r2(b.life),b.tgt||'']);
   const d=Math.hypot(b.x-G.listener.x,b.z-G.listener.z);
   if(d<50&&b.kind!=='p'&&b.kind!=='m'&&b.kind!=='f'&&b.kind!=='mo'&&b.kind!=='to')G.sfx.eshot();
@@ -383,27 +384,27 @@ function fireSecondary(p){
     const t=aimTarget(p,38,0.6);let tx,tz;
     if(t){tx=t.pos.x;tz=t.pos.z;}else{tx=p.pos.x+Math.sin(p.aimA)*26;tz=p.pos.z+Math.cos(p.aimA)*26;}
     const dur=1;G.sfx.missile();
-    spawnBullet({x:p.pos.x,y:4.5,z:p.pos.z,vx:(tx-p.pos.x)/dur,vz:(tz-p.pos.z)/dur,kind:'mo',team:p.team,dmg:70,splash:7,life:dur,send:true});
+    spawnBullet({x:p.pos.x,y:4.5+(p.gy||0),z:p.pos.z,vx:(tx-p.pos.x)/dur,vz:(tz-p.pos.z)/dur,kind:'mo',team:p.team,dmg:70,splash:7,life:dur,send:true});
     return true;}
   const a=p.aimA;G.sfx.trans();
-  spawnBullet({x:p.pos.x+Math.sin(a)*2.5,y:2.6,z:p.pos.z+Math.cos(a)*2.5,vx:Math.sin(a)*18,vz:Math.cos(a)*18,kind:'to',team:p.team,dmg:60,sdmg:40,splash:5,life:2.6,send:true});
+  spawnBullet({x:p.pos.x+Math.sin(a)*2.5,y:2.6+(p.gy||0),z:p.pos.z+Math.cos(a)*2.5,vx:Math.sin(a)*18,vz:Math.cos(a)*18,kind:'to',team:p.team,dmg:60,sdmg:40,splash:5,life:2.6,send:true});
   return true;
 }
 function doZap(pl,x,y,z,ux,uz,dmg,range,host){
   const t=aimTarget(pl,range,0.5);let x2,y2,z2,cx=null,cz=null,c=null;
-  if(t){x2=t.pos.x;y2=(t.y||0)+1.6;z2=t.pos.z;
+  if(t){x2=t.pos.x;y2=(t.y||0)+(t.gy||0)+1.6;z2=t.pos.z;
     c=nearestIn(hostileTo(pl.team).filter(e=>e!==t),x2,z2,10);
     if(host){hurt(t,dmg,pl.team);if(c)hurt(c,dmg*0.5,pl.team);}}
   else{x2=x+ux*range*0.7;y2=y;z2=z+uz*range*0.7;}
   fx.zap(x,y,z,x2,y2,z2,pl.team?0xffb0a0:0x9ff4ff);
-  if(c){cx=c.pos.x;cz=c.pos.z;fx.zap(x2,y2,z2,cx,(c.y||0)+1.6,cz,pl.team?0xffb0a0:0x9ff4ff);}
+  if(c){cx=c.pos.x;cz=c.pos.z;fx.zap(x2,y2,z2,cx,(c.y||0)+(c.gy||0)+1.6,cz,pl.team?0xffb0a0:0x9ff4ff);}
   if(role==='host'&&pl===pilots[0])events.push(['z',r1(x),r1(y),r1(z),r1(x2),r1(y2),r1(z2),cx===null?'':r1(cx),cz===null?'':r1(cz),pl.team]);
 }
 function fireMissiles(p){
   G.sfx.missile();
   const cand=hostileTo(p.team).filter(e=>Math.hypot(e.pos.x-p.pos.x,e.pos.z-p.pos.z)<55).sort((a,b)=>Math.hypot(a.pos.x-p.pos.x,a.pos.z-p.pos.z)-Math.hypot(b.pos.x-p.pos.x,b.pos.z-p.pos.z));
   for(let i=0;i<4;i++){const a=p.aimA+(i-1.5)*0.55,sp=22;
-    spawnBullet({x:p.pos.x+Math.sin(a)*1.2,y:5,z:p.pos.z+Math.cos(a)*1.2,vx:Math.sin(a)*sp,vz:Math.cos(a)*sp,kind:'m',team:p.team,dmg:40,splash:6,life:3,tgt:cand.length?refOf(cand[i%cand.length]):'',send:true});}
+    spawnBullet({x:p.pos.x+Math.sin(a)*1.2,y:5+(p.gy||0),z:p.pos.z+Math.cos(a)*1.2,vx:Math.sin(a)*sp,vz:Math.cos(a)*sp,kind:'m',team:p.team,dmg:40,splash:6,life:3,tgt:cand.length?refOf(cand[i%cand.length]):'',send:true});}
   return true;
 }
 function dropMine(p){
@@ -416,19 +417,21 @@ function hqHit(b){
     if(Math.abs(b.x-h.pos.x)<h.w/2+1.2+b.rad&&Math.abs(b.z-h.pos.z)<h.dd/2+1.2+b.rad)return h;}
   return null;
 }
+/* relief : un projectile ne touche que ce qui est à sa hauteur (sol de la cible jusqu'à 16 m au-dessus) */
+const vOk=(e,b)=>{const r=b.y-(e.gy||0);return r>-1.2&&r<16;};
 function hitAll(b){
   const out=[];
-  for(const p of pilots)if(p.alive&&p.team!==b.team&&Math.hypot(p.pos.x-b.x,p.pos.z-b.z)<p.radius-0.1+b.rad)out.push(p);
-  for(const u of units)if(!u.dead&&u.team!==b.team&&Math.hypot(u.pos.x-b.x,u.pos.z-b.z)<u.r+b.rad)out.push(u);
-  for(const t of turrets)if(tActive(t)&&t.owner!==b.team&&Math.hypot(t.pos.x-b.x,t.pos.z-b.z)<t.r+b.rad)out.push(t);
+  for(const p of pilots)if(p.alive&&p.team!==b.team&&vOk(p,b)&&Math.hypot(p.pos.x-b.x,p.pos.z-b.z)<p.radius-0.1+b.rad)out.push(p);
+  for(const u of units)if(!u.dead&&u.team!==b.team&&vOk(u,b)&&Math.hypot(u.pos.x-b.x,u.pos.z-b.z)<u.r+b.rad)out.push(u);
+  for(const t of turrets)if(tActive(t)&&t.owner!==b.team&&vOk(t,b)&&Math.hypot(t.pos.x-b.x,t.pos.z-b.z)<t.r+b.rad)out.push(t);
   return out;
 }
 function hitTest(b){
-  for(const p of pilots)if(p.alive&&p.team!==b.team&&Math.hypot(p.pos.x-b.x,p.pos.z-b.z)<p.radius-0.1+b.rad)return p;
-  for(const u of units)if(!u.dead&&u.team!==b.team&&Math.hypot(u.pos.x-b.x,u.pos.z-b.z)<u.r+b.rad)return u;
+  for(const p of pilots)if(p.alive&&p.team!==b.team&&vOk(p,b)&&Math.hypot(p.pos.x-b.x,p.pos.z-b.z)<p.radius-0.1+b.rad)return p;
+  for(const u of units)if(!u.dead&&u.team!==b.team&&vOk(u,b)&&Math.hypot(u.pos.x-b.x,u.pos.z-b.z)<u.r+b.rad)return u;
   if(b.team>=0){
-    for(const t of turrets)if(tActive(t)&&t.owner!==b.team&&Math.hypot(t.pos.x-b.x,t.pos.z-b.z)<t.r+b.rad)return t;
-    if(!gdd())for(const o of outposts)if(o.owner>=0&&o.owner!==b.team&&Math.hypot(o.pos.x-b.x,o.pos.z-b.z)<o.r+b.rad)return o;
+    for(const t of turrets)if(tActive(t)&&t.owner!==b.team&&vOk(t,b)&&Math.hypot(t.pos.x-b.x,t.pos.z-b.z)<t.r+b.rad)return t;
+    if(!gdd())for(const o of outposts)if(o.owner>=0&&o.owner!==b.team&&vOk(o,b)&&Math.hypot(o.pos.x-b.x,o.pos.z-b.z)<o.r+b.rad)return o;
   }
   return null;
 }
@@ -440,13 +443,13 @@ function updateBullets(dt){
       let tg=entOf(b.tgt);if(!tg){const n=nearestIn(hostileTo(b.team),b.x,b.z,60);b.tgt=refOf(n);tg=n;}
       const sp=Math.min(55,Math.hypot(b.vx,b.vz)+dt*60);let a=Math.atan2(b.vx,b.vz);
       if(tg)a=angLerp(a,Math.atan2(tg.pos.x-b.x,tg.pos.z-b.z),dt*5);
-      b.vx=Math.sin(a)*sp;b.vz=Math.cos(a)*sp;b.y+=(3-b.y)*Math.min(1,dt*2);
+      b.vx=Math.sin(a)*sp;b.vz=Math.cos(a)*sp;b.y+=(3+city.groundAt(b.x,b.z)-b.y)*Math.min(1,dt*2);
       if((b.trail=(b.trail+1)%2)===0)fx.spawn(b.x,b.y,b.z,0,0.5,0,0.6,0xbbbbcc,0.4,false);
     }
     b.x+=b.vx*dt;b.z+=b.vz*dt;b.life-=dt;
     let done=false,hitE=null;
-    if(b.kind==='mo'){const k=1-Math.max(0,b.life)/b.dur;b.y=b.y0*(1-k)+0.5*k+18*k*(1-k);
-      if(b.life<=0){if(host&&!b.cosmetic){boom(b.x,1,b.z,2.4);splash(b.x,b.z,b.splash,b.dmg,b.team,false);}else fx.explode(b.x,1,b.z,2.4);
+    if(b.kind==='mo'){const k=1-Math.max(0,b.life)/b.dur;b.y=b.y0*(1-k)+(0.5+b.g1)*k+18*k*(1-k);
+      if(b.life<=0){if(host&&!b.cosmetic){boom(b.x,1+b.g1,b.z,2.4);splash(b.x,b.z,b.splash,b.dmg,b.team,false);}else fx.explode(b.x,1+b.g1,b.z,2.4);
         scene.remove(b.mesh);bullets[i]=bullets[bullets.length-1];bullets.pop();continue;}
       b.mesh.position.set(b.x,b.y,b.z);b.mesh.rotation.x+=dt*6;continue;}
     if(b.kind==='f'){const s=1+(b.dur-b.life)*5;b.mesh.scale.setScalar(s);}
@@ -569,6 +572,7 @@ function updateUnitsHost(dt){
         u.head=angLerp(u.head,want,dt*2);
         const ox=u.pos.x,oz=u.pos.z;u.pos.x+=Math.sin(u.head)*s.sp*dt;u.pos.z+=Math.cos(u.head)*s.sp*dt;
         city.collide(u.pos,u.r);
+        city.settle(u.pos,ox,oz,u.r);
         for(const o of solidsFor(u.team)){if(o===u||o.dead)continue;const dx=u.pos.x-o.pos.x,dz=u.pos.z-o.pos.z,d=Math.hypot(dx,dz),m=o.r+u.r;if(d<m&&d>0.01){const k=o.kind==='u'?0.5:1;u.pos.x+=dx/d*(m-d)*k;u.pos.z+=dz/d*(m-d)*k;}}
         if(Math.hypot(u.pos.x-ox,u.pos.z-oz)<s.sp*dt*0.3&&!(u.stuckT>0)){u.stuckT=R(0.6,1.2);u.alt=u.head+(Math.random()<0.5?1:-1)*Math.PI/2;}
       }
@@ -600,10 +604,11 @@ function updateUnitsHost(dt){
       const a=u.head+(s.air?0:u.aux),dx=tgt.pos.x-u.pos.x,dz=tgt.pos.z-u.pos.z;
       if(Math.abs(angDiff(a,Math.atan2(dx,dz)))<0.35){
         u.cd=s.cd*R(0.9,1.1);
-        if(u.type==='tank')shoot(u.pos.x+Math.sin(a)*1.6,u.pos.z+Math.cos(a)*1.6,2.1,dx,dz,34,s.dmg,'shell',u.team);
-        else if(u.type==='dread'){const side=(u.alt2=!u.alt2)?0.6:-0.6;shoot(u.pos.x+Math.cos(a)*side+Math.sin(a)*2.6,u.pos.z-Math.sin(a)*side+Math.cos(a)*2.6,3.3,dx,dz,36,s.dmg,'shell',u.team);}
-        else if(u.type==='gun')shoot(u.pos.x,u.pos.z,s.air-0.5,dx,dz,48,s.dmg,'e',u.team);
-        else{for(let k=-2;k<=2;k++){const b=Math.atan2(dx,dz)+k*0.12;shoot(u.pos.x,u.pos.z,s.air-1,Math.sin(b),Math.cos(b),30,s.dmg,'e',u.team);}}
+        const gy=u.gy||0;
+        if(u.type==='tank')shoot(u.pos.x+Math.sin(a)*1.6,u.pos.z+Math.cos(a)*1.6,2.1+gy,dx,dz,34,s.dmg,'shell',u.team);
+        else if(u.type==='dread'){const side=(u.alt2=!u.alt2)?0.6:-0.6;shoot(u.pos.x+Math.cos(a)*side+Math.sin(a)*2.6,u.pos.z-Math.sin(a)*side+Math.cos(a)*2.6,3.3+gy,dx,dz,36,s.dmg,'shell',u.team);}
+        else if(u.type==='gun')shoot(u.pos.x,u.pos.z,s.air-0.5+gy,dx,dz,48,s.dmg,'e',u.team);
+        else{for(let k=-2;k<=2;k++){const b=Math.atan2(dx,dz)+k*0.12;shoot(u.pos.x,u.pos.z,s.air-1+gy,Math.sin(b),Math.cos(b),30,s.dmg,'e',u.team);}}
       }else u.cd=0.1;
     }
   }
@@ -621,7 +626,7 @@ function updateTurretsHost(dt){
     t.head=angLerp(t.head,Math.atan2(tg.pos.x-t.pos.x,tg.pos.z-t.pos.z),dt*3.5);
     t.cd-=dt;
     if(t.cd<=0){if(!(t.burst>0))t.burst=3;t.burst--;t.cd=t.burst>0?0.16:R(2,2.8);
-      shoot(t.pos.x,t.pos.z,2.2,Math.sin(t.head),Math.cos(t.head),36,t.base?8:t.boost?8:6,'e',t.owner);}
+      shoot(t.pos.x,t.pos.z,2.2+t.gy,Math.sin(t.head),Math.cos(t.head),36,t.base?8:t.boost?8:6,'e',t.owner);}
   }
   for(const o of outposts)if(o.flash>0){o.flash-=dt;if(o.flash<=0)G.setFlash(o.mesh,false);}
   for(const h of hqs)if(h.flash>0){h.flash-=dt;if(h.flash<=0)G.setFlash(h.mesh,false);}
@@ -672,6 +677,9 @@ function graph(){
   L.forEach(x=>{for(let i=0;i<zs.length-1;i++)link(idx(x,zs[i]),idx(x,zs[i+1]));});
   zs.forEach(z=>{for(let j=0;j<L.length-1;j++)link(idx(L[j],z),idx(L[j+1],z));});
   link(idx(0,MAP.front),idx(0,MAP.spawnZ));link(idx(0,-MAP.front),idx(0,-MAP.spawnZ));
+  if(MAP.nav){ // rampes, ponts, ascenseurs : nœuds et liens propres à la carte (moitié + miroir)
+    for(const[x,z]of MAP.nav.nodes)for(const s of[1,-1]){NODES.push({x:x*s,z:z*s});ADJ.push([]);}
+    for(const[x1,z1,x2,z2]of MAP.nav.links)for(const s of[1,-1])link(idx(x1*s,z1*s),idx(x2*s,z2*s));}
   const n=NODES.length;for(let i=0;i<n;i++){NEXT.push(new Array(n).fill(-1));DIST.push(new Array(n).fill(Infinity));}
   for(let t=0;t<n;t++){
     const dist=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);dist[t]=0;
@@ -682,11 +690,20 @@ function graph(){
   return graphs[MAP.id]={NODES,NEXT,DIST};
 }
 function nearestNodes(x,z,k){return graph().NODES.map((n,i)=>[i,Math.hypot(n.x-x,n.z-z)]).sort((a,b)=>a[1]-b[1]).slice(0,k);}
+/* trajet direct praticable : ni bâtiment ni falaise (marche max 0,9 m tous les 1,5 m) ; les ascenseurs passent par le graphe */
+function walkable(ax,az,bx,bz){
+  const n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.5);let g=city.groundAt(ax,az);
+  for(let i=1;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;
+    const h=city.groundAt(x,z);if(Math.abs(h-g)>0.9)return false;g=h;if(city.inBuilding(x,z,h+0.5))return false;}
+  return true;
+}
 function waypoint(px,pz,gx,gz){
-  if(Math.hypot(gx-px,gz-pz)<20)return {x:gx,z:gz};
+  if(Math.hypot(gx-px,gz-pz)<20&&walkable(px,pz,gx,gz))return {x:gx,z:gz};
   const {NODES,NEXT,DIST}=graph();
   const T=nearestNodes(gx,gz,1)[0][0];
-  let S=-1,best=Infinity;for(const[i,d]of nearestNodes(px,pz,3)){const c=d+DIST[i][T];if(c<best){best=c;S=i;}}
+  const C=nearestNodes(px,pz,5);let S=-1,best=Infinity;
+  for(const[i,d]of C){if(!walkable(px,pz,NODES[i].x,NODES[i].z))continue;const c=d+DIST[i][T];if(c<best){best=c;S=i;}}
+  if(S<0)S=C[0][0];
   if(Math.hypot(NODES[S].x-px,NODES[S].z-pz)<6){if(S===T)return {x:gx,z:gz};return NODES[NEXT[S][T]];}
   return NODES[S];
 }
@@ -714,6 +731,10 @@ function botThink(){
   // Duel
   const ep=pilots[0];
   if(ep.alive&&dist2(ep,p.pos.x,p.pos.z)<(gdd()?28:30)){bot.state='duel';bot.tgt=ep;bot.goal={x:ep.pos.x,z:ep.pos.z};return;}
+  // Bonus proche (y compris sur un plateau, par l'ascenseur)
+  const pw=powers.filter(w=>w.type&&dist2(w,p.pos.x,p.pos.z)<70).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z))[0];
+  if(bot.state!=='power')bot.pwT=clock;else if(clock-bot.pwT>25)bot.pwBan=clock+20;
+  if(pw&&!(clock<bot.pwBan)&&(bot.state==='power'||Math.random()<0.3)){bot.state='power';bot.goal={x:pw.pos.x,z:pw.pos.z};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,26);return;}
   if(gdd()){
     // Expansion : avant-poste le plus proche non contrôlé (neutres d'abord)
     const cands=outposts.filter(o=>o.owner!==1).sort((a,b)=>(a.owner<0?0:40)+dist2(a,p.pos.x,p.pos.z)-((b.owner<0?0:40)+dist2(b,p.pos.x,p.pos.z)));
@@ -774,7 +795,7 @@ function botBuy(dt){
   bot.order={list,lane,t:clock};
 }
 const clampN=v=>v<-1?-1:v>1?1:v;
-function clearShot(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/2);for(let i=1;i<n;i++){const k=i/n;if(city.inBuilding(ax+(bx-ax)*k,az+(bz-az)*k,3))return false;}return true;}
+function clearShot(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/2),y=3+city.groundAt(ax,az);for(let i=1;i<n;i++){const k=i/n;if(city.inBuilding(ax+(bx-ax)*k,az+(bz-az)*k,y))return false;}return true;}
 function botUpdate(dt){
   const p=pilots[1];
   if(!p.alive)return;
@@ -793,6 +814,11 @@ function botUpdate(dt){
     mx=ux*rad-uz*bot.side*diff.strafe*0.8;mz=uz*rad+ux*bot.side*diff.strafe*0.8;
   }else if(tg&&td<30&&!bot.los&&bot.state!=='retreat'&&!holding){const w=waypoint(p.pos.x,p.pos.z,tg.pos.x,tg.pos.z);mx=w.x-p.pos.x;mz=w.z-p.pos.z;
   }else if(dist>2.5){const w=waypoint(p.pos.x,p.pos.z,gx,gz);mx=w.x-p.pos.x;mz=w.z-p.pos.z;}
+  {// ascenseur : s'arrêter dessus pour qu'il monte/descende, ou attendre à côté qu'il arrive
+    const L=city.liftAt(p.pos.x,p.pos.z),tx=p.pos.x+mx,tz=p.pos.z+mz;
+    if(L){if(L.h!==L.target||Math.abs(city.groundAt(tx,tz)-L.h)>0.9&&!city.liftAt(tx,tz))mx=mz=0;}
+    else{const L2=city.liftAt(tx,tz)||city.lifts.find(l=>Math.hypot(tx-(l.x0+l.x1)/2,tz-(l.z0+l.z1)/2)<4);
+      if(L2&&Math.abs(L2.h-(p.gy||0))>0.9&&Math.hypot(p.pos.x-(L2.x0+L2.x1)/2,p.pos.z-(L2.z0+L2.z1)/2)<8.5){mx=mz=0;}}}
   const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
   bot.checkT-=dt;
   if(bot.checkT<=0){bot.checkT=0.8;if(Math.hypot(p.pos.x-bot.lastX,p.pos.z-bot.lastZ)<1.2&&ml>0.4&&!(bot.stuckT>0)){bot.stuckT=R(0.5,1.1);bot.stuckA=Math.random()*TAU;}bot.lastX=p.pos.x;bot.lastZ=p.pos.z;}
@@ -816,6 +842,7 @@ function botUpdate(dt){
 function worldFor(team,host){
   return {
     collide:(p,r,pl)=>city.collide(p,r,{hover:!!(pl&&pl.mode==='car')}),
+    settle:(p,ox,oz,r)=>city.settle(p,ox,oz,r),ground:(x,z)=>city.groundAt(x,z),
     solids:()=>solidsFor(team),
     targets:()=>hostileTo(team),
     fire:(pl,x,y,z,vx,vz,dmg,kind,life)=>{
@@ -836,6 +863,27 @@ function smoothRemote(p,dt){
   p.pos.x+=(n.x-p.pos.x)*k;p.pos.z+=(n.z-p.pos.z)*k;p.vel.x=n.vx;p.vel.z=n.vz;p.speed=Math.hypot(n.vx,n.vz);
   p.aimA=angLerp(p.aimA,n.a,dt*15);p.legA=angLerp(p.legA,n.l,dt*15);p.carA=angLerp(p.carA,n.c,dt*15);
   if(p.mode!==n.m){p.mode=n.m;p.transT=0.6;}
+  p.gy=city.groundAt(p.pos.x,p.pos.z);
+}
+/* ascenseurs : montent/descendent quand un robot ou une unité au sol s'y arrête ; appelés depuis l'autre niveau ; redescendent à vide */
+function updateLifts(dt){
+  if(!city.lifts.length)return;
+  const ents=pilots.filter(p=>p.alive).concat(units.filter(u=>!u.dead&&!ST[u.type].air));
+  for(const e of ents){e.mv=e._lx===undefined?0:Math.hypot(e.pos.x-e._lx,e.pos.z-e._lz)/Math.max(dt,1e-3);e._lx=e.pos.x;e._lz=e.pos.z;}
+  for(const L of city.lifts){
+    if(L.h!==L.target){const d=L.target-L.h,v=3.2*dt;L.h=Math.abs(d)<=v?L.target:L.h+Math.sign(d)*v;if(L.h===L.target)L.coolT=1.2;}
+    else if(auth()){
+      L.coolT-=dt;let rider=false,still=false,call=null;const cx=(L.x0+L.x1)/2,cz=(L.z0+L.z1)/2;
+      for(const e of ents){
+        if(e.pos.x>=L.x0&&e.pos.x<=L.x1&&e.pos.z>=L.z0&&e.pos.z<=L.z1){rider=true;if(e.mv<1.2)still=true;}
+        else if(e.mv<1.2&&Math.hypot(e.pos.x-cx,e.pos.z-cz)<9.5){const g=city.groundAt(e.pos.x,e.pos.z);if(Math.abs(g-L.h)>0.9)call=g;}}
+      if(rider){L.idleT=0;L.stopT=still?L.stopT+dt:0;if(L.stopT>0.5&&L.coolT<=0){L.stopT=0;L.target=L.h===L.h0?L.h1:L.h0;}}
+      else{L.stopT=0;L.idleT+=dt;
+        if(call!==null&&L.coolT<=0)L.target=Math.abs(call-L.h0)<Math.abs(call-L.h1)?L.h0:L.h1;
+        else if(L.idleT>4&&L.h!==L.h0)L.target=L.h0;}
+    }
+    if(L.mesh){L.mesh.position.y=L.h;L.lamp.material=basic(L.h!==L.target?0xffb040:0x4dff7a);}
+  }
 }
 
 /* ---------- réseau ---------- */
@@ -872,7 +920,7 @@ function packSnap(){
     tu:turrets.map(t=>[t.owner,Math.ceil(t.hp),r2(t.head),t.alive?1:0,t.maxHp]),
     op:outposts.map(o=>[o.owner,Math.ceil(o.hp),o.capT,Math.round(o.capP*100),o.lvl,o.spec]),up:up.map(u=>[u.tur,u.shop,u.maint,u.hq]),
     hq:hqs.map(h=>Math.ceil(h.hp)),
-    mi:mines.map(m=>[m.id,m.team,r1(m.pos.x),r1(m.pos.z)]),pw:powers.map(w=>w.type),ev};
+    mi:mines.map(m=>[m.id,m.team,r1(m.pos.x),r1(m.pos.z)]),pw:powers.map(w=>w.type),li:city.lifts.map(l=>[r2(l.h),l.target]),ev};
 }
 function applySnap(m){
   lastSnapAt=clock;points=m.pts;
@@ -900,6 +948,7 @@ function applySnap(m){
   for(const[id,team,x,z]of m.mi||[]){ms.add(id);if(!mines.find(q=>q.id===id))mines.push(makeMine(id,team,x,z));}
   for(let i=mines.length-1;i>=0;i--)if(!ms.has(mines[i].id)){scene.remove(mines[i].mesh);mines.splice(i,1);}
   (m.pw||[]).forEach((t,i)=>{if(powers[i])setPower(powers[i],t);});
+  (m.li||[]).forEach((a,i)=>{const L=city.lifts[i];if(L){L.h=a[0];L.target=a[1];}});
   for(const e of m.ev){
     if(e[0]==='b'){if(e[7]===myTeam&&e[6]==='p')continue;spawnBullet({x:e[1],y:e[2],z:e[3],vx:e[4],vz:e[5],kind:e[6],team:e[7],life:e[8],tgt:e[9],cosmetic:true});}
     else if(e[0]==='x')fx.explode(e[1],e[2],e[3],e[4]);
@@ -1047,6 +1096,7 @@ const Assault=G.Assault={
     turrets.forEach((t,i)=>{G.setFlash(t.mesh,false);setOwner(t,MAP.turrets[i].team);t.hp=t.maxHp;t.alive=true;t.respawnT=0;t.head=MAP.turrets[i].team===1?0:Math.PI;t.flash=0;});
     outposts.forEach(o=>{setOutpost(o,-1,0);o.flash=0;o.capT=-1;o.capP=0;});
     hqs.forEach(h=>{h.hp=h.maxHp;h.flash=0;G.setFlash(h.mesh,false);});
+    city.lifts.forEach(L=>{L.h=L.target=L.h0;L.stopT=L.idleT=L.coolT=0;});
     powers.forEach(w=>{setPower(w,'');w.t=R(4,10);});
     UPG=!opts||opts.upg!==false;tabs=['units','units'];
     for(const t of[0,1])for(const k of Object.keys(BUP))setBaseUp(t,k,0);
@@ -1153,9 +1203,11 @@ const Assault=G.Assault={
       sendT+=dt;if(sendT>=SEND){sendT=0;sendState();}
     }
     // poses et rendu
-    for(const p of pilots)p.pose(dt,fx,clock);
+    updateLifts(dt);
+    for(const p of pilots){if(!p.alive&&p.gy)p.gy=0;p.pose(dt,fx,clock);}
     for(const u of units){
       if(u.dead)continue;u.t+=host?0:dt;
+      {const g=city.groundAt(u.pos.x,u.pos.z);u.gy=u.gy===undefined||!ST[u.type].air?g:u.gy+(g-u.gy)*Math.min(1,dt*2);}
       if(u.tur)u.tur.rotation.y=u.aux;
       if(u.rot){if(u.type==='fort')u.rot.children.forEach(r=>r.rotation.y+=dt*14);else u.rot.rotation.y+=dt*25;}
       if(u.trot)u.trot.rotation.x+=dt*30;
@@ -1163,7 +1215,7 @@ const Assault=G.Assault={
       if(u.body){u.body.position.y=Math.sin(u.t*2)*0.3;u.shadow.position.y=-u.y+0.06;}
       if(!host&&u.rise>0)u.rise-=dt;
       const ro=u.rise>0?u.riseFrom*(u.rise/u.riseMax):0;
-      u.mesh.rotation.y=u.head;u.mesh.position.set(u.pos.x,u.y+ro,u.pos.z);setBar(u);
+      u.mesh.rotation.y=u.head;u.mesh.position.set(u.pos.x,u.gy+u.y+ro,u.pos.z);setBar(u);
     }
     for(const t of turrets){const act=tActive(t);t.headM.visible=t.alive;t.headM.rotation.y=t.head;t.headM.position.y=act?t.headY:t.headY-0.5;setBar(t,undefined,act&&t.hp<t.maxHp);}
     for(const o of outposts){o.lamp.visible=o.capT>=0&&o.capP>0?((clock*6)|0)%2===0:true;if(gdd())setBar(o,o.capP,o.capT>=0&&o.capP>0);else setBar(o);if(gdd()&&o.capT>=0)o.barFg.material=ds(TEAM[o.capT].neon);}
@@ -1171,22 +1223,23 @@ const Assault=G.Assault={
     for(const m of mines)m.lamp.visible=((clock*3)|0)%2===0;
     for(const b of caches[MAP.id].bays){if(b.openT>0)b.openT-=dt;const k=b.openT>0.6?Math.min(1,(3-b.openT)*2.5):Math.max(0,b.openT/0.6);b.door.position.y=k*3.6;}
     for(const o of outposts){if(o.hatchT>0)o.hatchT-=dt;const k=o.hatchT>0.5?Math.min(1,(2.2-o.hatchT)*3):Math.max(0,o.hatchT/0.5);o.hatch[0].position.x=-0.9-k*1.6;o.hatch[1].position.x=0.9+k*1.6;}
+    for(const o of [...outposts,...powers,...turrets])if(o.gy>0.3)G.raise(o.mesh);
     for(const w of powers)if(w.type){const ic=w.icons[w.type];ic.rotation.y+=dt*2.5;ic.position.y=1.8+Math.sin(clock*3+w.i)*0.3;}
     updateBullets(dt);
     const views=split()?[0,1]:[myTeam];
     views.forEach((t,k)=>{const p=pilots[t],rt=reticles[k];
-      if(p.lock&&p.alive){const L=p.lock;rt.visible=true;rt.position.set(L.pos.x,(L.y||0)+0.15,L.pos.z);rt.rotation.z+=dt*4;const s=Math.min(4,radOf(L)/1.6);rt.scale.set(s,s,1);}else rt.visible=false;});
+      if(p.lock&&p.alive){const L=p.lock;rt.visible=true;rt.position.set(L.pos.x,(L.y||0)+(L.gy||0)+0.15,L.pos.z);rt.rotation.z+=dt*4;const s=Math.min(4,radOf(L)/1.6);rt.scale.set(s,s,1);}else rt.visible=false;});
     if(!split())reticles[1].visible=false;
     G.listener.x=me.pos.x;G.listener.z=me.pos.z;
     const look=p=>{const car=p.mode==='car';return [p.pos.x+(car?p.vel.x*0.3:Math.sin(p.aimA)*3),p.pos.z+(car?p.vel.z*0.3:Math.cos(p.aimA)*3)];};
     if(split()){
       city.occlusion(0,0,[{x:pilots[0].pos.x,z:pilots[0].pos.z,flip:false},{x:pilots[1].pos.x,z:pilots[1].pos.z,flip:true}]);
       const off={y:G.camOff.y+6,z:G.camOff.z+4};G.shake*=Math.exp(-6*dt);
-      const a=look(pilots[0]),b=look(pilots[1]);G.follow(G.camera,G.camT,a[0],a[1],dt,false,false,off);G.follow(cam2,camT2,b[0],b[1],dt,false,true,off);
+      const a=look(pilots[0]),b=look(pilots[1]);G.follow(G.camera,G.camT,a[0],a[1],dt,false,false,off,pilots[0].gy);G.follow(cam2,camT2,b[0],b[1],dt,false,true,off,pilots[1].gy);
       hudSplit();
     }else{
       city.occlusion(me.pos.x,me.pos.z);
-      const a=look(me);G.followCam(a[0],a[1],dt,false);
+      const a=look(me);G.followCam(a[0],a[1],dt,false,me.gy);
       G.hudPilot(me,`${TEAM[myTeam].name} · ${units.filter(u=>!u.dead&&u.team===myTeam).length}/${MAXU} UNITÉS`,objective(myTeam));
       if(me.mode==='mech'){const t=secLabel(me);if(G.hud.special.textContent!==t)G.hud.special.textContent=t;}
       if(gdd()){const ht=`MINE ×${me.ammoH}`;if($('btnHeavy').textContent!==ht)$('btnHeavy').textContent=ht;}

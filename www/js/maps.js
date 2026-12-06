@@ -14,8 +14,45 @@ function roadMaker(scene){
     g.fillStyle='#d8b23a';g.fillRect(30,6,3,52);g.fillStyle='rgba(216,178,58,.4)';g.fillRect(30,58,3,2);
     g.fillStyle='rgba(235,235,240,.55)';g.fillRect(3,0,2,128);g.fillRect(59,0,2,128);
     if(Math.random()<1){g.fillStyle='#16151c';g.beginPath();g.arc(16,96,5,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.15)';g.stroke();}});
-  return (x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),G.decal(new THREE.MeshLambertMaterial({map:t}),y?4:horiz?2:1));
+  const f=(x,z,len,horiz,y)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,len/16);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,len),G.decal(new THREE.MeshLambertMaterial({map:t}),y?4:horiz?2:1));
     m.rotation.order='YXZ';if(horiz)m.rotation.y=Math.PI/2;m.rotation.x=-Math.PI/2;m.position.set(x,y||0.02,z);scene.add(m);return m;};
+  f.tex=rt;return f;
+}
+/* ---------- relief ---------- */
+const S=6;
+const cliffMat=new THREE.MeshLambertMaterial({map:G.canvasTex(32,32,g=>{g.fillStyle='#4c4a58';g.fillRect(0,0,32,32);
+  for(let i=0;i<120;i++){g.fillStyle=`rgba(0,0,0,${(Math.random()*0.15).toFixed(2)})`;g.fillRect(Math.random()*32|0,Math.random()*32|0,2,2);}
+  g.fillStyle='#3a3846';g.fillRect(0,15,32,2);g.fillRect(15,0,1,15);g.fillRect(4,17,1,15);g.fillStyle='rgba(255,255,255,.12)';g.fillRect(0,0,32,1);})});
+const quayTop=new THREE.MeshLambertMaterial({map:G.canvasTex(32,32,g=>{g.fillStyle='#55556a';g.fillRect(0,0,32,32);
+  for(let i=0;i<160;i++){g.fillStyle=`rgba(${Math.random()<0.6?'0,0,0':'255,255,255'},${(Math.random()*0.08).toFixed(3)})`;g.fillRect(Math.random()*32|0,Math.random()*32|0,2,2);}
+  g.fillStyle='#38383f';g.fillRect(0,0,32,1);g.fillRect(0,0,1,32);})});
+/* bloc à sommet incliné ou plat : hauteur ha côté min de l'axe, hb côté max ; base = altitude du dessous */
+function slab(scene,x0,x1,z0,z1,ha,hb,axis,top,topUV,base){
+  base=base||0;const w=x1-x0,d=z1-z0,geo=new THREE.BoxGeometry(w,1,d),pos=geo.attributes.position,uv=geo.attributes.uv;
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);
+    if(pos.getY(i)>0){const k=axis==='x'?(x+w/2)/w:(z+d/2)/d;pos.setY(i,ha+(hb-ha)*k);}else pos.setY(i,base);}
+  const hm=Math.max(ha,hb)-base,sc=[[d/S,hm/S],[d/S,hm/S],topUV||[w/S,d/S],[w/S,d/S],[w/S,hm/S],[w/S,hm/S]];
+  for(let f=0;f<6;f++)for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,uv.getX(i)*sc[f][0],uv.getY(i)*sc[f][1]);}
+  geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,[cliffMat,cliffMat,top||quayTop,cliffMat,cliffMat,cliffMat]);m.position.set((x0+x1)/2,0,(z0+z1)/2);scene.add(m);return m;
+}
+/* zones de relief d'une moitié de carte, copiées en miroir central (x,z) -> (-x,-z) */
+function terrain(scene,city,list,road){
+  const roadTop=len=>{const t=road.tex.clone();t.needsUpdate=true;return new THREE.MeshLambertMaterial({map:t});};
+  for(const o of list)for(const s of(o.once?[1]:[1,-1])){
+    let x0=o.x0,x1=o.x1,z0=o.z0,z1=o.z1,ha=o.ha,hb=o.hb;
+    if(s<0){[x0,x1]=[-x1,-x0];[z0,z1]=[-z1,-z0];if(o.k==='ramp')[ha,hb]=[hb,ha];}
+    if(o.k==='plat'){city.addPlateau(x0,x1,z0,z1,o.h);slab(scene,x0,x1,z0,z1,o.h,o.h,'z',o.road?roadTop():null,o.road?[1,(z1-z0)/16]:null,o.base);
+      if(!o.road){const b=new THREE.Mesh(box(x1-x0+0.12,0.45,z1-z0+0.12),hazard);b.position.set((x0+x1)/2,o.h-0.3,(z0+z1)/2);scene.add(b);}}
+    else if(o.k==='ramp'){city.addRamp(x0,x1,z0,z1,ha,hb,o.axis);slab(scene,x0,x1,z0,z1,ha,hb,o.axis,o.road?roadTop():null,o.road?[1,(z1-z0)/16]:null);}
+    else if(o.k==='lift'){const L=city.addLift(x0,x1,z0,z1,0,o.h),cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
+      const g=new THREE.Group();g.position.set(cx,0,cz);scene.add(g);L.mesh=g;
+      const pl=new THREE.Mesh(box(w-0.2,0.5,d-0.2),hazard);pl.position.y=-0.25;g.add(pl);
+      const top=new THREE.Mesh(box(w-1.4,0.06,d-1.4),M.dark);top.position.y=0.03;g.add(top);
+      const arrow=new THREE.Mesh(box(1.2,0.08,2.4),basic(0x4dff7a));arrow.position.y=0.06;g.add(arrow);L.lamp=arrow;
+      for(const a of[-1,1])for(const b of[-1,1]){const c=new THREE.Mesh(box(0.5,o.h+1.5,0.5),M.gray);c.position.set(cx+a*(w/2+0.1),(o.h+1.5)/2,cz+b*(d/2+0.1));scene.add(c);
+        const l=new THREE.Mesh(box(0.6,0.3,0.6),basic(0xffb040));l.position.set(cx+a*(w/2+0.1),o.h+1.6,cz+b*(d/2+0.1));scene.add(l);}}
+  }
 }
 function groundPlane(scene,w,d,x,z,color,dark,cell){
   const gt=G.canvasTex(64,64,g=>{g.fillStyle=color;g.fillRect(0,0,64,64);
@@ -101,12 +138,18 @@ const port={
   base:{x0:-17,x1:17,zn:104,zf:126},
   hq:{x:0,z:120,w:14,d:5,h:9,hp:1200},
   outposts:[{x:0,z:0},{x:-60,z:-55},{x:60,z:55},{x:60,z:-55},{x:-60,z:55}],
-  powerups:[{x:-30,z:-55},{x:30,z:55},{x:0,z:-40},{x:0,z:40},{x:-60,z:0},{x:60,z:0}],
+  powerups:[{x:-35,z:-77},{x:35,z:77},{x:0,z:-40},{x:0,z:40},{x:-60,z:0},{x:60,z:0}],
   turrets:[{x:-14,z:-19,link:0},{x:14,z:19,link:0},{x:-69,z:-55,link:1},{x:-51,z:-55,link:1},{x:69,z:55,link:2},{x:51,z:55,link:2},
            {x:51,z:-55,link:3},{x:69,z:-55,link:3},{x:-51,z:55,link:4},{x:-69,z:55,link:4}].map(o=>Object.assign({base:false,team:-1},o))
     .concat([[-11,99,0],[11,99,0],[-11,-99,1],[11,-99,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
   costs:{tank:10,dread:45,gun:18},units:['tank','dread','gun'],
   capR:10,
+  /* relief (moitié nord, copiée en miroir) : quai surélevé à 3 m avec deux rampes, plateau à 7 m desservi par un ascenseur */
+  relief:[{k:'plat',x0:-52,x1:-14,z0:-47,z1:-28,h:3},{k:'ramp',x0:-36,x1:-24,z0:-28,z1:-20,ha:3,hb:0,axis:'z'},{k:'ramp',x0:-14,x1:-7,z0:-44,z1:-32,ha:3,hb:0,axis:'x'},
+    {k:'plat',x0:-46,x1:-24,z0:-85,z1:-67,h:7},{k:'lift',x0:-38,x1:-32,z0:-67,z1:-61,h:7}],
+  /* graphe de navigation de l'IA : nœuds et liens supplémentaires (rampes, ascenseur), copiés en miroir */
+  nav:{nodes:[[-30,-20],[-30,-36],[-3,-38],[-35,-55],[-35,-64],[-35,-77]],
+    links:[[-30,-20,-60,-20],[-30,-20,0,-20],[-30,-20,-30,-36],[-30,-36,-3,-38],[-3,-38,0,-20],[-3,-38,0,-55],[-35,-55,-60,-55],[-35,-55,0,-55],[-35,-55,-35,-64],[-35,-64,-35,-77]]},
   build(scene,city){
     const rnd=G.rng(4242),brnd=G.rng(313);
     groundPlane(scene,180,120,0,-72,'#3a3a40','#303036',6);groundPlane(scene,180,120,0,72,'#3a3a40','#303036',6);
@@ -118,11 +161,15 @@ const port={
     for(const s of[-1,1]){const e=new THREE.Mesh(box(180,0.6,0.8),edge);e.position.set(0,-0.2,12.4*s);scene.add(e);
       const n=new THREE.Mesh(box(180,0.1,0.25),M.yellow);n.position.set(0,0.12,12.2*s);scene.add(n);}
     const road=roadMaker(scene);
+    // ponts surélevés (tablier à 2 m) et rampes d'accès ; quai surélevé ; plateau à ascenseur
+    const T=[];
     this.lanes.forEach(x=>{road(x,-58,88,false);road(x,58,88,false);
-      const deck=road(x,0,26,false,0.04);deck.material.color.setHex(0x9a9aa8);
-      for(const sx of[-7.3,7.3]){const r=new THREE.Mesh(box(0.5,1.2,24),lam(0x6a6a7a));r.position.set(x+sx,0.6,0);scene.add(r);
-        const l=new THREE.Mesh(box(0.55,0.15,24),basic(0xffb040));l.position.set(x+sx,1.25,0);scene.add(l);}
-      const p=new THREE.Mesh(box(15.5,1,1.2),lam(0x3a3a46));p.position.set(x,-0.8,0);scene.add(p);});
+      T.push({k:'plat',x0:x-7,x1:x+7,z0:-12,z1:12,h:2,base:1.2,road:true,once:true},{k:'ramp',x0:x-7,x1:x+7,z0:-18,z1:-12,ha:0,hb:2,axis:'z',road:true});
+      for(const sx of[-7.3,7.3]){const r=new THREE.Mesh(box(0.5,1.2,24),lam(0x6a6a7a));r.position.set(x+sx,2.6,0);scene.add(r);
+        const l=new THREE.Mesh(box(0.55,0.15,24),basic(0xffb040));l.position.set(x+sx,3.25,0);scene.add(l);}
+      for(const pz of[-7,0,7]){const p=new THREE.Mesh(box(12,2,1.4),lam(0x3a3a46));p.position.set(x,0.3,pz);scene.add(p);}});
+    T.push(...this.relief);
+    terrain(scene,city,T,road);
     this.zs.forEach(z=>road(0,z,180,true));
     borderWalls(scene,this.XB,this.ZB);
     // eau : infranchissable à pied, franchissable en hovercar ; les balles passent au-dessus
@@ -135,19 +182,22 @@ const port={
     const XR=[[-90,-67],[-53,-7],[7,53],[67,90]],ZR=[[-88,-62],[-48,-27]],half=[];
     for(const[x0,x1]of XR)for(const[z0,z1]of ZR){
       const w=x1-x0,d=z1-z0;
+      if(x0===-53)continue; // quai surélevé et plateau : conteneurs placés à la main
       if(rnd()<0.35&&w>30){half.push({k:'w',x:(x0+x1)/2,z:(z0+z1)/2,w:w-6,d:d-5,h:8+rnd()*6});continue;}
       const cw=6,cl=12,gap=1.2;
       for(let x=x0+2;x+cw<=x1-1;x+=cw+gap)for(let z=z0+2;z+cl<=z1-1;z+=cl+gap){if(rnd()<0.22)continue;
         half.push({k:'c',x:x+cw/2,z:z+cl/2,w:cw,d:cl,h:rnd()<0.4?6:3,m:(rnd()*cols.length)|0});}
     }
+    // conteneurs posés sur le quai surélevé et dans le bloc du plateau
+    half.push({k:'c',x:-20,z:-44,w:10,d:5,h:3,m:0,y:3},{k:'c',x:-46,z:-30,w:10,d:4,h:3,m:2,y:3},{k:'c',x:-12,z:-80,w:6,d:12,h:6,m:1},{k:'c',x:-50,z:-75,w:5,d:12,h:3,m:4},{k:'c',x:-18,z:-80,w:5,d:10,h:3,m:3});
     half.push({k:'w',x:-56,z:-117,w:56,d:16,h:12},{k:'w',x:56,z:-117,w:56,d:16,h:12});
     for(const b of half)for(const s of[1,-1]){
       if(b.k==='w')city.add(b.x*s,b.z*s,b.w,b.d,+b.h.toFixed(1),brnd);
-      else city.add(b.x*s,b.z*s,b.w,b.d,b.h,brnd,{mat:cmat[b.m]});
+      else city.add(b.x*s,b.z*s,b.w,b.d,b.h,brnd,{mat:cmat[b.m],y:b.y||0});
     }
     // grues de quai (décor)
     const crane=lam(0xd8a020);
-    for(const[x,z]of[[-30,-36],[30,36],[-80,36],[80,-36]]){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+    for(const[x,z]of[[-46,-38],[46,38],[-80,36],[80,-36]]){const g=new THREE.Group();g.position.set(x,city.groundAt(x,z),z);scene.add(g);
       for(const dx of[-3,3])for(const dz of[-3,3]){const l=new THREE.Mesh(box(0.8,22,0.8),crane);l.position.set(dx,11,dz);g.add(l);}
       const beam=new THREE.Mesh(box(1.4,1.4,26),crane);beam.position.set(0,22.5,z>0?-6:6);g.add(beam);
       const cab=new THREE.Mesh(box(4,3,4),lam(0x444450));cab.position.set(0,20,0);g.add(cab);

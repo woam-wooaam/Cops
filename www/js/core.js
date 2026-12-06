@@ -20,6 +20,10 @@ const camera=G.camera=new THREE.PerspectiveCamera(48,1,4,240);
 /* surfaces posées au sol (routes, dalles, anneaux) : dessinées devant le sol pour éviter le scintillement */
 G.decal=(m,k)=>{m.depthTest=false;m.depthWrite=false;m.userData.order=k||1;return m;};
 G.groundMat=m=>{m.userData.ground=true;return m;};
+/* surface au sol posée sur un relief : testée en profondeur (sinon le relief, dessiné après, la masquerait) */
+const rcache=new Map();
+G.raised=m=>{if(!m||!m.userData||!m.userData.order)return m;if(!rcache.has(m)){const c=m.clone();c.depthTest=true;c.depthWrite=false;c.polygonOffset=true;c.polygonOffsetFactor=-2;c.polygonOffsetUnits=-4;c.userData={};rcache.set(m,c);}return rcache.get(m);};
+G.raise=o=>o.traverse(x=>{if(x.isMesh&&x.material&&!Array.isArray(x.material)&&x.material.userData&&x.material.userData.order){x.material=G.raised(x.material);x.renderOrder=1;}});
 /* ordre de dessin fixe : sol, puis surfaces au sol par couche, puis tout le reste (pas de conflit de profondeur) */
 G.applyOrder=function(scene){scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(!m||!m.userData)return;
   if(m.userData.ground)o.renderOrder=-40;else if(m.userData.order)o.renderOrder=-20+m.userData.order;});};
@@ -42,11 +46,12 @@ G.newScene=function(sky){
   const sun=new THREE.DirectionalLight(0xffd0b0,0.75);sun.position.set(-30,60,25);s.add(sun);return s;
 };
 G.camT=new THREE.Vector3();G.shake=0;G.camFlip=false;
-G.followCam=function(x,z,dt,snap){G.shake*=Math.exp(-6*dt);G.follow(camera,G.camT,x,z,dt,snap,G.camFlip,G.camOff);};
-G.follow=function(cam,T,x,z,dt,snap,flip,off){
-  const k=snap?1:1-Math.exp(-5*dt);T.x+=(x-T.x)*k;T.z+=(z-T.z)*k;
+G.followCam=function(x,z,dt,snap,y){G.shake*=Math.exp(-6*dt);G.follow(camera,G.camT,x,z,dt,snap,G.camFlip,G.camOff,y);};
+/* y : hauteur du sol sous la cible (relief), suivie en douceur */
+G.follow=function(cam,T,x,z,dt,snap,flip,off,y){
+  const k=snap?1:1-Math.exp(-5*dt);T.x+=(x-T.x)*k;T.z+=(z-T.z)*k;T.y+=((y||0)-T.y)*(snap?1:1-Math.exp(-3*dt));
   const sx=R(-1,1)*G.shake,sz=R(-1,1)*G.shake;
-  cam.position.set(T.x+sx,off.y,T.z+(flip?-off.z:off.z)+sz);cam.lookAt(T.x+sx*0.5,0,T.z+sz*0.5);
+  cam.position.set(T.x+sx,off.y+T.y,T.z+(flip?-off.z:off.z)+sz);cam.lookAt(T.x+sx*0.5,T.y,T.z+sz*0.5);
 };
 
 /* ---------- matériaux ---------- */
@@ -108,8 +113,8 @@ G.createCity=function(scene,bounds){
     let mats,matsT;
     if(opt.mat){mats=opt.mat;matsT=opt.mat;}
     else{const mi=(rnd()*wallMats.length)|0;mats=[wallMats[mi],wallMats[mi],roofMat,roofMat,wallMats[mi],wallMats[mi]];matsT=[wallMatsT[mi],wallMatsT[mi],roofMatT,roofMatT,wallMatsT[mi],wallMatsT[mi]];}
-    const mesh=new THREE.Mesh(geo,mats);mesh.position.set(x,h/2,z);scene.add(mesh);
-    const b={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,h,mesh,mats,matsT,extras:[],noFade:!!opt.mat};
+    const y0=opt.y||0,mesh=new THREE.Mesh(geo,mats);mesh.position.set(x,y0+h/2,z);scene.add(mesh);
+    const b={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,h:h+y0,mesh,mats,matsT,extras:[],noFade:!!opt.mat};
     if(!opt.mat){
       if(rnd()<0.6){const ac=new THREE.Mesh(box(+(w*0.3).toFixed(1),1.5,+(d*0.3).toFixed(1)),acMat);ac.position.set((rnd()-0.5)*w*0.4,h/2+0.75,(rnd()-0.5)*d*0.4);mesh.add(ac);b.extras.push(ac);}
       if(rnd()<0.4){const col=[0xff2bd6,0x26f0ff,0xffe14a,0x7cff4f][(rnd()*4)|0];const s=new THREE.Mesh(box(+Math.min(w*0.6,6).toFixed(1),1.2,0.3),basic(col));s.position.set(0,(rnd()-0.5)*h/2,d/2+0.2);mesh.add(s);b.extras.push(s);}
@@ -120,6 +125,28 @@ G.createCity=function(scene,bounds){
   city.addCollider=function(minX,maxX,minZ,maxZ,h,flags){
     const b=Object.assign({minX,maxX,minZ,maxZ,h,mesh:null,mats:null,matsT:null,extras:[],noFade:true},flags||{});
     city.buildings.push(b);reg(b);return b;
+  };
+  /* ---- relief : plateaux, rampes, ascenseurs (hauteur du sol = max des zones) ---- */
+  city.terr=[];city.lifts=[];
+  city.addPlateau=(x0,x1,z0,z1,h)=>{const t={x0,x1,z0,z1,h};city.terr.push(t);return t;};
+  city.addRamp=(x0,x1,z0,z1,ha,hb,axis)=>{const t={x0,x1,z0,z1,h:Math.max(ha,hb),ha,hb,axis};city.terr.push(t);return t;};
+  city.addLift=(x0,x1,z0,z1,h0,h1)=>{const t={x0,x1,z0,z1,h:h0,h0,h1,lift:true,target:h0,stopT:0,idleT:0,coolT:0};city.terr.push(t);city.lifts.push(t);return t;};
+  city.groundAt=function(x,z){
+    let g=0;for(const t of city.terr){if(x<t.x0||x>t.x1||z<t.z0||z>t.z1)continue;
+      let h=t.h;if(t.axis)h=t.ha+(t.hb-t.ha)*(t.axis==='x'?(x-t.x0)/(t.x1-t.x0):(z-t.z0)/(t.z1-t.z0));if(h>g)g=h;}
+    return g;};
+  city.liftAt=(x,z)=>city.lifts.find(t=>x>=t.x0&&x<=t.x1&&z>=t.z0&&z<=t.z1)||null;
+  /* falaises : refuse un déplacement qui change brusquement la hauteur du sol (marche max STEP) ; glisse sur un axe si possible */
+  const STEP=0.9,SAMP=[[1,0],[-1,0],[0,1],[0,-1]];
+  city.settle=function(p,ox,oz,r){
+    if(!city.terr.length)return false;
+    const g0=city.groundAt(ox,oz),k=r*0.7;
+    const bad=(x,z,ref)=>{let e=0;for(const[a,b]of SAMP){const d=Math.abs(city.groundAt(x+a*k,z+b*k)-ref)-STEP;if(d>0)e+=d;}return e;};
+    const b0=bad(ox,oz,g0);
+    const ok=(x,z)=>{const g=city.groundAt(x,z);return Math.abs(g-g0)<=STEP&&bad(x,z,g)<=b0+1e-3;};
+    if(ok(p.x,p.z))return false;
+    if(ok(p.x,oz))p.z=oz;else if(ok(ox,p.z))p.x=ox;else{p.x=ox;p.z=oz;}
+    return true;
   };
   city.collide=function(p,r,opt){
     const cx=Math.floor(p.x/CELL),cz=Math.floor(p.z/CELL);let hit=false;
@@ -140,6 +167,7 @@ G.createCity=function(scene,bounds){
   };
   city.inBuilding=function(x,z,y){
     const B=city.bounds;if(x<B.minX||x>B.maxX||z<B.minZ||z>B.maxZ)return true;
+    if(city.terr.length&&y<city.groundAt(x,z))return true;
     const arr=city.grid.get(Math.floor(x/CELL)+','+Math.floor(z/CELL));if(!arr)return false;
     for(const b of arr)if(x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ&&y<b.h)return true;return false;
   };
@@ -164,7 +192,7 @@ const mtx=(x,y,z,ry,sx,sy,sz,rx,rz)=>new THREE.Matrix4().compose(new THREE.Vecto
 /* spots = {lamps:[[x,z,ry]], palms:[[x,z]], cars:[[x,z,ry]]} */
 G.decorate=function(scene,city,spots){
   if(!G.hi)return;
-  const free=(x,z,r)=>{const p={x,z};return !city.collide(p,r)&&Math.abs(p.x-x)<0.01;};
+  const free=(x,z,r)=>{const p={x,z};return !city.collide(p,r)&&Math.abs(p.x-x)<0.01&&city.groundAt(x,z)<0.05&&city.groundAt(x+r,z+r)<0.05&&city.groundAt(x-r,z-r)<0.05;};
   const L=(spots.lamps||[]).filter(a=>free(a[0],a[1],0.8)),P=(spots.palms||[]).filter(a=>free(a[0],a[1],1)),C=(spots.cars||[]).filter(a=>free(a[0],a[1],2.6)&&!(spots.noCarZ&&Math.abs(a[1])>spots.noCarZ));
   if(L.length){
     inst(scene,new THREE.CylinderGeometry(0.15,0.22,7,5),M.gray,L.map(([x,z])=>mtx(x,3.5,z)));
@@ -497,7 +525,7 @@ G.loadout=slot=>{const p=G.store.get('cops_pri_'+slot,'mg'),q=G.store.get('cops_
 G.Pilot=class{
   constructor(scene,team){this.team=team;this.r=G.buildRobot(scene,team);this.pos=new THREE.Vector3();this.vel=new THREE.Vector3();this.reset(0,0,Math.PI);}
   reset(x,z,face){
-    Object.assign(this,{heat:0,hot:false,shieldT:0,powerT:0,hp:100,maxHp:100,mode:'mech',aimA:face,legA:face,carA:face,fireCd:0,missCd:0,boostCd:0,boostT:0,boostId:0,gunSide:1,walk:0,inv:1.5,alive:true,transT:0,lock:null,fire:false,speed:0,t:0});
+    Object.assign(this,{heat:0,hot:false,shieldT:0,powerT:0,hp:100,maxHp:100,mode:'mech',aimA:face,legA:face,carA:face,fireCd:0,missCd:0,boostCd:0,boostT:0,boostId:0,gunSide:1,walk:0,inv:1.5,alive:true,transT:0,lock:null,fire:false,speed:0,t:0,gy:0});
     this.pos.set(x,0,z);this.vel.set(0,0,0);this.r.mech.visible=true;this.r.car.visible=false;this.r.mech.scale.set(1,1,1);this.r.car.scale.set(1,1,1);this.r.group.visible=true;
   }
   get radius(){return this.mode==='car'?1.8:1.6;}
@@ -533,6 +561,8 @@ G.Pilot=class{
       if(d<m&&d>0.01){if(this.boostT>0&&s.rammable&&s.rammed!==this.boostId){s.rammed=this.boostId;w.onRam(s);}
         this.pos.x=s.pos.x+dx/d*m;this.pos.z=s.pos.z+dz/d*m;}
     }
+    if(w.settle&&w.settle(this.pos,ox,oz,r)){this.vel.x=(this.pos.x-ox)/dt;this.vel.z=(this.pos.z-oz)/dt;if(boosting)this.boostT=0;}
+    this.gy=w.ground?w.ground(this.pos.x,this.pos.z):0;
     this.speed=Math.hypot(this.vel.x,this.vel.z);
     let fire=inp.fire,aimA=this.aimA;
     if(Math.hypot(inp.ax,inp.ay)>0.2)aimA=Math.atan2(inp.ax,inp.ay);else if(!fire)aimA=car?this.carA:this.legA;
@@ -553,7 +583,7 @@ G.Pilot=class{
     const car=this.mode==='car',W=G.WEAP[this.pri]||G.WEAP.mg;this.fireCd=W.cd*(car?1.33:1);this.gunSide*=-1;
     if(this.heatOn){this.heat+=W.heat*(car?1.2:1);if(this.heat>=1){this.heat=1;this.hot=true;G.sfx.deny();}}
     const a=this.aimA,ca=Math.cos(a),sa=Math.sin(a);
-    const lx=car?0:this.gunSide*1.6,ly=car?2.35:3.4,lz=car?1.9:1.8;
+    const lx=car?0:this.gunSide*1.6,ly=(car?2.35:3.4)+(this.gy||0),lz=car?1.9:1.8;
     const wx=this.pos.x+lx*ca+lz*sa,wz=this.pos.z-lx*sa+lz*ca,dmg=W.dmg*(car?0.75:1)*(this.powerT>0?1.6:1);
     if(W.kind==='zap'){w.fire(this,wx,ly,wz,Math.sin(a),Math.cos(a),dmg,'zap',W.range);return;}
     const spr=R(-W.spread,W.spread);
@@ -574,7 +604,7 @@ G.Pilot=class{
     }
     const ts=this.transT>0?1-this.transT/0.6:1;const s=ts<1?0.4+0.6*Math.sin(ts*Math.PI/2)+Math.sin(ts*Math.PI)*0.15:1;
     (car?r.car:r.mech).scale.set(s,s,s);
-    r.group.position.set(this.pos.x,0,this.pos.z);r.bubble.visible=this.shieldT>0;
+    r.group.position.set(this.pos.x,this.gy||0,this.pos.z);r.bubble.visible=this.shieldT>0;
     if(this.powerT>0&&fx&&Math.random()<0.3)fx.spawn(this.pos.x+R(-1,1),R(1,4),this.pos.z+R(-1,1),0,3,0,0.3,0xff6a20,0.3,false);
     r.group.visible=this.alive&&(this.inv<=0||((clock*20|0)%2===0));
     const sb=(clock*6|0)%2;r.sirens.forEach((m,i)=>m.visible=(i%2)===sb);
