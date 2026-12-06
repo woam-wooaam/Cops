@@ -67,7 +67,10 @@ function frame(now){
     scene=G.Missions.scene;orbit+=dt*0.06;
     G.camera.position.set(Math.sin(orbit)*70,55,Math.cos(orbit)*70);G.camera.lookAt(0,0,0);
   }
+  G.sunFollow(scene,G.camT.x,G.camT.z,G.split);
+  if(G.post)G.post.begin();
   if(G.active&&G.active.render&&G.active.scene===scene)G.active.render();else G.renderer.render(scene,G.camera);
+  if(G.post)G.post.end();
 }
 requestAnimationFrame(frame);
 })();

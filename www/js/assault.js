@@ -24,7 +24,7 @@ let scene,city,fx,miniBg,reticle,pilots=[],turrets=[],outposts=[],hqs=[],units=[
 let role=null,myTeam=0,state='off',clock=0,points=[0,0];
 let nextUnitId=1,nextMineId=1,events=[],snapT=0,sendT=0,incomeT=0,incomeT2=0,spawnSeq=[0,0],respawnT=[0,0],alertT=[0,0],lastHp=100,lane=+G.store.get('cops_lane',1)||1;
 let offNet=[],winner=-1,lastSnapAt=0,peerId=null,hqHurtT=[-99,-99],outHurtT=[],powers=[],reticles=[],lanes=[lane,1];
-const cam2=new THREE.PerspectiveCamera(48,1,1,240),camT2=new THREE.Vector3();
+const cam2=new THREE.PerspectiveCamera(48,1,4,240),camT2=new THREE.Vector3();
 const isLocal=pl=>role==='local'||role==='solo'&&pl===pilots[0]||pl===pilots[myTeam]&&role!=='solo';
 const auth=()=>role!=='client';
 const split=()=>role==='local';
@@ -68,7 +68,7 @@ function buildMap(map){
     g.fillStyle='#2b3760';for(const b of c.city.buildings)if(b.h>2){const a=c.mm(b.minX,b.minZ),d=c.mm(b.maxX,b.maxZ);g.fillRect(Math.min(a.x,d.x),Math.min(a.y,d.y),Math.abs(d.x-a.x),Math.abs(d.y-a.y));}
     c.miniBg[flip?1:0]=cv;G.camFlip=was;
   }
-  G.applyOrder(c.scene);caches[map.id]=c;return c;
+  G.shadowify(c.scene);G.applyOrder(c.scene);caches[map.id]=c;return c;
 }
 function useMap(map){
   const c=caches[map.id]||buildMap(map);
@@ -305,7 +305,7 @@ function makeUnit(id,type,team,x,z){
       const r=new THREE.Group();r.position.set(sx,0.4,sz);u.rot.add(r);part(box(2.4,0.05,0.25),M.gray,0,0,0,r);part(box(0.25,0.05,2.4),M.gray,0,0,0,r);}
     u.shadow=G.makeShadow(12);g.add(u.shadow);hpBar(u,6,3.6);
   }
-  g.position.set(x,u.y,z);scene.add(g);G.optimize(g,u);return u;
+  g.position.set(x,u.y,z);scene.add(g);G.optimize(g,u);G.shadowify(g,true);return u;
 }
 function makeMine(id,team,x,z){
   const g=new THREE.Group();part(new THREE.CylinderGeometry(0.9,1.1,0.4,8),M.dark,0,0.2,0,g);
@@ -1251,12 +1251,12 @@ const Assault=G.Assault={
   render(){
     const R2=G.renderer;
     if(!split()){R2.render(scene,G.camera);return;}
-    const w=innerWidth,h=innerHeight;R2.setScissorTest(true);
-    [G.camera,cam2].forEach((c,i)=>{c.aspect=(w/2)/h;c.fov=58;c.updateProjectionMatrix();R2.setViewport(i*w/2,0,w/2,h);R2.setScissor(i*w/2,0,w/2,h);
+    const w=innerWidth,h=innerHeight;
+    [G.camera,cam2].forEach((c,i)=>{c.aspect=(w/2)/h;c.fov=58;c.updateProjectionMatrix();G.view(i*w/2,0,w/2,h);
       for(const t of turrets)if(t.bar)t.bar.quaternion.copy(c.quaternion);for(const u of units)if(u.bar)u.bar.quaternion.copy(c.quaternion);
       for(const o of outposts)if(o.bar)o.bar.quaternion.copy(c.quaternion);for(const q of hqs)q.bar.quaternion.copy(c.quaternion);
       R2.render(scene,c);});
-    R2.setScissorTest(false);R2.setViewport(0,0,w,h);
+    G.viewReset();
   },
   update(dt){
     if(state==='off')return;

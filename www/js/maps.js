@@ -123,7 +123,7 @@ function baseWalls(scene,city,map,rnd){
 /* ===================== Carte 1 : Secteur 7 (règles classiques) ===================== */
 const secteur={
   id:'secteur',name:'SECTEUR 7',desc:'Centre-ville, 3 voies. Règles classiques.',rules:'classic',
-  XB:80,ZB:130,sky:0x120a26,lanes:[-55,0,55],zs:[-93,-50,0,50,93],front:93,hqZ:116,spawnZ:108,unitZ:96,airZ:110,gunHomeZ:90,fortZ:80,
+  XB:80,ZB:130,sky:0x86b8e8,lanes:[-55,0,55],zs:[-93,-50,0,50,93],front:93,hqZ:116,spawnZ:108,unitZ:96,airZ:110,gunHomeZ:90,fortZ:80,
   base:{x0:-17,x1:17,zn:101,zf:123},
   turrets:mirrorAll([[-55,-25],[0,-28],[55,-72],[-27,-50]].map(([x,z])=>({x,z,base:false,team:-1}))).concat([{x:0,z:0,base:false,team:-1}])
     .concat([[-10,96,0],[10,96,0],[-10,-96,1],[10,-96,1]].map(([x,z,t])=>({x,z,base:true,team:t})))
@@ -168,7 +168,7 @@ const secteur={
 /* ===================== Carte 2 : Port de San Pedro (règles du descriptif) ===================== */
 const port={
   id:'port',name:'PORT DE SAN PEDRO',desc:'Docks et canal, 3 ponts, 5 avant-postes à capturer, QG à détruire.',rules:'gdd',
-  XB:90,ZB:132,sky:0x0c1430,lanes:[-60,0,60],zs:[-95,-55,-20,20,55,95],front:95,hqZ:116,spawnZ:111,unitZ:97,airZ:113,gunHomeZ:92,fortZ:84,
+  XB:90,ZB:132,sky:0x8cc6ee,lanes:[-60,0,60],zs:[-95,-55,-20,20,55,95],front:95,hqZ:116,spawnZ:111,unitZ:97,airZ:113,gunHomeZ:92,fortZ:84,
   base:{x0:-17,x1:17,zn:104,zf:126},
   hq:{x:0,z:120,w:14,d:5,h:9,hp:1200},
   outposts:[{x:0,z:0},{x:-60,z:-55},{x:60,z:55},{x:60,z:-55},{x:-60,z:55}],
@@ -333,7 +333,7 @@ const TAU3=Math.PI*2/3;
 /* ===================== Carte 3 : Collines (règles du descriptif, relief marqué) ===================== */
 const collines={
   id:'collines',name:'COLLINES',desc:'Colline centrale, mesas et crête à ascenseur. 5 avant-postes, QG à détruire.',rules:'gdd',
-  XB:90,ZB:132,sky:0x1c1430,lanes:[-60,0,60],zs:[-95,-55,-30,30,55,95],front:95,hqZ:116,spawnZ:111,unitZ:97,airZ:113,gunHomeZ:92,fortZ:84,
+  XB:90,ZB:132,sky:0x9ad2f2,lanes:[-60,0,60],zs:[-95,-55,-30,30,55,95],front:95,hqZ:116,spawnZ:111,unitZ:97,airZ:113,gunHomeZ:92,fortZ:84,
   base:{x0:-17,x1:17,zn:104,zf:126},
   hq:{x:0,z:120,w:14,d:5,h:9,hp:1200},
   outposts:[{x:0,z:0},{x:-60,z:-55},{x:60,z:55},{x:60,z:-55},{x:-60,z:55}],

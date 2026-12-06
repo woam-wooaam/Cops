@@ -9,7 +9,7 @@ let score=0,gensLeft=4,bossSpawned=false,boss=null,gameTime=0,waveT=0,winT=0,kil
 const GEN_CELLS=[[-3,-3],[2,-3],[-4,1],[2,1]];
 
 function build(){
-  scene=G.newScene(0x150c2a);
+  scene=G.newScene(0x88b4e4);
   const srng=G.rng(20981),sr=(a,b)=>a+(b-a)*srng();
   const groundTex=G.canvasTex(128,128,g=>{
     g.fillStyle='#24222e';g.fillRect(0,0,128,128);
@@ -35,7 +35,7 @@ function build(){
     else{city.add(ox-5,oz,8,18,sr(10,26),srng);city.add(ox+5,oz,8,18,sr(10,26),srng);}
   }
   {const sp={lamps:[],cars:[],palms:[]};const cr=[-120,-90,-60,-30,0,30,60,90,120];for(let k=-3;k<=3;k++){G.roadSpots(sp,k*CELL,-114,114,true,5,10,cr);G.roadSpots(sp,k*CELL,-114,114,false,5,10,cr);}G.decorate(scene,city,sp);G.skyline(scene,HALF,HALF,1);}
-  fx=G.createFx(scene);G.applyOrder(scene);
+  fx=G.createFx(scene);G.shadowify(scene);G.applyOrder(scene);
   pilot=new G.Pilot(scene,0);
   reticle=new THREE.Mesh(new THREE.RingGeometry(1.8,2.3,4),M.yellow);reticle.rotation.x=-Math.PI/2;reticle.visible=false;scene.add(reticle);
   pointer=new THREE.Mesh(new THREE.ConeGeometry(0.7,2,4),M.yellow);pointer.rotation.order='YXZ';scene.add(pointer);
