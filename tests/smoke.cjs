@@ -79,10 +79,12 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:10000});
     await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(75,0,-65);p.vel.set(0,0,0);});
     // onglet hôte en arrière-plan (images ralenties par le navigateur) : on fait avancer sa simulation à la main
-    for(let k=0;k<30;k++){await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);});await c.waitForTimeout(150);}
+    let hl=null;
+    for(let k=0;k<80;k++){hl=await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);const L=G.Assault.debug.city.lifts[0];return [+L.h.toFixed(1),L.target];});
+      await c.waitForTimeout(150);if(await c.evaluate(()=>(G.Assault.debug.pilots[1].gy||0)>2))break;}
     const lan=await c.evaluate(()=>({map:G.Assault.map.id,state:G.Assault.state,gy:+(G.Assault.debug.pilots[1].gy||0).toFixed(1),z:+G.Assault.debug.pilots[1].pos.z.toFixed(1)}));
     const hostSees=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
-    ok(lan.map==='collines'&&lan.state==='play'&&lan.gy>2&&hostSees===75,'Assaut LAN (carte, positions, ascenseur synchronisé)',{lan,hostSees});
+    ok(lan.map==='collines'&&lan.state==='play'&&lan.gy>2&&hostSees===75,'Assaut LAN (carte, positions, ascenseur synchronisé)',{lan,hostSees,hl});
 
     ok(errors.length===0,'aucune erreur JavaScript',errors.slice(0,5));
   }catch(e){ok(false,'exception',String(e&&e.stack||e));}
