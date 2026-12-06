@@ -34,7 +34,10 @@ const UPC=[25,45,70],OUP={lvl:30,spec:50};
 const BUP={tur:{name:'TOURELLES BLINDÉES',short:'TOURELLES'},shop:{name:'ATELIER',short:'ATELIER'},maint:{name:'MAINTENANCE',short:'MAINTEN.'},hq:{name:'BOUCLIER DU QG',short:'QG'}};
 const SPEC={relay:{name:'RELAIS',col:0xffe060},factory:{name:'USINE',col:0xff8a2a},bastion:{name:'BASTION',col:0x7fe8ff}};
 const costAt=(team,u,at)=>Math.round(COST[u]*(at&&at.where==='out'&&at.o.spec==='factory'?0.7:1));
-const oneOf=(team,what)=>(what==='dread'||what==='fort')&&units.some(u=>!u.dead&&u.team===team&&u.type===what);
+const oneOf=(team,what)=>(what==='dread'||what==='fort')&&(units.some(u=>!u.dead&&u.team===team&&u.type===what)||spawnQ[team].some(q=>q.what===what));
+/* file de sortie : les unités achetées sortent une à une du garage, de l'héliport ou de la trappe d'avant-poste */
+let spawnQ=[[],[]],spawnReady={},queued=[0,0];
+const ucount=t=>units.filter(u=>!u.dead&&u.team===t).length+spawnQ[t].length;
 const inBase=(t,x,z,m)=>{m=m||0;const B=MAP.base,s=sgn(t),lo=s>0?B.zn:-B.zf,hi=s>0?B.zf:-B.zn;return x>B.x0-m&&x<B.x1+m&&z>lo-m&&z<hi+m;};
 
 /* ---------- construction d'une carte (une fois, puis mise en cache) ---------- */
@@ -488,6 +491,7 @@ function announce(code,team,extra){
     case 'outlost':txt=`AVANT-POSTE ${tn} DÉTRUIT`;voice=`Avant-poste ${tn.toLowerCase()} détruit`;break;
     case 'kill':txt=mine?'VOUS ÊTES DÉTRUIT':`PILOTE ${tn} DÉTRUIT`;voice=`Pilote ${tn.toLowerCase()} détruit`;break;
     case 'buy':if(!mine&&!neutral)return;txt=neutral?`${tn} : ${UNAME[extra]} DÉPLOYÉ`:`${UNAME[extra]} DÉPLOYÉ`;voice=`${UNAME[extra].toLowerCase()} déployé`;G.sfx.buy();break;
+    case 'queue':if(!mine&&!neutral)return;txt=(neutral?tn+' : ':'')+`${UNAME[extra]} EN FILE DE SORTIE`;G.sfx.buy();break;
     case 'ebuy':if(mine||neutral)return;txt=`L'ENNEMI DÉPLOIE : ${UNAME[extra]}`;break;
     case 'nop':if(!mine&&!neutral)return;txt=(neutral?tn+' : ':'')+(extra==='max'?'LIMITE D\'UNITÉS ATTEINTE':extra==='ammo'?'PLUS DE MUNITIONS — RECHARGE À UNE PLATEFORME':extra==='pts'?'POINTS INSUFFISANTS':extra==='dread'?'UN SEUL DREADNOUGHT À LA FOIS':extra==='fort'?'UNE SEULE FORTERESSE VOLANTE À LA FOIS':'ACHAT IMPOSSIBLE');G.sfx.deny();break;
     case 'upg':txt=neutral?`${tn} : ${extra}`:mine?extra:`L'ENNEMI AMÉLIORE : ${extra}`;if(mine||neutral)G.sfx.capture();break;
@@ -540,19 +544,82 @@ function buy(team,what,laneIdx){
     if(!pad||points[team]<COST.outpost){announce('nop',team);return;}
     points[team]-=COST.outpost;setOutpost(pad,team,pad.maxHp);announce('out',team);return;}
   if(!at||!(what in COST)||!(what in ST)||points[team]<costAt(team,what,at)){announce('nop',team);return;}
-  if(units.filter(u=>!u.dead&&u.team===team).length>=MAXU){announce('nop',team,'max');return;}
+  if(ucount(team)>=MAXU){announce('nop',team,'max');return;}
   if(oneOf(team,what)){announce('nop',team,what);return;}
   spawnUnit(team,what,laneIdx,at);
 }
 function spawnUnit(team,what,laneIdx,at){
   if(oneOf(team,what))return false;
   points[team]-=costAt(team,what,at);
+  const air=!!ST[what].air,out=!!(at&&at.where==='out');
+  spawnQ[team].push({what,laneIdx,o:out?at.o:null,key:out?'o'+at.o.i:air?'h'+team:'g'+team});
+  if(spawnQ[team].length>1||!exitClear(team,spawnQ[team][0]))announce('queue',team,what);
+  return true;
+}
+function exitPos(team,q){const P=bayPos(team);if(q.o)return hatchOf(q.o);return ST[q.what].air?{x:P.hx,z:P.hz}:{x:P.gx,z:P.gz};}
+function exitClear(team,q){
+  if((spawnReady[q.key]||0)>clock)return false;
+  const e=exitPos(team,q),air=!!ST[q.what].air;
+  return !units.some(u=>!u.dead&&!!ST[u.type].air===air&&Math.hypot(u.pos.x-e.x,u.pos.z-e.z)<(air?5:6.5));
+}
+/* une sortie par point de sortie à la fois, quand la place est libre */
+function updateSpawnQ(){
+  for(const team of[0,1]){const Q=spawnQ[team],used=new Set();
+    for(let i=0;i<Q.length;i++){const q=Q[i];
+      if(q.o&&q.o.owner!==team){q.o=null;q.key=ST[q.what].air?'h'+team:'g'+team;} // avant-poste perdu : sortie par la base
+      if(used.has(q.key))continue;used.add(q.key);
+      if(!exitClear(team,q))continue;
+      Q.splice(i,1);i--;spawnReady[q.key]=clock+(ST[q.what].air?2.2:2.8);
+      deployUnit(team,q.what,q.laneIdx,q.o?{where:'out',o:q.o}:null);}}
+  queued=[spawnQ[0].length,spawnQ[1].length];
+}
+function deployUnit(team,what,laneIdx,at){
   const s=sgn(team),out=!!(at&&at.where==='out');let x,z,laneX=MAP.lanes[laneIdx]!==undefined?MAP.lanes[laneIdx]:0;
   const P=bayPos(team),air=!!ST[what].air;
   if(out){const h=hatchOf(at.o);x=h.x;z=h.z;laneX=at.o.pos.x;}else if(air){x=P.hx;z=P.hz;}else{x=P.gx;z=P.gz;}
   const u=makeUnit(nextUnitId++,what,team,x,z);u.hp=u.maxHp=ST[what].hp*(1+0.2*up[team].shop);
   if(!air){u.wp=pathFor(team,laneX,out);if(!out){u.head=Math.atan2(P.dx,0);u.wp=[{x:-2*s,z:P.gz},{x:0,z:(MAP.base.zn-5)*s}].concat(u.wp);}}
   units.push(u);spawnFx(u);announce('buy',team,what);announce('ebuy',team,what);
+}
+/* ---------- unités bloquées ----------
+   bloquée = veut avancer mais ne se rapproche plus de son prochain point de passage (unités au sol)
+   ou ne bouge plus (unités volantes).  6 s : nouvel itinéraire par le graphe de routes ;
+   12 s : petit décalage vers une place libre ; 20 s : replacée sur le nœud de route libre le plus proche. */
+const stuckLog=[];
+function freeSpot(u,x,z,any){const p={x,z};if(city.collide(p,u.r,{air:!!ST[u.type].air})||Math.hypot(p.x-x,p.z-z)>0.01)return false;
+  if(!ST[u.type].air&&Math.abs(city.groundAt(x,z)-(u.gy||0))>0.9&&!any)return false;
+  return !units.some(o=>o!==u&&!o.dead&&!!ST[o.type].air===!!ST[u.type].air&&Math.hypot(o.pos.x-x,o.pos.z-z)<o.r+u.r+0.5);}
+function route(px,pz,gx,gz){
+  const {NODES,NEXT,DIST}=graph(),T=nearestNodes(gx,gz,1)[0][0];let S=-1,best=Infinity;
+  for(const[i,d]of nearestNodes(px,pz,6)){if(city.liftAt(NODES[i].x,NODES[i].z)||!walkable(px,pz,NODES[i].x,NODES[i].z,0.2))continue;const c=d+DIST[i][T];if(c<best){best=c;S=i;}}
+  if(S<0)return null;const out=[];let n=S,g=0;
+  while(n>=0&&n!==T&&g++<80){out.push({x:NODES[n].x,z:NODES[n].z});n=NEXT[n][T];}
+  out.push({x:NODES[T].x,z:NODES[T].z});return out;
+}
+function checkStuck(u,dt){
+  if(u.exitT>0||u.rise>0)return;
+  const air=!!ST[u.type].air,w=air?u.goal:u.wp[u.k];
+  if(u.imp===undefined||!u.want||!w){u.imp=clock;u.sst=0;u.tk=w;u.bestD=w?Math.hypot(w.x-u.pos.x,w.z-u.pos.z):0;return;}
+  if(air){u.chkT=(u.chkT||0)+dt;if(u.chkT>=2){u.chkT=0;if(u.cx===undefined||Math.hypot(u.pos.x-u.cx,u.pos.z-u.cz)>1.5){u.imp=clock;u.sst=0;}u.cx=u.pos.x;u.cz=u.pos.z;}}
+  else{const d=Math.hypot(w.x-u.pos.x,w.z-u.pos.z);
+    if(u.tk!==w){u.tk=w;u.bestD=d;u.imp=clock;u.sst=0;}else if(d<u.bestD-1.5){u.bestD=d;u.imp=clock;u.sst=0;}
+    // surveillance longue : aucun rapprochement de la destination finale depuis 30 s -> point de passage abandonné
+    const L=u.wp[u.wp.length-1],fd=Math.hypot(L.x-u.pos.x,L.z-u.pos.z);
+    if(u.fL!==L||u.fimp===undefined){u.fL=L;u.fbest=fd;u.fimp=clock;}else if(fd<u.fbest-3){u.fbest=fd;u.fimp=clock;}
+    if(clock-u.fimp>30&&u.k<u.wp.length-1){const r=route(u.pos.x,u.pos.z,L.x,L.z);if(r){u.wp=r.concat([L]);u.k=0;}else u.k++;u.fimp=clock;u.fbest=fd;u.imp=clock;u.sst=0;
+      stuckLog.push({id:u.id,type:u.type,team:u.team,x:r1(u.pos.x),z:r1(u.pos.z),act:'point de passage abandonné',t:r1(clock)});return;}}
+  const t=clock-u.imp,log=act=>{stuckLog.push({id:u.id,type:u.type,team:u.team,x:r1(u.pos.x),z:r1(u.pos.z),act,t:r1(clock)});if(stuckLog.length>40)stuckLog.shift();};
+  const reroute=(x,z)=>{if(air||u.k>=u.wp.length)return false;const r=route(x,z,u.wp[u.k].x,u.wp[u.k].z);if(!r)return false;
+    u.wp=r.concat(u.wp.slice(u.k));u.k=0;u.stuckT=0;u.tk=u.wp[0];u.bestD=Math.hypot(u.wp[0].x-u.pos.x,u.wp[0].z-u.pos.z);return true;};
+  if(t>6&&u.sst<1){u.sst=1;log(reroute(u.pos.x,u.pos.z)?'itinéraire':'itinéraire introuvable');}
+  else if(t>12&&u.sst<2){u.sst=2;let done=false;
+    for(let k=0;k<16&&!done;k++){const a=Math.atan2(w.x-u.pos.x,w.z-u.pos.z)+(k%2?1:-1)*Math.ceil(k/2)*Math.PI/8,d=u.r+3;
+      const x=u.pos.x+Math.sin(a)*d,z=u.pos.z+Math.cos(a)*d;if(freeSpot(u,x,z,false)){u.pos.x=x;u.pos.z=z;done=true;}}
+    log(done?'décalage':'décalage impossible');}
+  else if(t>20){const {NODES}=graph();let done=false;
+    for(const[i]of nearestNodes(u.pos.x,u.pos.z,12)){const n=NODES[i];if(!freeSpot(u,n.x,n.z,true))continue;
+      fx.explode(u.pos.x,(u.gy||0)+1,u.pos.z,0.4);u.pos.x=n.x;u.pos.z=n.z;u.gy=city.groundAt(n.x,n.z);reroute(n.x,n.z);done=true;break;}
+    u.imp=clock;u.sst=0;log(done?'replacée':'replacement impossible');}
 }
 function updateUnitsHost(dt){
   for(const u of units){
@@ -563,9 +630,9 @@ function updateUnitsHost(dt){
     if(u.exitT>0){u.exitT-=dt;const w=u.wp[u.k];if(w){const want=Math.atan2(w.x-u.pos.x,w.z-u.pos.z);u.head=angLerp(u.head,want,dt*4);
       u.pos.x+=Math.sin(u.head)*s.sp*dt;u.pos.z+=Math.cos(u.head)*s.sp*dt;if(Math.hypot(w.x-u.pos.x,w.z-u.pos.z)<3)u.k++;}continue;}
     if(!s.air){
-      let moving=true;
+      let moving=true;u.want=false;
       if(tgt&&tgt.kind!=='p'&&Math.hypot(tgt.pos.x-u.pos.x,tgt.pos.z-u.pos.z)<s.range*0.75)moving=false;
-      if(moving&&u.k<u.wp.length){
+      if(moving&&u.k<u.wp.length){u.want=true;
         const w=u.wp[u.k];let want=Math.atan2(w.x-u.pos.x,w.z-u.pos.z);
         if(Math.hypot(w.x-u.pos.x,w.z-u.pos.z)<4)u.k++;
         if(u.stuckT>0){u.stuckT-=dt;want=u.alt;}
@@ -593,12 +660,13 @@ function updateUnitsHost(dt){
         else{const a=u.t*0.35;gx=gcx+Math.cos(a)*16;gz=gcz+Math.sin(a)*9;if(tgt&&Math.hypot(tgt.pos.x-gcx,tgt.pos.z-gcz)>60)tgt=null;}}
       else{const a=u.t*0.15,fz=MAP.fortZ*sgn(u.team);gx=Math.cos(a)*14;gz=fz+Math.sin(a)*10;
         if(tgt&&Math.hypot(tgt.pos.x,tgt.pos.z-fz)<45){gx=(gx+tgt.pos.x)/2;gz=(gz+tgt.pos.z)/2;}}
-      const mx=gx-u.pos.x,mz=gz-u.pos.z,ml=Math.hypot(mx,mz);
+      const mx=gx-u.pos.x,mz=gz-u.pos.z,ml=Math.hypot(mx,mz);u.want=ml>4;u.goal={x:gx,z:gz};
       if(ml>0.5){const sp=Math.min(s.sp,ml*1.5);u.pos.x+=mx/ml*sp*dt;u.pos.z+=mz/ml*sp*dt;}
       city.collide(u.pos,u.r,{air:true});
       const fa=tgt?Math.atan2(tgt.pos.x-u.pos.x,tgt.pos.z-u.pos.z):(ml>1?Math.atan2(mx,mz):u.head);
       u.head=angLerp(u.head,fa,dt*3);
     }
+    checkStuck(u,dt);
     u.cd-=dt;
     if(tgt&&u.cd<=0){
       const a=u.head+(s.air?0:u.aux),dx=tgt.pos.x-u.pos.x,dz=tgt.pos.z-u.pos.z;
@@ -691,10 +759,10 @@ function graph(){
 }
 function nearestNodes(x,z,k){return graph().NODES.map((n,i)=>[i,Math.hypot(n.x-x,n.z-z)]).sort((a,b)=>a[1]-b[1]).slice(0,k);}
 /* trajet direct praticable : ni bâtiment ni falaise (marche max 0,9 m tous les 1,5 m) ; les ascenseurs passent par le graphe */
-function walkable(ax,az,bx,bz){
+function walkable(ax,az,bx,bz,clr){
   const n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.5);let g=city.groundAt(ax,az);
   for(let i=1;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;
-    const h=city.groundAt(x,z);if(Math.abs(h-g)>0.9)return false;g=h;if(city.inBuilding(x,z,h+0.5))return false;}
+    const h=city.groundAt(x,z);if(Math.abs(h-g)>0.9)return false;g=h;if(city.inBuilding(x,z,h+(clr||0.5)))return false;}
   return true;
 }
 function waypoint(px,pz,gx,gz){
@@ -768,11 +836,11 @@ function botUpgrade(){
 function botBuy(dt){
   const at=botAt();
   if(bot.queue.length){if(!at)return;bot.qT=(bot.qT||0)-dt;if(bot.qT<=0){bot.qT=0.7;const[what,lane]=bot.queue.shift();
-    if(points[1]>=costAt(1,what,at)&&units.filter(u=>!u.dead&&u.team===1).length<diff.maxU&&!oneOf(1,what))spawnUnit(1,what,lane,at);}return;}
+    if(points[1]>=costAt(1,what,at)&&ucount(1)<diff.maxU&&!oneOf(1,what))spawnUnit(1,what,lane,at);}return;}
   if(bot.order){if(clock-bot.order.t>30)bot.order=null;else if(at){bot.queue=bot.order.list.map(w=>[w,bot.order.lane]);bot.order=null;}return;}
   if(at&&Math.random()<dt*0.5)botUpgrade();
   bot.buyT-=dt;if(bot.buyT>0)return;bot.buyT=diff.buy*R(0.8,1.25);
-  const mine=units.filter(u=>!u.dead&&u.team===1);if(mine.length>=diff.maxU)return;
+  const mine=units.filter(u=>!u.dead&&u.team===1);if(ucount(1)>=diff.maxU)return;
   const pts=points[1],air=mine.filter(u=>ST[u.type].air).length;
   const threat=units.some(u=>!u.dead&&u.team===0&&Math.hypot(u.pos.x,u.pos.z+MAP.spawnZ)<65)||(pilots[0].alive&&inBase(1,pilots[0].pos.x,pilots[0].pos.z,20));
   const score=MAP.lanes.map(x=>turrets.filter(t=>tActive(t)&&t.owner===0&&Math.abs(t.pos.x-x)<20).length+Math.random()*1.5);
@@ -915,7 +983,7 @@ function onPeerLeft(){
 }
 function packSnap(){
   const ev=events;events=[];
-  return {t:'s',pts:[Math.floor(points[0]),Math.floor(points[1])],
+  return {t:'s',pts:[Math.floor(points[0]),Math.floor(points[1])],q:queued,
     pl:pilots.map((p,i)=>[r1(p.pos.x),r1(p.pos.z),r1(p.vel.x),r1(p.vel.z),p.mode==='car'?1:0,r2(p.aimA),r2(p.legA),r2(p.carA),Math.ceil(p.hp),p.alive?1:0,spawnSeq[i],p.boostT>0?1:0,Math.ceil(respawnT[i]),p.ammoM,p.ammoH,Math.max(0,Math.ceil(p.shieldT)),Math.max(0,Math.ceil(p.powerT))]),
     u:units.filter(u=>!u.dead).map(u=>[u.id,UT[u.type],u.team,r1(u.pos.x),r1(u.pos.z),r2(u.head),r2(u.aux),Math.ceil(u.hp),Math.ceil(u.maxHp)]),
     tu:turrets.map(t=>[t.owner,Math.ceil(t.hp),r2(t.head),t.alive?1:0,t.maxHp]),
@@ -924,7 +992,7 @@ function packSnap(){
     mi:mines.map(m=>[m.id,m.team,r1(m.pos.x),r1(m.pos.z)]),pw:powers.map(w=>w.type),li:city.lifts.map(l=>[r2(l.h),l.target]),ev};
 }
 function applySnap(m){
-  lastSnapAt=clock;points=m.pts;
+  lastSnapAt=clock;points=m.pts;if(m.q)queued=m.q;
   const a=m.pl[0],p0=pilots[0];
   if(!p0.net||a[10]!==p0.seq){p0.seq=a[10];p0.pos.set(a[0],0,a[1]);}
   p0.net={x:a[0],z:a[1],vx:a[2],vz:a[3],m:a[4]?'car':'mech',a:a[5],l:a[6],c:a[7]};p0.hp=a[8];p0.alive=!!a[9];p0.boostT=a[11]?0.1:0;p0.shieldT=a[15]||0;p0.powerT=a[16]||0;
@@ -1057,7 +1125,7 @@ function hudSplit(){
     const p=pilots[i];
     h.hp.style.width=(Math.max(0,p.hp)/p.maxHp*100).toFixed(0)+'%';h.hp.parentNode.classList.toggle('low',p.hp<30);
     h.heatW.style.display=p.heatOn?'block':'none';if(p.heatOn){h.heat.style.width=(p.heat*100).toFixed(0)+'%';h.heatW.classList.toggle('hot',p.hot);}
-    setText(h.pts,String(Math.floor(points[i])));setText(h.u,`${units.filter(u=>!u.dead&&u.team===i).length}/${MAXU} unités`);
+    setText(h.pts,String(Math.floor(points[i])));setText(h.u,`${units.filter(u=>!u.dead&&u.team===i).length}/${MAXU} unités${queued[i]?' +'+queued[i]:''}`);
     setText(h.obj,objective(i));
     setText(h.s,p.mode==='car'?'TURBO':secLabel(p));
     h.s.style.setProperty('--p',(p.mode==='car'?1-Math.max(0,p.boostCd)/3:1-Math.max(0,p.missCd)/(p.missMax||5)).toFixed(2));
@@ -1098,6 +1166,7 @@ const Assault=G.Assault={
     outposts.forEach(o=>{setOutpost(o,-1,0);o.flash=0;o.capT=-1;o.capP=0;});
     hqs.forEach(h=>{h.hp=h.maxHp;h.flash=0;G.setFlash(h.mesh,false);});
     city.lifts.forEach(L=>{L.h=L.target=L.h0;L.stopT=L.idleT=L.coolT=0;});
+    spawnQ=[[],[]];spawnReady={};queued=[0,0];stuckLog.length=0;
     powers.forEach(w=>{setPower(w,'');w.t=R(4,10);});
     UPG=!opts||opts.upg!==false;tabs=['units','units'];
     for(const t of[0,1])for(const k of Object.keys(BUP))setBaseUp(t,k,0);
@@ -1124,7 +1193,7 @@ const Assault=G.Assault={
     if(r==='solo'){setTimeout(()=>{if(state==='play')G.message(`CAPITAINE ORAGE · ${diff.name}`,2.5,TEAM[1].css);},2600);G.say('Capitaine Orage entre en scène.');}else G.say('Assaut de secteur. Bonne chance.');
   },
   setPeer(id){peerId=id;},
-  get debug(){return {bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
+  get debug(){return {stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
   stop(){state='off';G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
     $('ptsWrap').style.display='none';$('hud').classList.remove('split');document.body.classList.remove('split');$('splitHud').style.display='none';G.renderer.setScissorTest(false);},
   action(a,who){
@@ -1187,7 +1256,7 @@ const Assault=G.Assault={
         if(alertT[t]<=0&&(pilots[1-t].alive&&inBase(t,pilots[1-t].pos.x,pilots[1-t].pos.z,12)||units.some(u=>!u.dead&&u.team!==t&&inBase(t,u.pos.x,u.pos.z,14)))){alertT[t]=12;announce('base',t);}
       }
       if(!split()){if(me.alive&&me.hp<lastHp-0.5){G.flashDamage();G.sfx.hit();G.shake=Math.max(G.shake,0.35);}lastHp=me.hp;}
-      updateUnitsHost(dt);if(state!=='play')return;
+      updateSpawnQ();updateUnitsHost(dt);if(state!=='play')return;
       updateTurretsHost(dt);updatePowersHost(dt);
       if(gdd()){updateCaptureHost(dt);updateMinesHost(dt);if(state!=='play')return;
         incomeT+=dt;if(incomeT>=1){incomeT-=1;for(const t of[0,1]){const n=1+outposts.filter(o=>o.owner===t).length+outposts.filter(o=>o.owner===t&&o.spec==='relay').length;points[t]+=t===1&&role==='solo'?n*diff.inc:n;}}}
@@ -1241,7 +1310,7 @@ const Assault=G.Assault={
     }else{
       city.occlusion(me.pos.x,me.pos.z);
       const a=look(me);G.followCam(a[0],a[1],dt,false,me.gy);
-      G.hudPilot(me,`${TEAM[myTeam].name} · ${units.filter(u=>!u.dead&&u.team===myTeam).length}/${MAXU} UNITÉS`,objective(myTeam));
+      G.hudPilot(me,`${TEAM[myTeam].name} · ${units.filter(u=>!u.dead&&u.team===myTeam).length}/${MAXU} UNITÉS${queued[myTeam]?` · ${queued[myTeam]} EN FILE`:''}`,objective(myTeam));
       if(me.mode==='mech'){const t=secLabel(me);if(G.hud.special.textContent!==t)G.hud.special.textContent=t;}
       if(gdd()){const ht=`MINE ×${me.ammoH}`;if($('btnHeavy').textContent!==ht)$('btnHeavy').textContent=ht;}
       ptsEl.textContent=Math.floor(points[myTeam]);
