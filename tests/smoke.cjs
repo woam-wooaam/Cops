@@ -73,7 +73,7 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     for(const q of[h,c]){await q.goto(URL);await q.waitForFunction(()=>window.G&&G.Lobby,null,{timeout:15000});}
     await h.evaluate(()=>G.store.set('cops_map_lan','collines'));
     await h.click('#btnLan');await h.click('#btnHost');
-    await c.click('#btnLan');await c.waitForSelector('#rooms .room:not(.off)',{timeout:10000});await c.click('#rooms .room');
+    await c.click('#btnLan');await c.waitForSelector('#rooms .room:not(.off)',{timeout:10000});await c.evaluate(()=>document.querySelector('#rooms .room:not(.off)').click()); // liste redessinée chaque seconde : clic direct
     await h.waitForFunction(()=>!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:10000});
     await h.click('#btnLaunch');
     await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:10000});
