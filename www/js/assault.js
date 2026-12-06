@@ -155,7 +155,7 @@ function setOutpost(o,owner,hp){
   if(o.owner!==owner){G.setFlash(o.mesh,false);o.owner=owner;o.dead=owner<0;o.bld.visible=gdd()||owner>=0;
     const m=ownerRing(owner);o.pad.material=m;o.cross.material=m;o.lamp.material=ownerMat(owner);o.body.material=owner<0?M.gray:owner?M.rBody:M.blue;
     setOutLvl(o,owner>=0?1:0,'');
-    if(gdd())for(const t of turrets)if(t.link===o.i){setOwner(t,owner);t.hp=t.maxHp;t.alive=true;t.respawnT=0;}}
+    for(const t of turrets)if(t.link===o.i){setOwner(t,owner);t.hp=t.maxHp;t.alive=true;t.respawnT=0;}}
   o.hp=hp;
 }
 function setOutLvl(o,lvl,spec){
@@ -163,7 +163,7 @@ function setOutLvl(o,lvl,spec){
   o.pips[0].visible=lvl>=2;o.pips[1].visible=lvl>=3;
   o.specM.visible=!!spec;if(spec)o.specM.material=dcl(basic(SPEC[spec].col));
   const mx=o.baseMax*(lvl>=2?1.5:1)*(spec==='bastion'?1.35:1);if(!gdd()&&o.owner>=0){o.hp=Math.min(mx,o.hp+(mx-o.maxHp));}o.maxHp=mx;
-  if(gdd())for(const t of turrets)if(t.link===o.i){const m=lvl>=2?120:80;if(t.alive)t.hp=Math.min(m,t.hp+(m-t.maxHp));t.maxHp=m;t.boost=lvl>=2;}
+  for(const t of turrets)if(t.link===o.i){const m=lvl>=2?120:80;if(t.alive)t.hp=Math.min(m,t.hp+(m-t.maxHp));t.maxHp=m;t.boost=lvl>=2;}
 }
 function setBaseUp(team,k,lvl){
   up[team][k]=lvl;
@@ -190,7 +190,7 @@ function upgInfoHtml(team){
     if(u.maint)L.push(`Maintenance ${u.maint}/3 : <i>réparation${gdd()?' et recharge':''} ${pc(50*u.maint)}</i>`);
     if(u.hq&&gdd())L.push(`Bouclier du QG ${u.hq}/3 : <i>dégâts subis ${pc(-15*u.hq)}</i>`);}
   else{const o=at.o;L.push(`<b>AVANT-POSTE · NIVEAU ${o.lvl>=2?o.lvl:1}</b>`);
-    if(o.lvl>=2)L.push(`Niveau 2 : <i>${gdd()?'tourelles liées PV +50 %, tir +33 %':'structure PV +50 %'}, réparation ×1,3</i>`);
+    if(o.lvl>=2)L.push(`Niveau 2 : <i>${gdd()?'':'structure PV +50 %, '}tourelles liées PV +50 %, tir +33 %, réparation ×1,3</i>`);
     if(o.spec==='relay')L.push(`Relais : <i>revenu +1 point ${gdd()?'/ s':'/ 2 s'}</i>`);
     if(o.spec==='factory')L.push(`Usine : <i>prix des unités −30 %</i> (${MAP.units.map(k=>`${{tank:'tank',dread:'dread',gun:'hélico',fort:'fort.'}[k]} ${costAt(team,k,at)}`).join(' · ')})`);
     if(o.spec==='bastion')L.push(`Bastion : <i>${gdd()?'capture ennemie 2× plus lente':'structure PV +35 %'}, réparation ×1,6</i>`);}
@@ -198,6 +198,13 @@ function upgInfoHtml(team){
   return L.join('<br>');
 }
 function showUpgInfo(el,team){const h=upgInfoHtml(team);if(el._h!==h){el._h=h;el.innerHTML=h;el.style.display=h?'block':'none';}}
+/* revenu en points par seconde (mêmes règles que la boucle de revenu de l'hôte) */
+function incomeRate(t){
+  const own=outposts.filter(o=>o.owner===t).length,relay=outposts.filter(o=>o.owner===t&&o.spec==='relay').length;
+  let v=gdd()?1+own+relay:(1+relay)/2+turrets.filter(q=>!q.base&&q.owner===t&&q.alive).length/5;
+  if(t===1&&role==='solo')v*=diff.inc;return v;
+}
+const incomeTxt=t=>`+${String(Math.round(incomeRate(t)*10)/10).replace('.',',')}/s`;
 function doUpgrade(team,k){
   if(!UPG)return false;
   const opts=upgOptions(team)||[],opt=opts.find(o=>o.k===k);
@@ -535,7 +542,7 @@ function hurt(e,d,by){
   if(e.kind==='t'){
     if(!tActive(e))return;e.hp-=d;flash(e);
     if(e.hp<=0){
-      if(e.base||gdd()){e.alive=false;e.hp=0;e.respawnT=e.base?(gdd()?60:40)*(1-0.2*up[e.owner].tur):30;if(by>=0)points[by]+=e.base?15:10;boom(e.pos.x,2,e.pos.z,2.2);
+      if(e.base||gdd()||e.link!==undefined){e.alive=false;e.hp=0;e.respawnT=e.base?(gdd()?60:40)*(1-0.2*up[e.owner].tur):30;if(by>=0)points[by]+=e.base?15:10;boom(e.pos.x,2,e.pos.z,2.2);
         if(e.base){announce('bturret',e.owner);const h=hqs[e.owner];if(h&&hqVulnerable(h))announce('shield',e.owner);}}
       else if(by>=0){setOwner(e,by);e.hp=e.maxHp;points[by]+=10;boom(e.pos.x,2,e.pos.z,1.8);announce('cap',by);}
       else e.hp=1;}
@@ -829,7 +836,7 @@ function botThink(){
   }else{
     const pad=outposts.filter(o=>o.owner<0).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z))[0];
     if(pad&&points[1]>=COST.outpost+10&&(bot.state==='outpost'||Math.random()<0.5)){bot.state='outpost';bot.goal={x:pad.pos.x,z:pad.pos.z};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,28);return;}
-    const caps=turrets.filter(t=>t.alive&&t.owner!==1&&!t.base).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z));
+    const caps=turrets.filter(t=>t.alive&&t.owner!==1&&!t.base&&t.link===undefined).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z));
     if(caps.length&&dist2(caps[0],p.pos.x,p.pos.z)<95){bot.state='capture';bot.tgt=caps[0];bot.goal={x:caps[0].pos.x,z:caps[0].pos.z};return;}
   }
   // Pression / escorte : accompagner le tank le plus avancé et détruire les tourelles qui le bloquent
@@ -1057,13 +1064,13 @@ const SP=[];
   const root=$('splitHud');
   for(const i of[0,1]){
     const d=document.createElement('div');d.className='sp sp'+i;
-    d.innerHTML=`<div class="spTop"><div class="spBars"><div class="spName" style="color:${TEAM[i].css}">J${i+1} · ${TEAM[i].name}</div><div class="bar"><i class="spHp"></i></div><div class="bar heat spHeatW"><i class="spHeat"></i></div><div class="spPts">PTS <b class="spPtsV">0</b> · <span class="spU"></span></div></div><canvas class="spMini" width="120" height="120"></canvas></div>
+    d.innerHTML=`<div class="spTop"><div class="spBars"><div class="spName" style="color:${TEAM[i].css}">J${i+1} · ${TEAM[i].name}</div><div class="bar"><i class="spHp"></i></div><div class="bar heat spHeatW"><i class="spHeat"></i></div><div class="spPts">PTS <b class="spPtsV">0</b><i class="spInc"></i> · <span class="spU"></span></div></div><canvas class="spMini" width="120" height="120"></canvas></div>
       <div class="spObj"></div><div class="spUpg"></div><div class="spDmg"></div>
       <div class="spBtns"><button class="act spS">MISSILES</button><button class="act spM">TRANS-<br>FORMER</button><button class="act spH">MINE</button></div>
       <div class="spBuy"><button class="tabb">AMÉL. ▸</button><div class="upg"></div><div class="lanes">${[0,1,2].map(l=>`<button class="ln" data-l="${l}">${['G','C','D'][l]}</button>`).join('')}</div>${['tank','dread','gun','fort'].map(u=>`<button class="bt" data-u="${u}">${{tank:'TANK',dread:'DREAD',gun:'HÉLICO',fort:'FORT.'}[u]}<i></i></button>`).join('')}<button class="bt spOut" data-u="outpost">AVANT-POSTE<i>30</i></button></div>`;
     root.appendChild(d);
     const q=c=>d.querySelector(c),on=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.initAudio();fn();});
-    const h={root:d,hp:q('.spHp'),heatW:q('.spHeatW'),heat:q('.spHeat'),pts:q('.spPtsV'),u:q('.spU'),obj:q('.spObj'),upg:q('.spUpg'),mini:q('.spMini'),dmg:q('.spDmg'),s:q('.spS'),m:q('.spM'),h:q('.spH'),buy:q('.spBuy'),shown:null,last:{}};
+    const h={root:d,hp:q('.spHp'),heatW:q('.spHeatW'),heat:q('.spHeat'),pts:q('.spPtsV'),inc:q('.spInc'),u:q('.spU'),obj:q('.spObj'),upg:q('.spUpg'),mini:q('.spMini'),dmg:q('.spDmg'),s:q('.spS'),m:q('.spM'),h:q('.spH'),buy:q('.spBuy'),shown:null,last:{}};
     on(h.s,()=>G.act('special',i));on(h.m,()=>G.act('transform',i));on(h.h,()=>G.act('heavy',i));
     d.querySelectorAll('.spBuy [data-u]').forEach(b=>on(b,()=>doBuy(b.dataset.u,i)));
     d.querySelectorAll('.spBuy [data-l]').forEach(b=>on(b,()=>{lanes[i]=+b.dataset.l;}));
@@ -1144,7 +1151,7 @@ function hudSplit(){
     const p=pilots[i];
     h.hp.style.width=(Math.max(0,p.hp)/p.maxHp*100).toFixed(0)+'%';h.hp.parentNode.classList.toggle('low',p.hp<30);
     h.heatW.style.display=p.heatOn?'block':'none';if(p.heatOn){h.heat.style.width=(p.heat*100).toFixed(0)+'%';h.heatW.classList.toggle('hot',p.hot);}
-    setText(h.pts,String(Math.floor(points[i])));setText(h.u,`${units.filter(u=>!u.dead&&u.team===i).length}/${MAXU} unités${queued[i]?' +'+queued[i]:''}`);
+    setText(h.pts,String(Math.floor(points[i])));setText(h.inc,incomeTxt(i));setText(h.u,`${units.filter(u=>!u.dead&&u.team===i).length}/${MAXU} unités${queued[i]?' +'+queued[i]:''}`);
     setText(h.obj,objective(i));
     setText(h.s,p.mode==='car'?'TURBO':secLabel(p));
     h.s.style.setProperty('--p',(p.mode==='car'?1-Math.max(0,p.boostCd)/3:1-Math.max(0,p.missCd)/(p.missMax||5)).toFixed(2));
@@ -1332,7 +1339,7 @@ const Assault=G.Assault={
       G.hudPilot(me,`${TEAM[myTeam].name} · ${units.filter(u=>!u.dead&&u.team===myTeam).length}/${MAXU} UNITÉS${queued[myTeam]?` · ${queued[myTeam]} EN FILE`:''}`,objective(myTeam));
       if(me.mode==='mech'){const t=secLabel(me);if(G.hud.special.textContent!==t)G.hud.special.textContent=t;}
       if(gdd()){const ht=`MINE ×${me.ammoH}`;if($('btnHeavy').textContent!==ht)$('btnHeavy').textContent=ht;}
-      ptsEl.textContent=Math.floor(points[myTeam]);
+      ptsEl.textContent=Math.floor(points[myTeam]);setText($('incTxt'),incomeTxt(myTeam));
       drawMini($('mini'),G.camFlip,myTeam);showUpgInfo($('upgInfo'),myTeam);
     }
     if(gdd())hqs.forEach((h,i)=>{hqEls[i].style.width=(h.hp/h.maxHp*100).toFixed(1)+'%';});

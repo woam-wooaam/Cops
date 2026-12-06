@@ -106,7 +106,9 @@ const secteur={
   XB:80,ZB:130,sky:0x120a26,lanes:[-55,0,55],zs:[-93,-50,0,50,93],front:93,hqZ:116,spawnZ:108,unitZ:96,airZ:110,gunHomeZ:90,fortZ:80,
   base:{x0:-17,x1:17,zn:101,zf:123},
   turrets:mirrorAll([[-55,-25],[0,-28],[55,-72],[-27,-50]].map(([x,z])=>({x,z,base:false,team:-1}))).concat([{x:0,z:0,base:false,team:-1}])
-    .concat([[-10,96,0],[10,96,0],[-10,-96,1],[10,-96,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
+    .concat([[-10,96,0],[10,96,0],[-10,-96,1],[10,-96,1]].map(([x,z,t])=>({x,z,base:true,team:t})))
+    // tourelles d'avant-poste : actives une fois l'avant-poste construit, perdues avec lui
+    .concat([[-66,0,0],[-44,0,0],[44,0,1],[66,0,1]].map(([x,z,l])=>({x,z,base:false,team:-1,link:l}))),
   outposts:[{x:-55,z:0},{x:55,z:0}],
   powerups:[{x:-27,z:0},{x:27,z:0},{x:-55,z:-62},{x:55,z:62},{x:55,z:-40},{x:-55,z:40},{x:-39,z:-31},{x:39,z:31}],
   costs:{tank:15,dread:50,gun:20,fort:50,outpost:30},units:['tank','dread','gun','fort'],
