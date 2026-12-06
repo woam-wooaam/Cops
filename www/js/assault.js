@@ -180,6 +180,24 @@ function upgOptions(team){
   if(o.lvl===2)return Object.keys(SPEC).map(k=>({k:'o:'+k,label:SPEC[k].name,sub:'NIV. 3',cost:OUP.spec,max:false}));
   return [{k:'o:done',label:SPEC[o.spec].name,sub:'3/3',cost:0,max:true}];
 }
+/* récapitulatif des améliorations déjà achetées, affiché quand le pilote est à sa base ou sur un de ses avant-postes */
+function upgInfoHtml(team){
+  if(!UPG)return '';const p=pilots[team],at=p.alive&&canBuyAt(team,p);if(!at)return '';
+  const L=[],pc=v=>`${v>0?'+':'−'}${Math.abs(Math.round(v))} %`;
+  if(at.where==='base'){const u=up[team];L.push('<b>QG · AMÉLIORATIONS</b>');
+    if(u.tur)L.push(`Tourelles blindées ${u.tur}/3 : <i>PV ${pc(25*u.tur)}, réapparition ${pc(-20*u.tur)}</i>`);
+    if(u.shop)L.push(`Atelier ${u.shop}/3 : <i>blindage des unités ${pc(20*u.shop)}</i>`);
+    if(u.maint)L.push(`Maintenance ${u.maint}/3 : <i>réparation${gdd()?' et recharge':''} ${pc(50*u.maint)}</i>`);
+    if(u.hq&&gdd())L.push(`Bouclier du QG ${u.hq}/3 : <i>dégâts subis ${pc(-15*u.hq)}</i>`);}
+  else{const o=at.o;L.push(`<b>AVANT-POSTE · NIVEAU ${o.lvl>=2?o.lvl:1}</b>`);
+    if(o.lvl>=2)L.push(`Niveau 2 : <i>${gdd()?'tourelles liées PV +50 %, tir +33 %':'structure PV +50 %'}, réparation ×1,3</i>`);
+    if(o.spec==='relay')L.push(`Relais : <i>revenu +1 point ${gdd()?'/ s':'/ 2 s'}</i>`);
+    if(o.spec==='factory')L.push(`Usine : <i>prix des unités −30 %</i> (${MAP.units.map(k=>`${{tank:'tank',dread:'dread',gun:'hélico',fort:'fort.'}[k]} ${costAt(team,k,at)}`).join(' · ')})`);
+    if(o.spec==='bastion')L.push(`Bastion : <i>${gdd()?'capture ennemie 2× plus lente':'structure PV +35 %'}, réparation ×1,6</i>`);}
+  if(L.length===1)L.push('<span class="no">Aucune amélioration achetée</span>');
+  return L.join('<br>');
+}
+function showUpgInfo(el,team){const h=upgInfoHtml(team);if(el._h!==h){el._h=h;el.innerHTML=h;el.style.display=h?'block':'none';}}
 function doUpgrade(team,k){
   if(!UPG)return false;
   const opts=upgOptions(team)||[],opt=opts.find(o=>o.k===k);
@@ -1040,12 +1058,12 @@ const SP=[];
   for(const i of[0,1]){
     const d=document.createElement('div');d.className='sp sp'+i;
     d.innerHTML=`<div class="spTop"><div class="spBars"><div class="spName" style="color:${TEAM[i].css}">J${i+1} · ${TEAM[i].name}</div><div class="bar"><i class="spHp"></i></div><div class="bar heat spHeatW"><i class="spHeat"></i></div><div class="spPts">PTS <b class="spPtsV">0</b> · <span class="spU"></span></div></div><canvas class="spMini" width="120" height="120"></canvas></div>
-      <div class="spObj"></div><div class="spDmg"></div>
+      <div class="spObj"></div><div class="spUpg"></div><div class="spDmg"></div>
       <div class="spBtns"><button class="act spS">MISSILES</button><button class="act spM">TRANS-<br>FORMER</button><button class="act spH">MINE</button></div>
       <div class="spBuy"><button class="tabb">AMÉL. ▸</button><div class="upg"></div><div class="lanes">${[0,1,2].map(l=>`<button class="ln" data-l="${l}">${['G','C','D'][l]}</button>`).join('')}</div>${['tank','dread','gun','fort'].map(u=>`<button class="bt" data-u="${u}">${{tank:'TANK',dread:'DREAD',gun:'HÉLICO',fort:'FORT.'}[u]}<i></i></button>`).join('')}<button class="bt spOut" data-u="outpost">AVANT-POSTE<i>30</i></button></div>`;
     root.appendChild(d);
     const q=c=>d.querySelector(c),on=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.initAudio();fn();});
-    const h={root:d,hp:q('.spHp'),heatW:q('.spHeatW'),heat:q('.spHeat'),pts:q('.spPtsV'),u:q('.spU'),obj:q('.spObj'),mini:q('.spMini'),dmg:q('.spDmg'),s:q('.spS'),m:q('.spM'),h:q('.spH'),buy:q('.spBuy'),shown:null,last:{}};
+    const h={root:d,hp:q('.spHp'),heatW:q('.spHeatW'),heat:q('.spHeat'),pts:q('.spPtsV'),u:q('.spU'),obj:q('.spObj'),upg:q('.spUpg'),mini:q('.spMini'),dmg:q('.spDmg'),s:q('.spS'),m:q('.spM'),h:q('.spH'),buy:q('.spBuy'),shown:null,last:{}};
     on(h.s,()=>G.act('special',i));on(h.m,()=>G.act('transform',i));on(h.h,()=>G.act('heavy',i));
     d.querySelectorAll('.spBuy [data-u]').forEach(b=>on(b,()=>doBuy(b.dataset.u,i)));
     d.querySelectorAll('.spBuy [data-l]').forEach(b=>on(b,()=>{lanes[i]=+b.dataset.l;}));
@@ -1121,6 +1139,7 @@ function objective(team){
 }
 const secLabel=p=>(G.SEC[p.sec]||G.SEC.missile).name+(gdd()?` ×${p.ammoM}`:'');
 function hudSplit(){
+  SP.forEach((h,i)=>showUpgInfo(h.upg,i));
   SP.forEach((h,i)=>{
     const p=pilots[i];
     h.hp.style.width=(Math.max(0,p.hp)/p.maxHp*100).toFixed(0)+'%';h.hp.parentNode.classList.toggle('low',p.hp<30);
@@ -1194,7 +1213,7 @@ const Assault=G.Assault={
   },
   setPeer(id){peerId=id;},
   get debug(){return {stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
-  stop(){state='off';G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
+  stop(){state='off';[$('upgInfo'),...SP.map(h=>h.upg)].forEach(el=>{el._h=null;el.style.display='none';});G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
     $('ptsWrap').style.display='none';$('hud').classList.remove('split');document.body.classList.remove('split');$('splitHud').style.display='none';G.renderer.setScissorTest(false);},
   action(a,who){
     if(a==='pause'||(a==='hidden'&&(role==='solo'||role==='local'))){if(state==='play')G.pause(role==='solo'||role==='local',leave);return;}
@@ -1314,7 +1333,7 @@ const Assault=G.Assault={
       if(me.mode==='mech'){const t=secLabel(me);if(G.hud.special.textContent!==t)G.hud.special.textContent=t;}
       if(gdd()){const ht=`MINE ×${me.ammoH}`;if($('btnHeavy').textContent!==ht)$('btnHeavy').textContent=ht;}
       ptsEl.textContent=Math.floor(points[myTeam]);
-      drawMini($('mini'),G.camFlip,myTeam);
+      drawMini($('mini'),G.camFlip,myTeam);showUpgInfo($('upgInfo'),myTeam);
     }
     if(gdd())hqs.forEach((h,i)=>{hqEls[i].style.width=(h.hp/h.maxHp*100).toFixed(1)+'%';});
     {// intensité de la musique : ennemis proches, blindage faible, base attaquée

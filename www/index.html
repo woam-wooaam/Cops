@@ -67,6 +67,10 @@ body.split #btnPause{right:auto;left:calc(50% - 48px);top:auto;bottom:calc(8px +
 #hudL{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top))}
 #modeTxt{font-family:Orbitron,sans-serif;font-size:13px;color:#ffe060;text-shadow:0 0 6px #ff9a00}
 #scoreTxt{font-family:Orbitron,sans-serif;font-size:14px;color:#fff;margin-top:2px;text-shadow:0 0 6px #2a8cff}
+#upgInfo{display:none;margin-top:6px;max-width:220px;padding:4px 7px;font-size:10.5px;line-height:1.35;color:#d8f0ff;background:rgba(6,10,30,.62);border-left:3px solid #ffe060}
+#upgInfo b{color:#ffe060;font-family:Orbitron,sans-serif;font-size:10px;letter-spacing:.5px}#upgInfo i{font-style:normal;color:#7dffa0}#upgInfo .no{color:#8a94b0}
+.spUpg{display:none;position:absolute;left:6px;top:calc(104px + env(safe-area-inset-top));max-width:46%;padding:3px 6px;font-size:9.5px;line-height:1.3;color:#d8f0ff;background:rgba(6,10,30,.62);border-left:3px solid #ffe060}
+.spUpg b{color:#ffe060}.spUpg i{font-style:normal;color:#7dffa0}.spUpg .no{color:#8a94b0}
 #ptsWrap{display:none;margin-top:6px;font-family:Orbitron,sans-serif;font-size:13px;color:#ffe060}
 #ptsTxt{font-size:24px;font-weight:900;color:#fff;text-shadow:0 0 10px #ffb000;vertical-align:-3px;margin-left:4px}
 #hudC{position:absolute;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));text-align:center;width:min(56vw,420px)}
@@ -105,7 +109,7 @@ body.split #btnPause{right:auto;left:calc(50% - 48px);top:auto;bottom:calc(8px +
 @media (max-width:700px){#buyPanel{max-width:calc(100vw - 20px);bottom:auto;top:calc(110px + env(safe-area-inset-top))}}
 </style>
 <div id="hud">
-  <div id="hudL"><div class="lbl">BLINDAGE</div><div class="bar" id="hpBar"><i id="hpFill"></i></div><div id="modeTxt">MODE ROBOT</div><div id="scoreTxt">0</div><div id="heatWrap"><div class="lbl">CHALEUR</div><div class="bar heat"><i id="heatFill"></i></div></div><div id="ptsWrap">POINTS<span id="ptsTxt">0</span></div></div>
+  <div id="hudL"><div class="lbl">BLINDAGE</div><div class="bar" id="hpBar"><i id="hpFill"></i></div><div id="modeTxt">MODE ROBOT</div><div id="scoreTxt">0</div><div id="heatWrap"><div class="lbl">CHALEUR</div><div class="bar heat"><i id="heatFill"></i></div></div><div id="ptsWrap">POINTS<span id="ptsTxt">0</span></div><div id="upgInfo"></div></div>
   <div id="hudC"><div id="objTxt"></div><div id="hqBars"><div class="row2"><span style="color:#4fa8ff">QG BLEU</span><div class="bar b0"><i id="hq0"></i></div><div class="bar b1"><i id="hq1"></i></div><span style="color:#ff4a5a">QG ROUGE</span></div></div><div id="bossWrap"><div class="lbl" id="bossLbl"></div><div class="bar"><i id="bossFill"></i></div></div><div id="msg"></div></div>
   <div id="hudR"><canvas id="mini" width="120" height="120"></canvas></div>
 </div>
