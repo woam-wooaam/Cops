@@ -45,7 +45,7 @@ function terrain(scene,city,list,road){
     if(o.k==='plat'){city.addPlateau(x0,x1,z0,z1,o.h);slab(scene,x0,x1,z0,z1,o.h,o.h,'z',o.road?roadTop():null,o.road?[1,(z1-z0)/16]:null,o.base);
       if(!o.road){const b=new THREE.Mesh(box(x1-x0+0.12,0.45,z1-z0+0.12),hazard);b.position.set((x0+x1)/2,o.h-0.3,(z0+z1)/2);scene.add(b);}}
     else if(o.k==='ramp'){city.addRamp(x0,x1,z0,z1,ha,hb,o.axis);slab(scene,x0,x1,z0,z1,ha,hb,o.axis,o.road?roadTop():null,o.road?[1,(z1-z0)/16]:null);}
-    else if(o.k==='lift'){const L=city.addLift(x0,x1,z0,z1,0,o.h),cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
+    else if(o.k==='lift'){const L=city.addLift(x0,x1,z0,z1,o.h0||0,o.h),cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
       const g=new THREE.Group();g.position.set(cx,0,cz);scene.add(g);L.mesh=g;
       const pl=new THREE.Mesh(box(w-0.2,0.5,d-0.2),hazard);pl.position.y=-0.25;g.add(pl);
       const top=new THREE.Mesh(box(w-1.4,0.06,d-1.4),M.dark);top.position.y=0.03;g.add(top);
@@ -108,8 +108,14 @@ const secteur={
   turrets:mirrorAll([[-55,-25],[0,-28],[55,-72],[-27,-50]].map(([x,z])=>({x,z,base:false,team:-1}))).concat([{x:0,z:0,base:false,team:-1}])
     .concat([[-10,96,0],[10,96,0],[-10,-96,1],[10,-96,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
   outposts:[{x:-55,z:0},{x:55,z:0}],
-  powerups:[{x:-27,z:0},{x:27,z:0},{x:-55,z:-62},{x:55,z:62},{x:55,z:-40},{x:-55,z:40}],
+  powerups:[{x:-27,z:0},{x:27,z:0},{x:-55,z:-62},{x:55,z:62},{x:55,z:-40},{x:-55,z:40},{x:-39,z:-31},{x:39,z:31}],
   costs:{tank:15,dread:50,gun:20,fort:50,outpost:30},units:['tank','dread','gun','fort'],
+  /* relief (moitié nord + miroir) : voie centrale surélevée à 3 m (rampes aux deux bouts, échangeur sur la rue transversale),
+     toit-terrasse relié à la voie, ascenseur vers un toit à 9 m avec bonus */
+  relief:[{k:'plat',x0:-7,x1:7,z0:-38,z1:38,h:3,road:true,once:true},{k:'ramp',x0:-7,x1:7,z0:-47,z1:-38,ha:0,hb:3,axis:'z',road:true},
+    {k:'ramp',x0:7,x1:16,z0:-7,z1:7,ha:3,hb:0,axis:'x'},
+    {k:'plat',x0:-26,x1:-7,z0:-36,z1:-22,h:3},{k:'plat',x0:-46,x1:-32,z0:-38,z1:-24,h:9},{k:'lift',x0:-32,x1:-26,z0:-33,z1:-27,h0:3,h:9}],
+  nav:{nodes:[[0,-29],[-16,-29],[-29,-30],[-39,-31]],links:[[0,-29,0,0],[0,-29,0,-50],[0,-29,-16,-29],[-16,-29,-29,-30],[-29,-30,-39,-31]]},
   build(scene,city){
     const rnd=G.rng(7741),brnd=G.rng(99);
     groundPlane(scene,160,260,0,0,'#2e2b3c','#262333');
@@ -118,11 +124,17 @@ const secteur={
     borderWalls(scene,this.XB,this.ZB);
     const XR=[[-80,-62],[-48,-7],[7,48],[62,80]],ZR=[[-86,-57],[-43,-7]],half=[];
     for(const[x0,x1]of XR)for(const[z0,z1]of ZR){
+      if(x0===-48&&z0===-43)continue; // toits accessibles : bloc construit à la main
       const w=x1-x0,d=z1-z0,nx=w>25?2:1,nz=d>25?2:1,cw=(w-(nx-1)*4)/nx,cd=(d-(nz-1)*4)/nz;
       for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){if(rnd()>0.78)continue;
         const bw=cw*(0.7+rnd()*0.3),bd=cd*(0.7+rnd()*0.3);
         half.push([x0+i*(cw+4)+cw/2,z0+j*(cd+4)+cd/2,+bw.toFixed(1),+bd.toFixed(1),+(8+rnd()*16).toFixed(1)]);}}
     for(const[x0,x1]of[[-80,-26],[26,80]])half.push([(x0+x1)/2,-115,x1-x0-6,16,+(10+rnd()*10).toFixed(1)]);
+    half.push([-38,-14,16,11,12]);
+    terrain(scene,city,this.relief,road);
+    for(const sx of[-7.3,7.3])for(const[z0,z1]of[[-38,-7],[7,38]]){if((sx<0)===(z0<0))continue; // garde-corps (sauf côté toit-terrasse)
+      const r=new THREE.Mesh(box(0.5,0.9,z1-z0),lam(0x6a6a7a));r.position.set(sx,3.45,(z0+z1)/2);scene.add(r);
+      const l=new THREE.Mesh(box(0.55,0.12,z1-z0),basic(0xffb040));l.position.set(sx,3.95,(z0+z1)/2);scene.add(l);}
     for(const b of half){city.add(b[0],b[1],b[2],b[3],b[4],brnd);city.add(-b[0],-b[1],b[2],b[3],b[4],brnd);}
     baseWalls(scene,city,this,brnd);
     {const sp={lamps:[],cars:[],palms:[],noCarZ:80};this.lanes.forEach(x=>G.roadSpots(sp,x,-84,84,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-76,76,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,3);}
@@ -213,7 +225,52 @@ const port={
     g.fillStyle='#55555e';for(const x of this.lanes){const c=mm(x-7,-12),d=mm(x+7,12);g.fillRect(Math.min(c.x,d.x),Math.min(c.y,d.y),Math.abs(d.x-c.x),Math.abs(d.y-c.y));}}
 };
 
-G.Maps={secteur,port,list:[secteur,port]};
+/* ===================== Carte 3 : Collines (règles du descriptif, relief marqué) ===================== */
+const collines={
+  id:'collines',name:'COLLINES',desc:'Colline centrale, mesas et crête à ascenseur. 5 avant-postes, QG à détruire.',rules:'gdd',
+  XB:90,ZB:132,sky:0x1c1430,lanes:[-60,0,60],zs:[-95,-55,-30,30,55,95],front:95,hqZ:116,spawnZ:111,unitZ:97,airZ:113,gunHomeZ:92,fortZ:84,
+  base:{x0:-17,x1:17,zn:104,zf:126},
+  hq:{x:0,z:120,w:14,d:5,h:9,hp:1200},
+  outposts:[{x:0,z:0},{x:-60,z:-55},{x:60,z:55},{x:60,z:-55},{x:-60,z:55}],
+  powerups:[{x:75,z:-77},{x:-75,z:77},{x:-30,z:-55},{x:30,z:55},{x:0,z:-42},{x:0,z:42}],
+  turrets:[{x:-14,z:-9,link:0},{x:14,z:9,link:0},{x:-69,z:-55,link:1},{x:-51,z:-55,link:1},{x:69,z:55,link:2},{x:51,z:55,link:2},
+           {x:51,z:-55,link:3},{x:69,z:-55,link:3},{x:-51,z:55,link:4},{x:-69,z:55,link:4}].map(o=>Object.assign({base:false,team:-1},o))
+    .concat([[-11,99,0],[11,99,0],[-11,-99,1],[11,-99,1]].map(([x,z,t])=>({x,z,base:true,team:t}))),
+  costs:{tank:10,dread:45,gun:18},units:['tank','dread','gun'],
+  capR:10,
+  /* moitié nord (+ miroir) : colline centrale à 5 m (rampes sur la voie centrale), mesa à 3 m sous l'avant-poste ouest
+     (rampes sur la voie et la rue), crête à 8 m desservie par un ascenseur avec un bonus */
+  relief:[{k:'plat',x0:-20,x1:20,z0:-14,z1:14,h:5,once:true},{k:'ramp',x0:-7,x1:7,z0:-29,z1:-14,ha:0,hb:5,axis:'z',road:true},
+    {k:'plat',x0:-72,x1:-48,z0:-64,z1:-46,h:3},{k:'ramp',x0:-67,x1:-53,z0:-73,z1:-64,ha:0,hb:3,axis:'z',road:true},{k:'ramp',x0:-67,x1:-53,z0:-46,z1:-37,ha:3,hb:0,axis:'z',road:true},
+    {k:'ramp',x0:-48,x1:-39,z0:-60,z1:-50,ha:3,hb:0,axis:'x'},{k:'ramp',x0:-81,x1:-72,z0:-60,z1:-50,ha:0,hb:3,axis:'x'},
+    {k:'plat',x0:66,x1:88,z0:-84,z1:-68,h:8},{k:'lift',x0:72,x1:78,z0:-68,z1:-62,h:8}],
+  nav:{nodes:[[75,-55],[75,-65],[75,-77]],links:[[75,-55,60,-55],[75,-55,75,-65],[75,-65,75,-77]]},
+  build(scene,city){
+    const rnd=G.rng(5150),brnd=G.rng(77);
+    groundPlane(scene,180,264,0,0,'#3c4232','#33392a',8);
+    const road=roadMaker(scene);
+    this.lanes.forEach(x=>road(x,0,236,false));this.zs.forEach(z=>road(0,z,180,true));
+    borderWalls(scene,this.XB,this.ZB);
+    terrain(scene,city,this.relief,road);
+    // rochers (moitié nord, copiés en miroir), hors routes, relief et base
+    const rock=[0x6a5a48,0x5a5048,0x7a6a52].map(c=>lam(c)),busy=[];
+    for(const t of this.relief)busy.push([t.x0-3,t.x1+3,t.z0-3,t.z1+3]);
+    const onRoad=(x,z,r)=>this.lanes.some(l=>Math.abs(x-l)<7+r+2)||this.zs.some(q=>Math.abs(z-q)<7+r+2);
+    let n=0;for(let k=0;k<400&&n<26;k++){
+      const w=3+rnd()*7,d=3+rnd()*7,x=-86+w/2+rnd()*(172-w),z=-100+rnd()*92,r=Math.max(w,d)/2;
+      if(onRoad(x,z,r)||busy.some(b=>x+r>b[0]&&x-r<b[1]&&z+r>b[2]&&z-r<b[3])||Math.abs(x)<24&&z<-80)continue;
+      busy.push([x-r-2,x+r+2,z-r-2,z+r+2]);n++;const h=+(2+rnd()*5).toFixed(1),m=rock[(rnd()*3)|0];
+      for(const s of[1,-1])city.add(+(x*s).toFixed(1),+(z*s).toFixed(1),+w.toFixed(1),+d.toFixed(1),h,brnd,{mat:m});}
+    for(const[x,z]of[[-56,-117],[56,-117]])for(const s of[1,-1])city.add(x*s,z*s,56,16,10,brnd,{mat:lam(0x4a4440)});
+    baseWalls(scene,city,this,brnd);
+    {const sp={lamps:[],cars:[],palms:[],noCarZ:80};this.lanes.forEach(x=>G.roadSpots(sp,x,-88,88,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,5);}
+    const hq=this.hq;
+    for(const t of[0,1]){const s=t?-1:1;
+      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0x6a2430:0x24407a)});hqDecor(scene,hq.x,hq.z*s,hq.w,hq.d,hq.h,t);}
+  }
+};
+
+G.Maps={secteur,port,collines,list:[secteur,port,collines]};
 const $=G.$;
 G.loadoutPicker=function(boxId,slot,title){
   const box=$(boxId);
