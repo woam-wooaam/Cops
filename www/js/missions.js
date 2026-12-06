@@ -272,7 +272,7 @@ const Missions=G.Missions={
     pilot.reset(0,90,Math.PI);reticle.visible=false;
     score=0;gensLeft=4;bossSpawned=false;boss=null;gameTime=0;waveT=0;winT=0;kills=0;deathT=0;
     G.camT.set(0,0,90);populate();
-    G.active=Missions;state='play';G.playing=true;G.showGame(true);G.music(true);
+    G.active=Missions;state='play';G.playing=true;G.showGame(true);G.setTheme('missions');G.musicMood(0.65);G.music(true);
     G.message('MISSION : DÉTRUIS LES 4 GÉNÉRATEURS',3.5);
   },
   stop(){state='off';G.playing=false;G.music(false);if(scene)clearWorld();},

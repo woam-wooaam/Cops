@@ -44,7 +44,7 @@ function buildMap(map){
   c.city=G.createCity(c.scene,{minX:-map.XB,maxX:map.XB,minZ:-map.ZB,maxZ:map.ZB});
   scene=c.scene;city=c.city;MAP=map;
   map.build(c.scene,c.city);
-  c.fx=G.createFx(c.scene);
+  c.fx=G.createFx(c.scene);c.fx.ground=(x,z)=>c.city.groundAt(x,z);
   c.pilots=[new G.Pilot(c.scene,0),new G.Pilot(c.scene,1)];c.pilots.forEach(p=>p.kind='p');
   c.reticles=[0,1].map(()=>{const r=new THREE.Mesh(new THREE.RingGeometry(1.8,2.3,4),M.yellow);r.rotation.x=-Math.PI/2;r.visible=false;c.scene.add(r);return r;});c.reticle=c.reticles[0];
   c.powers=(map.powerups||[]).map((p,i)=>makePower(i,p.x,p.z));
@@ -364,7 +364,7 @@ function spawnBullet(b){
   b.rad=b.rad||(b.kind==='shell'?0.7:b.kind==='p'?0.3:b.kind==='f'?0.9:b.kind==='to'?1.4:0.45);b.trail=0;b.dur=b.life;b.y0=b.y;if(b.kind==='to')b.hits=new Set();if(b.kind==='mo')b.g1=city.groundAt(b.x+b.vx*b.life,b.z+b.vz*b.life);bullets.push(b);
   if(role==='host'&&b.send)events.push(['b',r1(b.x),r1(b.y),r1(b.z),r1(b.vx),r1(b.vz),b.kind,b.team,r2(b.life),b.tgt||'']);
   const d=Math.hypot(b.x-G.listener.x,b.z-G.listener.z);
-  if(d<50&&b.kind!=='p'&&b.kind!=='m'&&b.kind!=='f'&&b.kind!=='mo'&&b.kind!=='to')G.sfx.eshot();
+  if(d<50&&b.kind!=='p'&&b.kind!=='m'&&b.kind!=='f'&&b.kind!=='mo'&&b.kind!=='to')G.sfx.eshot(b.x,b.z);
 }
 function shoot(x,z,y,dx,dz,speed,dmg,kind,team){
   const l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;
@@ -882,6 +882,7 @@ function updateLifts(dt){
         if(call!==null&&L.coolT<=0)L.target=Math.abs(call-L.h0)<Math.abs(call-L.h1)?L.h0:L.h1;
         else if(L.idleT>4&&L.h!==L.h0)L.target=L.h0;}
     }
+    if(L.h!==L.target){L.sndT=(L.sndT||0)-dt;if(L.sndT<=0){L.sndT=0.28;G.sfx.lift((L.x0+L.x1)/2,(L.z0+L.z1)/2);}}
     if(L.mesh){L.mesh.position.y=L.h;L.lamp.material=basic(L.h!==L.target?0xffb040:0x4dff7a);}
   }
 }
@@ -1111,7 +1112,7 @@ const Assault=G.Assault={
     offNet.forEach(f=>f());offNet=[];
     if(r==='solo'){diffKey=DIFF[dk]?dk:'normal';diff=DIFF[diffKey];botReset();}
     else if(r!=='local')offNet=[G.Net.on('message',onMessage),G.Net.on('peerLeft',ev=>{if(role==='client'||ev.id===peerId)onPeerLeft();})];
-    state='play';G.active=Assault;G.playing=true;G.showGame(true);G.music(true);
+    state='play';G.active=Assault;G.playing=true;G.showGame(true);G.setTheme(MAP.id);G.music(true);
     G.split=split();lanes=[lane,1];
     $('hud').classList.toggle('split',split());document.body.classList.toggle('split',split());$('splitHud').style.display=split()?'block':'none';
     ['btnSpecial','btnMode'].forEach(id=>$(id).style.display=split()?'none':'flex');
@@ -1247,6 +1248,11 @@ const Assault=G.Assault={
       drawMini($('mini'),G.camFlip,myTeam);
     }
     if(gdd())hqs.forEach((h,i)=>{hqEls[i].style.width=(h.hp/h.maxHp*100).toFixed(1)+'%';});
+    {// intensité de la musique : ennemis proches, blindage faible, base attaquée
+      let m=0.35;for(const p of split()?pilots:[me]){if(!p.alive)continue;
+        const near=hostileTo(p.team).filter(e=>(e.kind==='p'||e.kind==='u')&&Math.hypot(e.pos.x-p.pos.x,e.pos.z-p.pos.z)<38).length;
+        m=Math.max(m,near?Math.min(1,0.5+near*0.2):0.35);if(p.hp<p.maxHp*0.35)m=1;}
+      if(alertT[myTeam]>9||clock-hqHurtT[myTeam]<6)m=Math.max(m,0.8);G.musicMood(m);}
     refreshBuy();G.musicTick();
     if(!host&&clock-lastSnapAt>6&&lastSnapAt>0){onPeerLeft();}
   }
