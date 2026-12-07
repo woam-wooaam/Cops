@@ -774,7 +774,7 @@ function gltfRobot(mech,team){
   bones._root=root;prepRig(bones,root);return bones;
 }
 /* préparation du squelette : rotation des parents dans le repère du modèle, pose « bras-canons en avant » calculée une fois */
-const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_v=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
+const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_qb=new THREE.Quaternion(),_v=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
 const AX={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)};
 function parentQ(b,root){const rq=new THREE.Quaternion();root.getWorldQuaternion(rq);const pq=new THREE.Quaternion();b.parent.getWorldQuaternion(pq);return rq.invert().multiply(pq);}
 function prepRig(B,root){
@@ -967,7 +967,7 @@ G.Pilot=class{
     this.armK=Math.min(1,Math.max(this.fire?1:0.55,(this.armK||0.55)-dt*0.8));
     if(this.recoil)for(let i=0;i<2;i++)this.recoil[i]=Math.max(0,this.recoil[i]-dt*9);
     for(const[i,pre]of[[0,'Right'],[1,'Left']]){const A=B[pre+'Arm'],F=B[pre+'ForeArm'];if(!A||!A.userData.aim)continue;
-      const base=_q.copy(A.userData.rest).slerp(A.userData.aim,this.armK).clone();const kick=(this.recoil?this.recoil[i]:0)*0.35;
+      const base=_qb.copy(A.userData.rest).slerp(A.userData.aim,this.armK);const kick=(this.recoil?this.recoil[i]:0)*0.35;
       boneRot(A,base,AX.x,(i?1:-1)*sw*0.2*k*(1-this.armK*0.6)-kick);
       F.quaternion.copy(F.userData.rest).slerp(F.userData.aim,this.armK);}
   }

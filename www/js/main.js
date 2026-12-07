@@ -56,8 +56,12 @@ $('menu').addEventListener('click',fullscreen,{once:true});
 
 let last=performance.now(),orbit=0;
 G.loadModels(()=>{G.Missions.prepare();G.toMenu();last=performance.now();requestAnimationFrame(frame);});
+let frozenDrawn=false;
 function frame(now){
   requestAnimationFrame(frame);
+  // Économie batterie : menu à ~30 i/s, pause figée = une seule image puis plus de rendu.
+  if(!G.active&&now-last<30)return;
+  if(G.active&&paused){if(frozenDrawn){last=now;return;}frozenDrawn=true;}else frozenDrawn=false;
   let dt=(now-last)/1000;last=now;dt=Math.min(dt,0.05);
   G.hudTick(dt);G.pollPads();G.perfTick(dt,!!G.active&&G.playing&&!paused);
   let scene=null;
