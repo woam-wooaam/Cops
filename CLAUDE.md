@@ -26,3 +26,6 @@ NODE_PATH=/tmp/pw/node_modules CHROME_PATH=/usr/bin/google-chrome node tests/smo
 ## CI
 `.github/workflows/build.yml` : tests sur toutes les branches, APK + Release seulement sur `main` (ou lancement manuel).
 Signature : secrets `KEYSTORE_BASE64` (.p12 en base64) + `KEYSTORE_PASSWORD`. Ne jamais commiter de keystore.
+
+## Workflow
+Travailler directement sur `main` (demande du propriétaire) : tests locaux OK avant chaque push. Chaque push hors `.md` publie une Release.
