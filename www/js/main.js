@@ -56,7 +56,7 @@ $('menu').addEventListener('click',fullscreen,{once:true});
 
 let last=performance.now(),orbit=0;
 G.loadModels(()=>{G.Missions.prepare();G.toMenu();last=performance.now();requestAnimationFrame(frame);});
-let frozenDrawn=false;
+let frozenDrawn=false,shadowFrame=0;
 function frame(now){
   requestAnimationFrame(frame);
   // Économie batterie : menu à ~30 i/s, pause figée = une seule image puis plus de rendu.
@@ -71,6 +71,8 @@ function frame(now){
     G.camera.position.set(Math.sin(orbit)*70,55,Math.cos(orbit)*70);G.camera.lookAt(0,0,0);
   }
   G.sunFollow(scene,G.camT.x,G.camT.z,G.split);
+  // Qualité réduite : ombres recalculées une image sur deux
+  const sm=G.renderer.shadowMap;if(G.fxLow&&sm.enabled){sm.autoUpdate=false;if(shadowFrame^=1)sm.needsUpdate=true;}else sm.autoUpdate=true;
   if(G.post)G.post.begin();
   if(G.active&&G.active.render&&G.active.scene===scene)G.active.render();else G.renderer.render(scene,G.camera);
   if(G.post)G.post.end();

@@ -482,13 +482,13 @@ const A=G.audio={ctx:null,master:null,muted:G.store.get('cops_muted','0')==='1',
   mood:0.4,moodT:0.4,theme:'secteur',amb:[],evT:0,duck:0};
 G.initAudio=function(){
   if(A.ctx){if(A.ctx.state==='suspended')A.ctx.resume();return;}
-  try{const c=A.ctx=new(window.AudioContext||window.webkitAudioContext)();
+  try{const c=A.ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'balanced'});
     const comp=c.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;comp.attack.value=0.003;comp.release.value=0.25;comp.connect(c.destination);
     const gn=(v,to)=>{const g=c.createGain();g.gain.value=v;g.connect(to);return g;};
     A.master=gn(A.muted?0:0.9,comp);A.sfxBus=gn(1,A.master);A.musBus=gn(0.75,A.master);A.ambBus=gn(0,A.master);
     A.noise=c.createBuffer(1,c.sampleRate,c.sampleRate);const d=A.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     // réverbération : réponse impulsionnelle synthétique (bruit à décroissance exponentielle, stéréo)
-    const len=c.sampleRate*2.2|0,ir=c.createBuffer(2,len,c.sampleRate);
+    const len=c.sampleRate*1.2|0,ir=c.createBuffer(2,len,c.sampleRate);
     for(let ch=0;ch<2;ch++){const b=ir.getChannelData(ch);for(let i=0;i<len;i++)b[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
     const rev=c.createConvolver();rev.buffer=ir;rev.connect(A.master);A.rev=gn(0.32,rev);
     const mr=gn(0.25,A.rev);A.musBus.connect(mr);
@@ -562,8 +562,9 @@ G.musicTick=function(){
   if(!A.musicOn||A.muted)return;
   ambEvents(t0);
   const spb=60/T.bpm/4,hot=A.mood>0.6,mid=A.mood>0.3;
-  while(A.next<t0+0.15){
-    if(A.next<t0-0.2)A.next=t0;
+  // 0,4 s d'avance : une image lente (Android TV, GC) ne fait plus sauter de notes
+  while(A.next<t0+0.4){
+    if(A.next<t0-0.05)A.next=t0+0.02;
     const s=A.step%16,bar=(A.step>>4)%4,ch=T.prog[bar],r=T.root+ch[0],minor=ch[1],tw=A.next,third=minor?3:4;
     // batterie
     if(s===0||s===8||(hot&&(s===6||s===11)))tone(150,0.16,'sine',0.2,38,tw,A.musBus);

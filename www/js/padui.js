@@ -8,7 +8,8 @@ const SEL='button,input,summary,.room,.mapb,.ldb';
 const BACK=['btnResume','btnSoloBack','btnSplitBack','btnJoinCancel','btnHostCancel','btnLanBack'];
 let cur=null,lastOv=null,mode=false,prev=[[],[]],held=null,repT=0;
 
-function topOv(){for(const id of OVS){const e=$(id);if(e&&getComputedStyle(e).display!=='none')return e;}return null;}
+// style.display (inline) d'abord : évite getComputedStyle à chaque image quand une manette est branchée (Shield)
+function topOv(){for(const id of OVS){const e=$(id);if(!e)continue;const d=e.style.display;if(d?d!=='none':getComputedStyle(e).display!=='none')return e;}return null;}
 function pads(){try{const ps=navigator.getGamepads?navigator.getGamepads():[];const l=[];for(const p of ps)if(p&&p.connected)l.push(p);return l;}catch(e){return [];}}
 function visible(e){
   if(e.disabled||e.classList.contains('off'))return false;
