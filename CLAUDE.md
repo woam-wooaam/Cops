@@ -4,7 +4,7 @@ Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` 
 
 ## Ne PAS lire (vendored / binaire, coûte des milliers de tokens)
 - `www/js/three.min.js`, `www/js/GLTFLoader.js`, `www/js/SkeletonUtils.js`, `www/js/capacitor.js`
-- `www/models/*.glb`, `www/fonts/*`, `android/app/src/main/res/**`, `android/keystore/*`, `package-lock.json`
+- `www/models/*.glb`, `www/fonts/*`, `android/app/src/main/res/**`, `package-lock.json`
 
 ## Carte du code (objet global `G`)
 - `www/js/core.js` : renderer, matériaux, ville, effets, robot (`G.buildRobot`, classe pilote), `G.perfTick`
@@ -25,3 +25,4 @@ NODE_PATH=/tmp/pw/node_modules CHROME_PATH=/usr/bin/google-chrome node tests/smo
 
 ## CI
 `.github/workflows/build.yml` : tests sur toutes les branches, APK + Release seulement sur `main` (ou lancement manuel).
+Signature : secrets `KEYSTORE_BASE64` (.p12 en base64) + `KEYSTORE_PASSWORD`. Ne jamais commiter de keystore.

@@ -77,14 +77,18 @@ jobs:
         working-directory: android
         env:
           PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          # Keystore hors du repo : fichier .p12 encodé en base64 dans un secret.
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           chmod +x gradlew
-          if [ -n "$PASS" ]; then
-            export KEYSTORE_FILE="$PWD/keystore/cops.p12" KEYSTORE_PASSWORD="$PASS" KEY_PASSWORD="$PASS" KEY_ALIAS=cops
+          if [ -n "$PASS" ] && [ -n "$KEYSTORE_B64" ]; then
+            KS="$RUNNER_TEMP/cops.p12"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS"
+            export KEYSTORE_FILE="$KS" KEYSTORE_PASSWORD="$PASS" KEY_PASSWORD="$PASS" KEY_ALIAS=cops
             ./gradlew assembleRelease --no-daemon --stacktrace
             cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/cops-${VERSION_CODE}.apk"
           else
-            echo "::warning::Secret KEYSTORE_PASSWORD absent : APK non signé (test de compilation seulement)."
+            echo "::warning::Secret KEYSTORE_PASSWORD ou KEYSTORE_BASE64 absent : APK non signé (test de compilation seulement)."
             ./gradlew assembleRelease --no-daemon --stacktrace
             cp app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/cops-${VERSION_CODE}.apk"
             echo "UNSIGNED=1" >> "$GITHUB_ENV"
