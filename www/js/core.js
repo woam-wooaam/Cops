@@ -117,7 +117,9 @@ const box=G.box=(w,h,d)=>{const k=w+'_'+h+'_'+d;return gcache[k]||(gcache[k]=new
 const lam=G.lam=c=>new THREE.MeshLambertMaterial({color:c});
 const bcache={};
 const basic=G.basic=c=>bcache[c]||(bcache[c]=new THREE.MeshBasicMaterial({color:c}));
-const canvasTex=G.canvasTex=function(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);
+// graphismes détaillés : chaque texture est dessinée en double résolution (même code de dessin, coordonnées logiques) -> bords et motifs nets
+const TEXS=G.hi?2:1;let texK=1;
+const canvasTex=G.canvasTex=function(w,h,draw){const c=document.createElement('canvas');c.width=w*TEXS;c.height=h*TEXS;const g=c.getContext('2d');g.scale(TEXS,TEXS);texK=TEXS;try{draw(g,w,h);}finally{texK=1;}const t=new THREE.CanvasTexture(c);
   t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;};
 /* outils de texture : taches douces (bruit agrandi en lissage), grain, traits */
 const blotch=G.blotch=function(g,w,h,cells,colors,alpha){
@@ -128,7 +130,8 @@ const blotch=G.blotch=function(g,w,h,cells,colors,alpha){
   for(const dx of[-cells,0,cells])for(const dy of[-cells,0,cells])r.drawImage(c,1+dx,1+dy);
   g.save();g.globalAlpha=alpha;g.imageSmoothingEnabled=true;g.drawImage(t,1,1,cells,cells,0,0,w,h);g.restore();
 };
-const grain=G.grain=function(g,w,h,n,a,sz){a*=0.6;for(let i=0;i<n;i++){g.fillStyle=`rgba(${Math.random()<0.5?'0,0,0':'255,255,255'},${(Math.random()*a).toFixed(3)})`;g.fillRect(Math.random()*w|0,Math.random()*h|0,sz||1+(Math.random()*2|0),sz||1+(Math.random()*2|0));}};
+const grain=G.grain=function(g,w,h,n,a,sz){a*=0.6;const k=texK;n*=k*k; // grain plus fin en double résolution (même couverture)
+  for(let i=0;i<n;i++){g.fillStyle=`rgba(${Math.random()<0.5?'0,0,0':'255,255,255'},${(Math.random()*a).toFixed(3)})`;g.fillRect((Math.random()*w*k|0)/k,(Math.random()*h*k|0)/k,(sz||1+(Math.random()*2|0))/k,(sz||1+(Math.random()*2|0))/k);}};
 const M=G.M={blue:lam(0x2f5fd0),white:lam(0xe4e9f4),dark:lam(0x1c1f2a),gray:lam(0x6a7080),
   eRed:lam(0x9a1a38),eDark:lam(0x2c1824),eGold:lam(0x8a6a2a),rBody:lam(0xc22a3a),rTrim:lam(0x33262c),
   cyan:basic(0x4ff0ff),red:basic(0xff3040),bluel:basic(0x3080ff),yellow:basic(0xffe060),
