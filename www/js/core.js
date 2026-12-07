@@ -18,6 +18,7 @@ const toonGrad=(()=>{const t=new THREE.DataTexture(new Uint8Array([155,215,255])
 THREE.MeshLambertMaterial=function(p){const m=new THREE.MeshToonMaterial(p);m.gradientMap=toonGrad;return m;};
 /* ---------- moteur ---------- */
 const renderer=G.renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:!G.hi,powerPreference:'high-performance'});
+renderer.info.autoReset=false; // remis à zéro une fois par image (plusieurs rendus : scène + post-traitement)
 G.shadows=G.hi;renderer.shadowMap.enabled=G.shadows;renderer.shadowMap.type=THREE.PCFShadowMap;
 /* ombres portées : la lumière suit la zone visible ; ombres projetées et reçues selon le type d'objet */
 G.sunFollow=function(scene,x,z,wide){const s=scene&&scene.userData.sun;if(!s||!G.shadows)return;if(s.castShadow===G.fxLow)s.castShadow=!G.fxLow; // appareil lent : ombres coupées
@@ -335,13 +336,13 @@ G.optimize=function(root,...refs){
 G.mergeStatic=function(scene,city){return G.optimize(scene,...(city?city.lifts:[]));};
 /* qualité adaptative : si les images par seconde chutent, la résolution de rendu baisse (jusqu'à 60 %) et les effets s'allègent */
 // résolution de départ = dernière valeur stable de cet appareil (évite de repartir de zéro à chaque partie)
-G.resScale=Math.max(0.6,Math.min(1,+G.store.get('cops_res',1)||1));G.fxLow=G.resScale<=0.7;if(G.resScale<1)G.resize();
+G.resScale=Math.max(0.6,Math.min(1.3,+G.store.get('cops_res',1)||1));G.fxLow=G.resScale<=0.7;if(G.resScale!==1)G.resize();
 (function(){let acc=0,n=0,t=0,calm=0,warm=0;
   G.perfWarm=()=>{warm=3;acc=n=t=0;calm=0;}; // ignore les 3 premières secondes de partie (chargements GPU)
   G.perfTick=function(dt,playing){if(!playing){acc=n=t=0;return;}if(warm>0){warm-=dt;return;}acc+=dt;n++;t+=dt;if(t<2)return;
     const avg=acc/n;acc=n=t=0;let ch=false;
     if(avg>1/42&&G.resScale>0.6){G.resScale=Math.round((G.resScale-0.1)*10)/10;calm=0;ch=true;}
-    else if(avg<1/56&&G.resScale<1){if(++calm>=2){G.resScale=Math.round((G.resScale+0.1)*10)/10;calm=0;ch=true;}}
+    else if(avg<1/56&&G.resScale<1.3){if(++calm>=2){G.resScale=Math.round((G.resScale+0.1)*10)/10;calm=0;ch=true;}}
     // entre 42 et 56 i/s : ni baisse ni remise à zéro du compteur -> la résolution remonte par paliers
     if(ch){G.resize();G.store.set('cops_res',G.resScale);}
     G.fxLow=G.resScale<=0.7;};})();

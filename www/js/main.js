@@ -35,6 +35,9 @@ G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
 G.btn('btnLan',()=>G.Lobby.open());
 $('optGfx').textContent='GRAPHISMES : '+(G.hi?'DÉTAILLÉS':'SIMPLES');$('optGfx').classList.toggle('on',G.hi);
 $('optGfx').addEventListener('click',()=>{G.store.set('cops_gfx',G.hi?'lo':'hi');location.reload();});
+// compteur de performances (diagnostic) : i/s, temps CPU, résolution de rendu, appels de dessin
+const fpsOn=()=>G.store.get('cops_fps','0')==='1',fpsLbl=()=>{$('optFps').textContent='COMPTEUR PERF : '+(fpsOn()?'OUI':'NON');$('optFps').classList.toggle('on',fpsOn());document.body.classList.toggle('perf',fpsOn());};
+fpsLbl();$('optFps').addEventListener('click',()=>{G.store.set('cops_fps',fpsOn()?'0':'1');fpsLbl();});
 const soloMap=G.mapPicker('soloMaps','cops_map_solo');
 const upgOn=G.optToggle('optSolo');G.optToggle('optSplit');
 G.btn('btnSolo',()=>{$('menu').style.display='none';$('soloOv').style.display='flex';
@@ -62,10 +65,12 @@ function frame(now){
   // Économie batterie : menu à ~30 i/s, pause figée = une seule image puis plus de rendu.
   if(!G.active&&now-last<30)return;
   if(G.active&&paused){if(frozenDrawn){last=now;return;}frozenDrawn=true;}else frozenDrawn=false;
-  let dt=(now-last)/1000;last=now;dt=Math.min(dt,0.05);
+  let dt=(now-last)/1000;last=now;const rawDt=dt;dt=Math.min(dt,0.05);
   G.hudTick(dt);G.pollPads();G.perfTick(dt,!!G.active&&G.playing&&!paused);
+  const t0=performance.now();G.renderer.info.reset();
   let scene=null;
   if(G.active){if(!paused)G.active.update(dt);scene=G.active.scene;}
+  const t1=performance.now();
   if(!scene){
     scene=G.Missions.scene;orbit+=dt*0.06;
     G.camera.position.set(Math.sin(orbit)*70,55,Math.cos(orbit)*70);G.camera.lookAt(0,0,0);
@@ -76,5 +81,11 @@ function frame(now){
   if(G.post)G.post.begin();
   if(G.active&&G.active.render&&G.active.scene===scene)G.active.render();else G.renderer.render(scene,G.camera);
   if(G.post)G.post.end();
+  perfHud(rawDt,t1-t0,performance.now()-t1);
 }
+let pN=0,pT=0,pU=0,pR=0,pMax=0;
+function perfHud(dt,u,r){if(!document.body.classList.contains('perf'))return;pN++;pT+=dt;pU+=u;pR+=r;pMax=Math.max(pMax,dt);if(pT<0.5)return;
+  const I=G.renderer.info.render,sz=G.renderer.getDrawingBufferSize(new THREE.Vector2());
+  $('perfHud').textContent=`${Math.round(pN/pT)} i/s · pire ${Math.round(pMax*1000)} ms · jeu ${(pU/pN).toFixed(1)} ms · rendu ${(pR/pN).toFixed(1)} ms · ${sz.x}×${sz.y} (×${G.resScale}) · ${I.calls} appels · ${Math.round(I.triangles/1000)}k tri${G.fxLow?' · allégé':''}`;
+  pN=pT=pU=pR=pMax=0;}
 })();

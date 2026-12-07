@@ -31,6 +31,8 @@ body.gp [data-pad]::after{content:attr(data-pad);position:absolute;top:-8px;righ
 body.gp [data-pad=""]::after{display:none}body.gp [data-pad="A"]::after{background:#35b04a}body.gp [data-pad="B"]::after{background:#e0403a}body.gp [data-pad="X"]::after{background:#2f7de0}body.gp [data-pad="Y"]::after{background:#e8b81a;color:#2a2000}
 body.gp .act[data-pad]::after{top:-4px;right:-4px;min-width:24px;height:24px;border-radius:12px;font-size:14px;line-height:20px}
 body.gp .spBuy .ln[data-pad]::after{top:-6px;right:-14px;min-width:16px;height:14px;font-size:8px;line-height:10px;padding:0 2px;border-width:1px}
+#perfHud{position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(2px + env(safe-area-inset-top));display:none;pointer-events:none;background:rgba(0,0,0,.65);color:#9fffa0;font:700 11px/1.3 monospace;padding:2px 8px;border-radius:6px;white-space:nowrap}
+body.perf #perfHud{display:block}
 </style>
 </head>
 <body>
@@ -133,6 +135,7 @@ body.split #btnPause{right:auto;left:calc(50% - 48px);top:auto;bottom:calc(8px +
 </div>
 <div id="splitHud"></div>
 <div id="dmg"></div>
+<div id="perfHud"></div>
 <div id="scan"></div>
 <button class="tb" id="btnPause" aria-label="Pause" data-pad="☰">II</button>
 <button class="tb" id="btnMute" aria-label="Son">♪</button>
@@ -312,7 +315,7 @@ html,body{letter-spacing:.3px}
     <p><b>Manette</b> : dans les menus, croix ou stick gauche pour choisir, A valider, B retour, Start reprendre. En jeu : sticks pour bouger et viser (ou gâchette droite), A spécial, B transformer, X mine, Y onglet améliorations, croix pour acheter, LB/RB voie, Start pause.</p>
     <p><b>Clavier</b> : ZQSD / flèches, souris pour viser, Espace spécial, F mine, Maj ou E transformer, Échap pause.</p>
   </details>
-  <button class="opt" id="optGfx"></button>
+  <button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button>
   <div class="hi" id="hiTxt"></div>
   <div class="ver" id="verTxt"></div>
 </div></div>
