@@ -256,20 +256,21 @@ function makeHQ(team){
   g.position.copy(h.pos);scene.add(g);return h;
 }
 const hqVulnerable=h=>!turrets.some(t=>t.base&&t.alive&&t.owner===h.team);
+/* char glTF : caisse fixe + tourelle pivotante (renvoyée -> u.tur, orientée par u.aux) */
+function modelTank(TM,hv,team,dark,rotY,scale,y){
+  const mdl=new THREE.Group();mdl.rotation.y=rotY;mdl.scale.setScalar(scale);mdl.position.y=y;hv.add(mdl);
+  const mat=TM.mats[team?1:0],T=TM.T;mdl.add(new THREE.Mesh(TM.hull,mat));
+  const cap=new THREE.Mesh(TM.cap,dark);cap.rotation.x=-Math.PI/2;cap.position.set(T.x,T.y-0.01,T.z);mdl.add(cap); // bouche le trou sous la tourelle
+  const tu=new THREE.Group();tu.position.set(T.x,0,T.z);mdl.add(tu);const tm=new THREE.Mesh(TM.tur,mat);tm.position.set(-T.x,0,-T.z);tu.add(tm);
+  return tu;}
 function makeUnit(id,type,team,x,z){
   const s=ST[type],T=TEAM[team],u={kind:'u',id,type,team,pos:new THREE.Vector3(x,0,z),y:s.air,head:team===0?Math.PI:0,aux:0,hp:s.hp,maxHp:s.hp,r:s.r,cd:R(0.5,1.5),wp:[],k:0,dead:false,flash:0,t:Math.random()*9,mesh:new THREE.Group(),rammable:!s.air,net:null};
   const g=u.mesh,dark=team?M.eDark:M.dark,glow=T.glow;
   const white=M.white;
   if(type==='tank'){ // hovertank : coque dodue, bande blanche, jupe lumineuse, tourelle ronde à gros canon
     const hv=new THREE.Group();hv.position.y=0.7;g.add(hv);u.hov=hv;
-    const TM=G.models.tank;
-    if(TM){ // modèle 3D : caisse fixe + tourelle pivotante (u.tur, orientée par u.aux)
-      const mdl=new THREE.Group();mdl.rotation.y=Math.PI/2;mdl.scale.setScalar(4.6);mdl.position.y=-0.4;hv.add(mdl);
-      const mat=TM.mats[team?1:0],T=TM.T;mdl.add(new THREE.Mesh(TM.hull,mat));
-      const cap=new THREE.Mesh(TM.cap,dark);cap.rotation.x=-Math.PI/2;cap.position.set(T.x,T.y-0.01,T.z);mdl.add(cap); // bouche le trou sous la tourelle
-      const tu=new THREE.Group();tu.position.set(T.x,0,T.z);mdl.add(tu);const tm=new THREE.Mesh(TM.tur,mat);tm.position.set(-T.x,0,-T.z);tu.add(tm);
-      u.tur=tu;
-    }else{
+    if(G.models.tank)u.tur=modelTank(G.models.tank,hv,team,dark,Math.PI/2,4.6,-0.4);
+    else{
       rb(3.3,1.2,4.3,0.4,T.body,0,0.65,0,hv);rb(3.4,0.45,4.4,0.5,dark,0,0.15,0,hv);rb(3.35,0.25,1.2,0.5,white,0,1.05,-0.6,hv);
       const sk=cyl(1.9,2.1,0.16,glow,0,-0.05,0,hv,22);sk.scale.set(0.9,1,1.15);
       for(const sx of[-1,1]){rb(0.35,0.9,1.4,0.5,T.body,sx*1.6,1.05,-1.4,hv);part(G.rbox(0.45,0.2,0.08,0.5),basic(0xfff0c0),sx*0.9,0.8,2.15,hv);}
@@ -282,14 +283,18 @@ function makeUnit(id,type,team,x,z){
     g.add(G.makeShadow(6));hpBar(u,3,4.6);
   }else if(type==='dread'){ // dreadnought : grosse forteresse flottante arrondie, deux tourelles, 4 réacteurs
     const hv=new THREE.Group();hv.position.y=1;g.add(hv);u.hov=hv;
-    rb(5.6,1.9,7.2,0.38,T.body,0,1.2,0,hv);rb(5.8,0.6,7.4,0.5,dark,0,0.3,0,hv);rb(3.6,1.1,3.2,0.4,white,0,2.4,-1.4,hv);
-    rb(5.7,0.3,0.8,0.5,white,0,2.05,1.4,hv);
-    for(const sx of[-1,1])for(const sz of[-1,1]){cyl(1.0,1.2,1.0,M.gray,sx*2.6,0.35,sz*3.0,hv,16);cyl(0.9,0.9,0.1,glow,sx*2.6,-0.2,sz*3.0,hv,16);}
-    cyl(0.07,0.07,3,M.gray,-1.2,4.2,-2.2,hv,5);part(new THREE.SphereGeometry(0.18,8,6),M.red,-1.2,5.7,-2.2,hv);
-    const tu=new THREE.Group();tu.position.set(0,2.7,0.8);hv.add(tu);
-    rb(2.6,1.2,2.4,0.45,M.gray,0,0.3,0,tu);
-    for(const sx of[-0.6,0.6]){const b=cyl(0.27,0.3,3.2,dark,sx,0.4,1.9,tu,12);b.rotation.x=Math.PI/2;const m=cyl(0.4,0.4,0.3,basic(0xffd070),sx,0.4,3.5,tu,14);m.rotation.x=Math.PI/2;}
-    u.tur=tu;g.add(G.makeShadow(10));hpBar(u,5,7.2);
+    if(G.models.heavy){u.tur=modelTank(G.models.heavy,hv,team,dark,0,7.4,-0.6);u.hm=true;}
+    else{
+      rb(5.6,1.9,7.2,0.38,T.body,0,1.2,0,hv);rb(5.8,0.6,7.4,0.5,dark,0,0.3,0,hv);rb(3.6,1.1,3.2,0.4,white,0,2.4,-1.4,hv);
+      rb(5.7,0.3,0.8,0.5,white,0,2.05,1.4,hv);
+      for(const sx of[-1,1])for(const sz of[-1,1]){cyl(1.0,1.2,1.0,M.gray,sx*2.6,0.35,sz*3.0,hv,16);cyl(0.9,0.9,0.1,glow,sx*2.6,-0.2,sz*3.0,hv,16);}
+      cyl(0.07,0.07,3,M.gray,-1.2,4.2,-2.2,hv,5);part(new THREE.SphereGeometry(0.18,8,6),M.red,-1.2,5.7,-2.2,hv);
+      const tu=new THREE.Group();tu.position.set(0,2.7,0.8);hv.add(tu);
+      rb(2.6,1.2,2.4,0.45,M.gray,0,0.3,0,tu);
+      for(const sx of[-0.6,0.6]){const b=cyl(0.27,0.3,3.2,dark,sx,0.4,1.9,tu,12);b.rotation.x=Math.PI/2;const m=cyl(0.4,0.4,0.3,basic(0xffd070),sx,0.4,3.5,tu,14);m.rotation.x=Math.PI/2;}
+      u.tur=tu;
+    }
+    g.add(G.makeShadow(10));hpBar(u,5,u.hm?5:7.2);
   }else if(type==='gun'){ // hélicoptère : fuselage rond, grande verrière, poutre de queue, nacelles à roquettes
     const b=new THREE.Group();g.add(b);u.body=b;
     rb(2.1,1.7,3.8,0.42,T.body,0,0,0.2,b);rb(1.6,1.1,1.6,0.5,basic(team?0xffc0a0:0xb0f0ff),0,0.35,1.35,b);
@@ -720,7 +725,7 @@ function updateUnitsHost(dt){
         u.cd=s.cd*R(0.9,1.1);
         const gy=u.gy||0;
         if(u.type==='tank')shoot(u.pos.x+Math.sin(a)*1.6,u.pos.z+Math.cos(a)*1.6,2.1+gy,dx,dz,34,s.dmg,'shell',u.team);
-        else if(u.type==='dread'){const side=(u.alt2=!u.alt2)?0.6:-0.6;shoot(u.pos.x+Math.cos(a)*side+Math.sin(a)*2.6,u.pos.z-Math.sin(a)*side+Math.cos(a)*2.6,3.3+gy,dx,dz,36,s.dmg,'shell',u.team);}
+        else if(u.type==='dread'){const side=u.hm?-0.2:(u.alt2=!u.alt2)?0.6:-0.6,fw=u.hm?3.6:2.6;shoot(u.pos.x+Math.cos(a)*side+Math.sin(a)*fw,u.pos.z-Math.sin(a)*side+Math.cos(a)*fw,(u.hm?2.8:3.3)+gy,dx,dz,36,s.dmg,'shell',u.team);}
         else if(u.type==='gun')shoot(u.pos.x,u.pos.z,s.air-0.5+gy,dx,dz,48,s.dmg,'e',u.team);
         else{for(let k=-2;k<=2;k++){const b=Math.atan2(dx,dz)+k*0.12;shoot(u.pos.x,u.pos.z,s.air-1+gy,Math.sin(b),Math.cos(b),30,s.dmg,'e',u.team);}}
       }else u.cd=0.1;
