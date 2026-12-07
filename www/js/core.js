@@ -682,7 +682,9 @@ const tmpV=new THREE.Vector3();
 const padPrev=[[],[]];
 function pad(i){try{const ps=navigator.getGamepads?navigator.getGamepads():[];const list=[];for(const p of ps)if(p&&p.connected)list.push(p);return list[i]||null;}catch(e){return null;}}
 const dz=v=>Math.abs(v)<0.18?0:v;
+let gpShown=false;
 G.pollPads=function(){
+  const gp=!!pad(0);if(gp!==gpShown){gpShown=gp;document.body.classList.toggle('gp',gp);} // badges des boutons manette
   if(G.padUI&&G.padUI.active()){for(let i=0;i<2;i++){const p=pad(i);if(p)padPrev[i]=p.buttons.map(x=>x.pressed);}return;}
   for(let i=0;i<2;i++){const p=pad(i);if(!p)continue;const who=G.split?i:0;if(!G.split&&i>0)break;
     const b=p.buttons.map(x=>x.pressed),prev=padPrev[i];
