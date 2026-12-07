@@ -99,7 +99,7 @@ const rb=(w,h,d,e,mat,x,y,z,par)=>part(G.rbox(w,h,d,e),mat,x,y,z,par);
 const cyl=(a,b,h,mat,x,y,z,par,n)=>part(new THREE.CylinderGeometry(a,b,h,n||14),mat,x,y,z,par);
 function makeTurret(i,p){
   const t={kind:'t',i,pos:new THREE.Vector3(p.x,0,p.z),base:p.base,link:p.link,owner:p.team,hp:p.base?200:80,maxHp:p.base?200:80,alive:true,head:0,cd:R(0.5,2),burst:0,respawnT:0,r:p.base?2.2:1.7,flash:0,mesh:new THREE.Group(),dead:false,kick:0};
-  const g=t.mesh,sc=p.base?1.25:1;
+  const g=t.mesh,sc=p.base?1.25:1;g.userData.noCast=true; // ombre ronde au sol suffit : pas de 2e dessin dans la carte d ombres
   // socle arrondi, colonne, collier ; tourelle de base plus haute avec pieds
   rb(3.6*sc,0.8,3.6*sc,0.35,M.dark,0,0.4,0,g);rb(3.0*sc,0.3,3.0*sc,0.5,M.gray,0,0.9,0,g);
   const ph=p.base?2.4:1.1;cyl(0.95*sc,1.2*sc,ph,M.gray,0,1+ph/2,0,g);
@@ -379,7 +379,7 @@ function makeUnit(id,type,team,x,z){
       const r=new THREE.Group();r.position.set(sx,0.4,sz);u.rot.add(r);rb(2.4,0.06,0.3,0.6,M.gray,0,0,0,r);rb(0.3,0.06,2.4,0.6,M.gray,0,0,0,r);}
     u.shadow=G.makeShadow(12);g.add(u.shadow);hpBar(u,6,4.2);
   }
-  g.position.set(x,u.y,z);scene.add(g);G.optimize(g,u);G.shadowify(g,true);return u;
+  g.position.set(x,u.y,z);scene.add(g);G.optimize(g,u);return u; // pas d'ombre calculée : ombre ronde (makeShadow), -1 dessin par pièce
 }
 function makeMine(id,team,x,z){
   const g=new THREE.Group();rb(2.0,0.5,2.0,0.5,M.dark,0,0.25,0,g);rb(1.3,0.2,1.3,0.6,M.gray,0,0.52,0,g);

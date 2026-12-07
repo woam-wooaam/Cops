@@ -23,7 +23,9 @@ G.shadows=G.hi;renderer.shadowMap.enabled=G.shadows;renderer.shadowMap.type=THRE
 /* ombres portées : la lumière suit la zone visible ; ombres projetées et reçues selon le type d'objet */
 G.sunFollow=function(scene,x,z,wide){const s=scene&&scene.userData.sun;if(!s||!G.shadows)return;if(s.castShadow===G.fxLow)s.castShadow=!G.fxLow; // appareil lent : ombres coupées
   s.position.set(x-18,80,z+22);s.target.position.set(x,0,z);const sc=s.shadow.camera,e=wide?70:48;if(sc.right!==e){sc.left=sc.bottom=-e;sc.right=sc.top=e;sc.updateProjectionMatrix();}};
-G.shadowify=function(root,castOnly){if(!G.shadows)return;root.traverse(o=>{if(!o.isMesh)return;if(!castOnly){let q=o;while(q&&!q.userData.castOnly)q=q.parent;if(q){o.castShadow=true;return;}}const m=Array.isArray(o.material)?o.material[0]:o.material;
+G.shadowify=function(root,castOnly){if(!G.shadows)return;root.traverse(o=>{if(!o.isMesh)return;
+  {let q=o;while(q&&!q.userData.noCast)q=q.parent;if(q){o.castShadow=false;o.receiveShadow=true;return;}} // noCast : pas d'ombre projetée (tourelles : ombre ronde au sol)
+  if(!castOnly){let q=o;while(q&&!q.userData.castOnly)q=q.parent;if(q){o.castShadow=true;return;}}const m=Array.isArray(o.material)?o.material[0]:o.material;
   if(!m||m.transparent||m.isMeshBasicMaterial&&!o.userData.cast)return;
   if(m.userData.ground||m.userData.order){o.receiveShadow=true;return;}o.castShadow=true;o.receiveShadow=!castOnly;});};
 const camera=G.camera=new THREE.PerspectiveCamera(48,1,4,240);
@@ -337,15 +339,18 @@ G.mergeStatic=function(scene,city){return G.optimize(scene,...(city?city.lifts:[
 /* qualité adaptative : si les images par seconde chutent, la résolution de rendu baisse (jusqu'à 60 %) et les effets s'allègent */
 // résolution de départ = dernière valeur stable de cet appareil (évite de repartir de zéro à chaque partie)
 G.resScale=Math.max(0.6,Math.min(1.3,+G.store.get('cops_res',1)||1));G.fxLow=G.resScale<=0.7;if(G.resScale!==1)G.resize();
-(function(){let acc=0,n=0,t=0,calm=0,warm=0;
-  G.perfWarm=()=>{warm=3;acc=n=t=0;calm=0;}; // ignore les 3 premières secondes de partie (chargements GPU)
-  G.perfTick=function(dt,playing){if(!playing){acc=n=t=0;return;}if(warm>0){warm-=dt;return;}acc+=dt;n++;t+=dt;if(t<2)return;
-    const avg=acc/n;acc=n=t=0;let ch=false;
-    if(avg>1/42&&G.resScale>0.6){G.resScale=Math.round((G.resScale-0.1)*10)/10;calm=0;ch=true;}
-    else if(avg<1/56&&G.resScale<1.3){if(++calm>=2){G.resScale=Math.round((G.resScale+0.1)*10)/10;calm=0;ch=true;}}
-    // entre 42 et 56 i/s : ni baisse ni remise à zéro du compteur -> la résolution remonte par paliers
+(function(){let acc=0,n=0,t=0,calm=0,warm=0,cpuAcc=0,gpuBlock=0,lowCpu=false,okW=0;
+  G.perfWarm=()=>{warm=3;acc=n=t=cpuAcc=0;calm=0;}; // ignore les 3 premières secondes de partie (chargements GPU)
+  /* cpu = temps processeur de l'image précédente (logique + envoi du rendu, ms).
+     Carte graphique limitante -> baisser la résolution aide. Processeur limitant -> la résolution n'y change rien :
+     on la garde (voire on la remonte) et on coupe plutôt ombres + anticrénelage (moins d'appels de dessin). */
+  G.perfTick=function(dt,playing,cpu){if(!playing){acc=n=t=cpuAcc=0;return;}if(warm>0){warm-=dt;return;}acc+=dt;n++;t+=dt;cpuAcc+=cpu||0;if(t<2)return;
+    const avg=acc/n,cpuB=cpuAcc/n/1000>avg*0.75;acc=n=t=cpuAcc=0;let ch=false;if(gpuBlock>0)gpuBlock--;
+    if(avg>1/42){calm=0;okW=0;if(cpuB)lowCpu=true;else if(G.resScale>0.6){G.resScale=Math.round((G.resScale-0.1)*10)/10;ch=true;gpuBlock=15;}}
+    else if(avg<1/56){if(++okW>=5)lowCpu=false;if(G.resScale<1.3&&++calm>=2){G.resScale=Math.round((G.resScale+0.1)*10)/10;calm=0;ch=true;}}
+    else if(cpuB&&G.resScale<1&&!gpuBlock&&++calm>=2){G.resScale=Math.round((G.resScale+0.1)*10)/10;calm=0;ch=true;} // processeur limitant : image plus nette quasi gratuite
     if(ch){G.resize();G.store.set('cops_res',G.resScale);}
-    G.fxLow=G.resScale<=0.7;};})();
+    G.fxLow=G.resScale<=0.7||lowCpu;};})();
 /* ---------- décor (mode détaillé) ---------- */
 const lightPool=canvasTex(64,64,g=>{const gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,190,110,.55)');gr.addColorStop(1,'rgba(255,190,110,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
 lightPool.magFilter=THREE.LinearFilter;
@@ -421,7 +426,12 @@ const scorchTex=canvasTex(64,64,g=>{const gr=g.createRadialGradient(32,32,3,32,3
 scorchTex.magFilter=THREE.LinearFilter;
 G.listener={x:0,z:0};
 G.createFx=function(scene){
-  const parts=[],pool=[],flashes=[],zaps=[],rings=[],scorch=[],puffs=[],nums=[],numPool=[];
+  const parts=[],flashes=[],zaps=[],rings=[],scorch=[],puffs=[],nums=[],numPool=[];
+  // particules instanciées : un seul appel de dessin par forme (cube, étoile) au lieu d'un par particule
+  const PMAX=520,inst=new Map(),_m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color();
+  const instOf=geo=>{let I=inst.get(geo);if(!I){I=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial({color:0xffffff}),PMAX);I.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    I.setColorAt(0,_c.setHex(0xffffff));I.count=0;I.frustumCulled=false;I.userData.noflash=true;scene.add(I);inst.set(geo,I);}return I;};
+  instOf(partGeo);instOf(starGeo);
   // recyclage des effets transparents (flash, fumée, anneau, trace) : plus de matériau créé/détruit à chaque tir ou impact
   const mpool={},MK={flash:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}),puffH:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}),
     puffS:()=>new THREE.MeshLambertMaterial({transparent:true,depthWrite:false}),ring:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}),
@@ -432,8 +442,7 @@ G.createFx=function(scene){
   const fx={
     spawn(x,y,z,vx,vy,vz,size,color,life,grav,geo){
       if(parts.length>(G.fxLow?220:520))return;
-      let m=pool.pop();if(!m){m=new THREE.Mesh(partGeo,basic(color));scene.add(m);}else{m.material=basic(color);m.visible=true;}m.geometry=geo||partGeo;
-      m.position.set(x,y,z);m.scale.setScalar(size);parts.push({m,vx,vy,vz,life,max:life,size,grav});
+      parts.push({x,y,z,rx:0,ry:0,vx,vy,vz,life,max:life,size,grav,geo:geo||partGeo,color});
     },
     explode(x,y,z,p){
       const n=Math.round(8+p*9),cols=[0xffe060,0xff8a2a,0xff3040,0xffffff];
@@ -479,11 +488,15 @@ G.createFx=function(scene){
       fx.spawn(x2,y2,z2,0,1,0,0.8,0xffffff,0.12,false);
     },
     update(dt){
+      inst.forEach(I=>I.count=0);
       for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;
-        if(p.life<=0){p.m.visible=false;pool.push(p.m);parts[i]=parts[parts.length-1];parts.pop();continue;}
-        p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;
-        if(p.grav){p.vy-=28*dt;const fl=(fx.ground?fx.ground(p.m.position.x,p.m.position.z):0)+0.2;if(p.m.position.y<fl){p.m.position.y=fl;p.vy*=-0.4;p.vx*=0.7;p.vz*=0.7;}}else{p.vx*=0.96;p.vz*=0.96;}
-        p.m.scale.setScalar(p.size*(p.life/p.max));p.m.rotation.x+=dt*5;p.m.rotation.y+=dt*4;}
+        if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue;}
+        p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+        if(p.grav){p.vy-=28*dt;const fl=(fx.ground?fx.ground(p.x,p.z):0)+0.2;if(p.y<fl){p.y=fl;p.vy*=-0.4;p.vx*=0.7;p.vz*=0.7;}}else{p.vx*=0.96;p.vz*=0.96;}
+        p.rx+=dt*5;p.ry+=dt*4;const I=instOf(p.geo);if(I.count>=PMAX)continue;
+        _q.setFromEuler(_e.set(p.rx,p.ry,0));_m4.compose(_v.set(p.x,p.y,p.z),_q,_s.setScalar(p.size*(p.life/p.max)));
+        I.setMatrixAt(I.count,_m4);I.setColorAt(I.count,_c.setHex(p.color));I.count++;}
+      inst.forEach(I=>{if(I.count){I.instanceMatrix.needsUpdate=true;I.instanceColor.needsUpdate=true;}});
       for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.t+=dt;const k=f.t/f.dur;
         if(k>=1){give(f.m);flashes.splice(i,1);continue;}
         f.m.scale.setScalar(f.size*(0.4+k));f.m.material.opacity=1-k;}
@@ -499,7 +512,7 @@ G.createFx=function(scene){
       for(let i=scorch.length-1;i>=0;i--){const o=scorch[i];o.t+=dt;if(o.t>12){o.m.material.opacity=Math.max(0,0.85*(1-(o.t-12)/4));if(o.t>16){give(o.m);scorch.splice(i,1);}}}
       for(let i=zaps.length-1;i>=0;i--){const z=zaps[i];z.t-=dt;if(z.t<=0){scene.remove(z.l);z.l.geometry.dispose();z.l.material.dispose();zaps.splice(i,1);}else z.l.material.opacity=z.t/0.14;}
     },
-    clear(){parts.forEach(p=>{p.m.visible=false;pool.push(p.m);});parts.length=0;puffs.forEach(q=>give(q.m));puffs.length=0;nums.forEach(o=>{scene.remove(o.sp);numPool.push(o);});nums.length=0;rings.forEach(r=>give(r.m));rings.length=0;scorch.forEach(o=>give(o.m));scorch.length=0;flashes.forEach(f=>give(f.m));flashes.length=0;zaps.forEach(z=>scene.remove(z.l));zaps.length=0;}
+    clear(){parts.length=0;inst.forEach(I=>I.count=0);puffs.forEach(q=>give(q.m));puffs.length=0;nums.forEach(o=>{scene.remove(o.sp);numPool.push(o);});nums.length=0;rings.forEach(r=>give(r.m));rings.length=0;scorch.forEach(o=>give(o.m));scorch.length=0;flashes.forEach(f=>give(f.m));flashes.length=0;zaps.forEach(z=>scene.remove(z.l));zaps.length=0;}
   };
   return fx;
 };

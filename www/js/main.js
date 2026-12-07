@@ -66,7 +66,7 @@ function frame(now){
   if(!G.active&&now-last<30)return;
   if(G.active&&paused){if(frozenDrawn){last=now;return;}frozenDrawn=true;}else frozenDrawn=false;
   let dt=(now-last)/1000;last=now;const rawDt=dt;dt=Math.min(dt,0.05);
-  G.hudTick(dt);G.pollPads();G.perfTick(dt,!!G.active&&G.playing&&!paused);
+  G.hudTick(dt);G.pollPads();G.perfTick(dt,!!G.active&&G.playing&&!paused,G.lastCpu);
   const t0=performance.now();G.renderer.info.reset();
   let scene=null;
   if(G.active){if(!paused)G.active.update(dt);scene=G.active.scene;}
@@ -81,7 +81,7 @@ function frame(now){
   if(G.post)G.post.begin();
   if(G.active&&G.active.render&&G.active.scene===scene)G.active.render();else G.renderer.render(scene,G.camera);
   if(G.post)G.post.end();
-  perfHud(rawDt,t1-t0,performance.now()-t1);
+  G.lastCpu=performance.now()-t0;perfHud(rawDt,t1-t0,performance.now()-t1);
 }
 let pN=0,pT=0,pU=0,pR=0,pMax=0;
 function perfHud(dt,u,r){if(!document.body.classList.contains('perf'))return;pN++;pT+=dt;pU+=u;pR+=r;pMax=Math.max(pMax,dt);if(pT<0.5)return;
