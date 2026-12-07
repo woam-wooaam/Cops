@@ -262,14 +262,24 @@ function makeUnit(id,type,team,x,z){
   const white=M.white;
   if(type==='tank'){ // hovertank : coque dodue, bande blanche, jupe lumineuse, tourelle ronde à gros canon
     const hv=new THREE.Group();hv.position.y=0.7;g.add(hv);u.hov=hv;
-    rb(3.3,1.2,4.3,0.4,T.body,0,0.65,0,hv);rb(3.4,0.45,4.4,0.5,dark,0,0.15,0,hv);rb(3.35,0.25,1.2,0.5,white,0,1.05,-0.6,hv);
-    const sk=cyl(1.9,2.1,0.16,glow,0,-0.05,0,hv,22);sk.scale.set(0.9,1,1.15);
-    for(const sx of[-1,1]){rb(0.35,0.9,1.4,0.5,T.body,sx*1.6,1.05,-1.4,hv);part(G.rbox(0.45,0.2,0.08,0.5),basic(0xfff0c0),sx*0.9,0.8,2.15,hv);}
-    const tu=new THREE.Group();tu.position.y=1.3;hv.add(tu);
-    rb(1.8,1.0,1.9,0.45,white,0,0.3,0,tu);rb(1.9,0.25,2.0,0.5,dark,0,-0.1,0,tu);
-    const b=cyl(0.24,0.28,2.3,M.gray,0,0.35,1.5,tu,12);b.rotation.x=Math.PI/2;const mz=cyl(0.36,0.36,0.3,dark,0,0.35,2.65,tu,14);mz.rotation.x=Math.PI/2;
-    part(new THREE.SphereGeometry(0.16,8,6),M.red,0.45,0.85,0.5,tu);
-    u.tur=tu;g.add(G.makeShadow(6));hpBar(u,3,4.6);
+    const TM=G.models.tank;
+    if(TM){ // modèle 3D : caisse fixe + tourelle pivotante (u.tur, orientée par u.aux)
+      const mdl=new THREE.Group();mdl.rotation.y=Math.PI/2;mdl.scale.setScalar(4.6);mdl.position.y=-0.4;hv.add(mdl);
+      const mat=TM.mats[team?1:0],T=TM.T;mdl.add(new THREE.Mesh(TM.hull,mat));
+      const cap=new THREE.Mesh(TM.cap,dark);cap.rotation.x=-Math.PI/2;cap.position.set(T.x,T.y-0.01,T.z);mdl.add(cap); // bouche le trou sous la tourelle
+      const tu=new THREE.Group();tu.position.set(T.x,0,T.z);mdl.add(tu);const tm=new THREE.Mesh(TM.tur,mat);tm.position.set(-T.x,0,-T.z);tu.add(tm);
+      u.tur=tu;
+    }else{
+      rb(3.3,1.2,4.3,0.4,T.body,0,0.65,0,hv);rb(3.4,0.45,4.4,0.5,dark,0,0.15,0,hv);rb(3.35,0.25,1.2,0.5,white,0,1.05,-0.6,hv);
+      const sk=cyl(1.9,2.1,0.16,glow,0,-0.05,0,hv,22);sk.scale.set(0.9,1,1.15);
+      for(const sx of[-1,1]){rb(0.35,0.9,1.4,0.5,T.body,sx*1.6,1.05,-1.4,hv);part(G.rbox(0.45,0.2,0.08,0.5),basic(0xfff0c0),sx*0.9,0.8,2.15,hv);}
+      const tu=new THREE.Group();tu.position.y=1.3;hv.add(tu);
+      rb(1.8,1.0,1.9,0.45,white,0,0.3,0,tu);rb(1.9,0.25,2.0,0.5,dark,0,-0.1,0,tu);
+      const b=cyl(0.24,0.28,2.3,M.gray,0,0.35,1.5,tu,12);b.rotation.x=Math.PI/2;const mz=cyl(0.36,0.36,0.3,dark,0,0.35,2.65,tu,14);mz.rotation.x=Math.PI/2;
+      part(new THREE.SphereGeometry(0.16,8,6),M.red,0.45,0.85,0.5,tu);
+      u.tur=tu;
+    }
+    g.add(G.makeShadow(6));hpBar(u,3,4.6);
   }else if(type==='dread'){ // dreadnought : grosse forteresse flottante arrondie, deux tourelles, 4 réacteurs
     const hv=new THREE.Group();hv.position.y=1;g.add(hv);u.hov=hv;
     rb(5.6,1.9,7.2,0.38,T.body,0,1.2,0,hv);rb(5.8,0.6,7.4,0.5,dark,0,0.3,0,hv);rb(3.6,1.1,3.2,0.4,white,0,2.4,-1.4,hv);
