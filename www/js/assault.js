@@ -308,6 +308,20 @@ function modelTank(TM,hv,team,dark,rotY,scale,y){
   const cap=new THREE.Mesh(TM.cap,dark);cap.rotation.x=-Math.PI/2;cap.position.set(T.x,T.y-0.01,T.z);mdl.add(cap); // bouche le trou sous la tourelle
   const tu=new THREE.Group();tu.position.set(T.x,0,T.z);mdl.add(tu);const tm=new THREE.Mesh(TM.tur,mat);tm.position.set(-T.x,0,-T.z);tu.add(tm);
   return tu;}
+/* préchauffage GPU au lancement : compile les shaders et envoie les textures des unités, des robots (forme voiture)
+   et des améliorations, pour éviter les saccades à leur première apparition (qui faisaient baisser la résolution) */
+function warmUp(){
+  const tmp=[],shown=[],fc=[],show=o=>{if(o&&!o.visible){o.visible=true;shown.push(o);}};
+  for(const team of[0,1])for(const ty of UTN)tmp.push(makeUnit(-1,ty,team,0,0).mesh);
+  for(const p of pilots)if(p.r)show(p.r.car);
+  for(const t of turrets)[...(t.u1||[]),...(t.u2||[]),...(t.u3||[])].forEach(show);
+  for(const o of outposts){(o.u2||[]).forEach(show);for(const k in o.sp||{})o.sp[k].forEach(show);}
+  for(const h of hqs)if(h.uv)for(const k in h.uv)h.uv[k].flat().forEach(show);
+  scene.traverse(o=>{if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;fc.push(o);}});
+  try{if(G.post)G.post.begin();G.renderer.render(scene,G.camera);if(G.post)G.post.end();}catch(e){console.warn('préchauffage',e);}
+  fc.forEach(o=>o.frustumCulled=true);shown.forEach(o=>o.visible=false);tmp.forEach(m=>scene.remove(m));
+  if(G.perfWarm)G.perfWarm();
+}
 function makeUnit(id,type,team,x,z){
   const s=ST[type],T=TEAM[team],u={kind:'u',id,type,team,pos:new THREE.Vector3(x,0,z),y:s.air,head:team===0?Math.PI:0,aux:0,hp:s.hp,maxHp:s.hp,r:s.r,cd:R(0.5,1.5),wp:[],k:0,dead:false,flash:0,t:Math.random()*9,mesh:new THREE.Group(),rammable:!s.air,net:null};
   const g=u.mesh,dark=team?M.eDark:M.dark,glow=T.glow;
@@ -1292,6 +1306,7 @@ const Assault=G.Assault={
     else if(r!=='local')offNet=[G.Net.on('message',onMessage),G.Net.on('peerLeft',ev=>{if(role==='client'||ev.id===peerId)onPeerLeft();})];
     state='play';G.active=Assault;G.playing=true;G.showGame(true);G.setTheme(MAP.id);G.music(true);
     G.split=split();lanes=[lane,1];
+    warmUp();
     $('hud').classList.toggle('split',split());document.body.classList.toggle('split',split());$('splitHud').style.display=split()?'block':'none';
     ['btnSpecial','btnMode'].forEach(id=>$(id).style.display=split()?'none':'flex');
     $('ghL').style.display=$('ghR').style.display='none';
