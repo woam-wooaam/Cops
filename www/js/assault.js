@@ -317,8 +317,11 @@ function warmUp(){
   for(const t of turrets)[...(t.u1||[]),...(t.u2||[]),...(t.u3||[])].forEach(show);
   for(const o of outposts){(o.u2||[]).forEach(show);for(const k in o.sp||{})o.sp[k].forEach(show);}
   for(const h of hqs)if(h.uv)for(const k in h.uv)h.uv[k].flat().forEach(show);
-  scene.traverse(o=>{if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;fc.push(o);}});
+  // effets : une explosion hors champ (loin de l'auditeur : muette) remplit les réserves recyclées et compile leurs shaders
+  if(fx){fx.explode(5000,-50,5000,2.2);fx.sparks(5000,-50,5000,0xffffff);fx.ring(5000,-50,5000,0xffffff,4);if(fx.num)fx.num(5000,-50,5000,'0','#ffffff');}
+  scene.traverse(o=>{if((o.isMesh||o.isSprite)&&o.frustumCulled){o.frustumCulled=false;fc.push(o);}});
   try{if(G.post)G.post.begin();G.renderer.render(scene,G.camera);if(G.post)G.post.end();}catch(e){console.warn('préchauffage',e);}
+  if(fx)fx.clear();
   fc.forEach(o=>o.frustumCulled=true);shown.forEach(o=>o.visible=false);tmp.forEach(m=>scene.remove(m));
   if(G.perfWarm)G.perfWarm();
 }

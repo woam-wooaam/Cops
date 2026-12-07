@@ -422,6 +422,13 @@ scorchTex.magFilter=THREE.LinearFilter;
 G.listener={x:0,z:0};
 G.createFx=function(scene){
   const parts=[],pool=[],flashes=[],zaps=[],rings=[],scorch=[],puffs=[],nums=[],numPool=[];
+  // recyclage des effets transparents (flash, fumée, anneau, trace) : plus de matériau créé/détruit à chaque tir ou impact
+  const mpool={},MK={flash:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}),puffH:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}),
+    puffS:()=>new THREE.MeshLambertMaterial({transparent:true,depthWrite:false}),ring:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}),
+    scorch:()=>{const m=new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,depthWrite:false});m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-4;return m;}};
+  const take=(k,geo,color,op)=>{const P=mpool[k]||(mpool[k]=[]);let m=P.pop();if(m)m.visible=true;else{m=new THREE.Mesh(geo,MK[k]());m.userData.pk=k;m.userData.noflash=true;scene.add(m);}
+    if(color!==undefined)m.material.color.setHex(color);m.material.opacity=op===undefined?1:op;m.rotation.set(0,0,0);m.renderOrder=0;return m;};
+  const give=m=>{m.visible=false;mpool[m.userData.pk].push(m);};
   const fx={
     spawn(x,y,z,vx,vy,vz,size,color,life,grav,geo){
       if(parts.length>(G.fxLow?220:520))return;
@@ -435,31 +442,29 @@ G.createFx=function(scene){
       for(let i=0;i<2+Math.round(p);i++)fx.puff(x+R(-0.6,0.6)*p,y+R(0,1)*p,z+R(-0.6,0.6)*p,R(0.9,1.4)*Math.sqrt(p)*1.4,i%2?0xffc040:0xff7a20,R(0.3,0.45),R(0.5,1.5),true);
       for(let i=0;i<(G.fxLow?2:3)+Math.round(p*1.5);i++){const a=Math.random()*TAU,r=R(0.5,1.6)*p;fx.puff(x+Math.cos(a)*r,y+R(0.5,1.5),z+Math.sin(a)*r,R(0.8,1.3)*Math.sqrt(p)*1.3,[0xf2f0f4,0xd8d4e0,0xb8b4c4][i%3],R(0.9,1.5),R(1.5,3.5),false);}
       for(let i=0;i<3+p;i++){const a=Math.random()*TAU,sp=R(5,11)*Math.sqrt(p);fx.spawn(x,y+1,z,Math.cos(a)*sp,R(8,14),Math.sin(a)*sp,R(0.45,0.7),0xffe860,R(0.5,0.9),true,starGeo);}
-      if(flashes.length<12){const m=new THREE.Mesh(flashGeo,new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,depthWrite:false}));m.position.set(x,y,z);scene.add(m);flashes.push({m,t:0,dur:0.3+p*0.08,size:2.2*p});}
+      if(flashes.length<12){const m=take('flash',flashGeo,0xffb347);m.position.set(x,y,z);flashes.push({m,t:0,dur:0.3+p*0.08,size:2.2*p});}
       const d=Math.hypot(x-G.listener.x,z-G.listener.z);
       G.shake=Math.max(G.shake,Math.min(1.6,p*0.5*(1-Math.min(1,d/60))));
       if(d<80)G.sfx.boom(p,x,z);
       // onde de choc, débris, fumée persistante, braises, trace au sol
       const gy=fx.ground?fx.ground(x,z):0;
-      if(rings.length<10){const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(x,gy+0.3,z);m.userData.noflash=true;scene.add(m);rings.push({m,t:0,dur:0.35+p*0.06,size:3+p*2.6});}
+      if(rings.length<10){const m=take('ring',ringGeo,0xffd9a0,0.8);m.rotation.x=-Math.PI/2;m.position.set(x,gy+0.3,z);rings.push({m,t:0,dur:0.35+p*0.06,size:3+p*2.6});}
       if(!G.fxLow)for(let i=0;i<3+p*2;i++){const a=Math.random()*TAU,sp=R(3,9)*Math.sqrt(p);fx.spawn(x,y+0.5,z,Math.cos(a)*sp,R(8,16),Math.sin(a)*sp,R(0.35,0.7)*Math.sqrt(p),i%2?0x2a2630:0x55505e,R(1,1.8),true);}
       for(let i=0;i<2+p*2;i++)fx.spawn(x+R(-1,1)*p,y+R(1,3),z+R(-1,1)*p,R(-0.6,0.6),R(1.5,3.5),R(-0.6,0.6),R(1.4,2.4)*Math.sqrt(p),i%3?0x24202c:0x403a48,R(1.8,3),false);
       if(!G.fxLow)for(let i=0;i<4+p*2;i++)fx.spawn(x+R(-1,1),y+R(0,1),z+R(-1,1),R(-3,3),R(6,12),R(-3,3),0.18,0xffb040,R(0.8,1.6),true);
-      if(p>=1.5){if(scorch.length>=14){const o=scorch.shift();scene.remove(o.m);o.m.material.dispose();}
-        const mat=new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,depthWrite:false,opacity:0.85});
-        mat.polygonOffset=true;mat.polygonOffsetFactor=-2;mat.polygonOffsetUnits=-4;
-        const m=new THREE.Mesh(flatGeo,mat);m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*TAU;
-        const sc=2.2+p*1.6;m.scale.set(sc,sc,1);m.position.set(x,gy+0.08,z);m.renderOrder=-1;m.userData.noflash=true;scene.add(m);scorch.push({m,t:0});}
+      if(p>=1.5){if(scorch.length>=14)give(scorch.shift().m);
+        const m=take('scorch',flatGeo,undefined,0.85);m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*TAU;
+        const sc=2.2+p*1.6;m.scale.set(sc,sc,1);m.position.set(x,gy+0.08,z);m.renderOrder=-1;scorch.push({m,t:0});}
     },
     sparks(x,y,z,color){for(let i=0;i<4;i++)fx.spawn(x,y,z,R(-6,6),R(2,8),R(-6,6),0.3,color,0.25,true,starGeo);fx.puff(x,y,z,0.7,0xffffff,0.18,0.5,true);},
     /* boule bouffante : grossit vite puis s'estompe ; hot = feu (lumineux), sinon fumée ombrée qui monte */
     puff(x,y,z,size,color,life,rise,hot){
       if(puffs.length>(G.fxLow?30:70))return;
-      const m=new THREE.Mesh(puffGeo,hot?new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false}):new THREE.MeshLambertMaterial({color,transparent:true,depthWrite:false}));
-      m.position.set(x,y,z);m.rotation.set(Math.random()*3,Math.random()*3,0);m.scale.setScalar(size*0.3);m.userData.noflash=true;scene.add(m);puffs.push({m,t:0,life,size,rise});},
+      const m=take(hot?'puffH':'puffS',puffGeo,color);
+      m.position.set(x,y,z);m.rotation.set(Math.random()*3,Math.random()*3,0);m.scale.setScalar(size*0.3);puffs.push({m,t:0,life,size,rise});},
     /* anneau qui s'étend au sol (capture, bonus) */
-    ring(x,y,z,color,size){if(rings.length>=14)return;const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:color||0xffffff,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
-      m.rotation.x=-Math.PI/2;m.position.set(x,y+0.3,z);m.userData.noflash=true;scene.add(m);rings.push({m,t:0,dur:0.6,size:size||8});},
+    ring(x,y,z,color,size){if(rings.length>=14)return;const m=take('ring',ringGeo,color||0xffffff,0.8);
+      m.rotation.x=-Math.PI/2;m.position.set(x,y+0.3,z);rings.push({m,t:0,dur:0.6,size:size||8});},
     /* chiffre flottant (dégâts) */
     num(x,y,z,text,color){
       let o=numPool.pop();
@@ -480,21 +485,21 @@ G.createFx=function(scene){
         if(p.grav){p.vy-=28*dt;const fl=(fx.ground?fx.ground(p.m.position.x,p.m.position.z):0)+0.2;if(p.m.position.y<fl){p.m.position.y=fl;p.vy*=-0.4;p.vx*=0.7;p.vz*=0.7;}}else{p.vx*=0.96;p.vz*=0.96;}
         p.m.scale.setScalar(p.size*(p.life/p.max));p.m.rotation.x+=dt*5;p.m.rotation.y+=dt*4;}
       for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.t+=dt;const k=f.t/f.dur;
-        if(k>=1){scene.remove(f.m);f.m.material.dispose();flashes.splice(i,1);continue;}
+        if(k>=1){give(f.m);flashes.splice(i,1);continue;}
         f.m.scale.setScalar(f.size*(0.4+k));f.m.material.opacity=1-k;}
       for(let i=puffs.length-1;i>=0;i--){const q=puffs[i];q.t+=dt;const k=q.t/q.life;
-        if(k>=1){scene.remove(q.m);q.m.material.dispose();puffs.splice(i,1);continue;}
+        if(k>=1){give(q.m);puffs.splice(i,1);continue;}
         q.m.scale.setScalar(q.size*(0.3+0.9*(1-Math.pow(1-Math.min(1,k*2.2),3))));q.m.position.y+=q.rise*dt;q.m.material.opacity=k<0.55?1:1-(k-0.55)/0.45;}
       for(let i=nums.length-1;i>=0;i--){const o=nums[i];o.t+=dt;const k=o.t/0.9;
         if(k>=1){scene.remove(o.sp);numPool.push(o);nums.splice(i,1);continue;}
         const pop=k<0.15?0.6+k/0.15*0.6:1.2-Math.min(0.2,(k-0.15));o.sp.scale.set(3.2*pop,1.6*pop,1);o.sp.position.y=o.y0+k*2.6;o.sp.material.opacity=k<0.7?1:1-(k-0.7)/0.3;}
       for(let i=rings.length-1;i>=0;i--){const r=rings[i];r.t+=dt;const k=r.t/r.dur;
-        if(k>=1){scene.remove(r.m);r.m.material.dispose();rings.splice(i,1);continue;}
+        if(k>=1){give(r.m);rings.splice(i,1);continue;}
         const e=1-Math.pow(1-k,2);r.m.scale.set(r.size*e,r.size*e,1);r.m.material.opacity=0.8*(1-k);}
-      for(let i=scorch.length-1;i>=0;i--){const o=scorch[i];o.t+=dt;if(o.t>12){o.m.material.opacity=Math.max(0,0.85*(1-(o.t-12)/4));if(o.t>16){scene.remove(o.m);o.m.material.dispose();scorch.splice(i,1);}}}
+      for(let i=scorch.length-1;i>=0;i--){const o=scorch[i];o.t+=dt;if(o.t>12){o.m.material.opacity=Math.max(0,0.85*(1-(o.t-12)/4));if(o.t>16){give(o.m);scorch.splice(i,1);}}}
       for(let i=zaps.length-1;i>=0;i--){const z=zaps[i];z.t-=dt;if(z.t<=0){scene.remove(z.l);z.l.geometry.dispose();z.l.material.dispose();zaps.splice(i,1);}else z.l.material.opacity=z.t/0.14;}
     },
-    clear(){parts.forEach(p=>{p.m.visible=false;pool.push(p.m);});parts.length=0;puffs.forEach(q=>scene.remove(q.m));puffs.length=0;nums.forEach(o=>{scene.remove(o.sp);numPool.push(o);});nums.length=0;rings.forEach(r=>scene.remove(r.m));rings.length=0;scorch.forEach(o=>scene.remove(o.m));scorch.length=0;flashes.forEach(f=>scene.remove(f.m));flashes.length=0;zaps.forEach(z=>scene.remove(z.l));zaps.length=0;}
+    clear(){parts.forEach(p=>{p.m.visible=false;pool.push(p.m);});parts.length=0;puffs.forEach(q=>give(q.m));puffs.length=0;nums.forEach(o=>{scene.remove(o.sp);numPool.push(o);});nums.length=0;rings.forEach(r=>give(r.m));rings.length=0;scorch.forEach(o=>give(o.m));scorch.length=0;flashes.forEach(f=>give(f.m));flashes.length=0;zaps.forEach(z=>scene.remove(z.l));zaps.length=0;}
   };
   return fx;
 };
