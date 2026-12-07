@@ -447,7 +447,7 @@ function padAt(p){if(gdd())return null;for(const o of outposts)if(o.owner<0&&Mat
 /* ---------- tirs ---------- */
 function spawnBullet(b){
   b.mesh=bulletMesh(b.kind,b.team);b.mesh.position.set(b.x,b.y,b.z);scene.add(b.mesh);
-  b.rad=b.rad||(b.kind==='shell'?0.7:b.kind==='p'?0.3:b.kind==='f'?0.9:b.kind==='to'?1.4:0.45);b.trail=0;b.dur=b.life;b.y0=b.y;if(b.kind==='to')b.hits=new Set();if(b.kind==='mo')b.g1=city.groundAt(b.x+b.vx*b.life,b.z+b.vz*b.life);bullets.push(b);
+  b.rad=b.rad||(b.kind==='shell'?0.7:b.kind==='p'?0.3:b.kind==='f'?0.9:b.kind==='to'?1.4:0.45);b.trail=0;b.dur=b.life;b.y0=b.y;if(b.kind==='to'&&!b.splash)b.splash=5;if(b.kind==='mo')b.g1=city.groundAt(b.x+b.vx*b.life,b.z+b.vz*b.life);bullets.push(b);
   if(role==='host'&&b.send)events.push(['b',r1(b.x),r1(b.y),r1(b.z),r1(b.vx),r1(b.vz),b.kind,b.team,r2(b.life),b.tgt||'']);
   const d=Math.hypot(b.x-G.listener.x,b.z-G.listener.z);
   if(d<50&&b.kind!=='p'&&b.kind!=='m'&&b.kind!=='f'&&b.kind!=='mo'&&b.kind!=='to')G.sfx.eshot(b.x,b.z);
@@ -473,7 +473,7 @@ function fireSecondary(p){
     spawnBullet({x:p.pos.x,y:4.5+(p.gy||0),z:p.pos.z,vx:(tx-p.pos.x)/dur,vz:(tz-p.pos.z)/dur,kind:'mo',team:p.team,dmg:70,splash:7,life:dur,send:true});
     return true;}
   const a=p.aimA;G.sfx.trans();
-  spawnBullet({x:p.pos.x+Math.sin(a)*2.5,y:2.6+(p.gy||0),z:p.pos.z+Math.cos(a)*2.5,vx:Math.sin(a)*18,vz:Math.cos(a)*18,kind:'to',team:p.team,dmg:60,sdmg:40,splash:5,life:2.6,send:true});
+  spawnBullet({x:p.pos.x+Math.sin(a)*2.5,y:2.6+(p.gy||0),z:p.pos.z+Math.cos(a)*2.5,vx:Math.sin(a)*18,vz:Math.cos(a)*18,kind:'to',team:p.team,dmg:60,sdmg:60,splash:5,flat:true,life:2.6,send:true});
   return true;
 }
 function doZap(pl,x,y,z,ux,uz,dmg,range,host){
@@ -540,7 +540,8 @@ function updateBullets(dt){
       b.mesh.position.set(b.x,b.y,b.z);b.mesh.rotation.x+=dt*6;continue;}
     if(b.kind==='f'){const s=1+(b.dur-b.life)*5;b.mesh.scale.setScalar(s);}
     if(b.kind==='to'){b.mesh.rotation.y+=dt*8;if(Math.random()<0.5)fx.spawn(b.x,b.y,b.z,R(-1,1),R(0,1),R(-1,1),0.5,b.team?0xff7a3a:0x7fd8ff,0.3,false);
-      for(const e of hitAll(b)){const k=refOf(e);if(!b.hits.has(k)){b.hits.add(k);fx.sparks(b.x,b.y,b.z,0xffffff);if(host&&!b.cosmetic)hurt(e,b.dmg,b.team);}}}
+      // détonation de proximité : explose dès qu'un ennemi entre dans le rayon d'explosion
+      for(const e of hostileTo(b.team))if(vOk(e,b)&&Math.hypot(e.pos.x-b.x,e.pos.z-b.z)<b.splash+radOf(e)){done=true;break;}}
     if(b.life<=0)done=true;
     else if(b.team>=0&&hqs.length&&(hitE=hqHit(b))){done=true;
       if(hqVulnerable(hitE))fx.sparks(b.x,b.y,b.z,0xffffff);else{fx.sparks(b.x,b.y,b.z,TEAM[hitE.team].hex);hitE=null;}}
@@ -548,16 +549,16 @@ function updateBullets(dt){
     else if(b.kind!=='to'&&(hitE=hitTest(b))){done=true;if(!b.splash&&b.kind!=='f')fx.sparks(b.x,b.y,b.z,0xffffff);}
     if(done){
       if(host&&!b.cosmetic){
-        if(b.splash){boom(b.x,b.y,b.z,b.kind==='to'?2:1.2);splash(b.x,b.z,b.splash,b.sdmg||b.dmg,b.team,false);}
+        if(b.splash){boom(b.x,b.y,b.z,b.kind==='to'?2:1.2);splash(b.x,b.z,b.splash,b.sdmg||b.dmg,b.team,false,b.flat);}
         else if(hitE)hurt(hitE,b.dmg,b.team);
       }
       scene.remove(b.mesh);bullets[i]=bullets[bullets.length-1];bullets.pop();continue;}
     b.mesh.position.set(b.x,b.y,b.z);b.mesh.rotation.y=Math.atan2(b.vx,b.vz);
   }
 }
-function splash(x,z,rad,dmg,team,groundOnly){
+function splash(x,z,rad,dmg,team,groundOnly,flat){ // flat : dégâts pleins dans tout le rayon (torpille)
   for(const e of hostileTo(team)){if(groundOnly&&e.kind==='u'&&ST[e.type].air)continue;
-    const d=Math.hypot(e.pos.x-x,e.pos.z-z);if(d<rad+radOf(e))hurt(e,dmg*(1-Math.min(0.7,d/(rad+radOf(e)+2))),team);}
+    const d=Math.hypot(e.pos.x-x,e.pos.z-z);if(d<rad+radOf(e))hurt(e,flat?dmg:dmg*(1-Math.min(0.7,d/(rad+radOf(e)+2))),team);}
 }
 function boom(x,y,z,p){fx.explode(x,y,z,p);if(role==='host')events.push(['x',r1(x),r1(y),r1(z),p]);}
 
@@ -1300,7 +1301,7 @@ const Assault=G.Assault={
     if(r==='solo'){setTimeout(()=>{if(state==='play')G.message(`CAPITAINE ORAGE · ${diff.name}`,2.5,TEAM[1].css);},2600);G.say('Capitaine Orage entre en scène.');}else G.say('Assaut de secteur. Bonne chance.');
   },
   setPeer(id){peerId=id;},
-  get debug(){return {up,setBaseUp,setOutLvl,setOutpost,city,merged:caches[MAP.id]&&caches[MAP.id].merged,stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
+  get debug(){return {fireSecondary,up,setBaseUp,setOutLvl,setOutpost,city,merged:caches[MAP.id]&&caches[MAP.id].merged,stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
   stop(){state='off';[$('upgInfo'),...SP.map(h=>h.upg)].forEach(el=>{el._h=null;el.style.display='none';});G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
     $('ptsWrap').style.display='none';$('hud').classList.remove('split');document.body.classList.remove('split');$('splitHud').style.display='none';G.renderer.setScissorTest(false);},
   action(a,who){
