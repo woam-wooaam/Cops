@@ -331,13 +331,16 @@ G.optimize=function(root,...refs){
 };
 G.mergeStatic=function(scene,city){return G.optimize(scene,...(city?city.lifts:[]));};
 /* qualité adaptative : si les images par seconde chutent, la résolution de rendu baisse (jusqu'à 60 %) et les effets s'allègent */
-G.resScale=1;G.fxLow=false;
-(function(){let acc=0,n=0,t=0,calm=0;
-  G.perfTick=function(dt,playing){if(!playing){acc=n=t=0;return;}acc+=dt;n++;t+=dt;if(t<2)return;
-    const avg=acc/n;acc=n=t=0;
-    if(avg>1/42&&G.resScale>0.6){G.resScale=Math.round((G.resScale-0.1)*10)/10;calm=0;G.resize();}
-    else if(avg<1/56&&G.resScale<1){if(++calm>=3){G.resScale=Math.round((G.resScale+0.1)*10)/10;calm=0;G.resize();}}
-    else calm=0;
+// résolution de départ = dernière valeur stable de cet appareil (évite de repartir de zéro à chaque partie)
+G.resScale=Math.max(0.6,Math.min(1,+G.store.get('cops_res',1)||1));G.fxLow=G.resScale<=0.7;if(G.resScale<1)G.resize();
+(function(){let acc=0,n=0,t=0,calm=0,warm=0;
+  G.perfWarm=()=>{warm=3;acc=n=t=0;calm=0;}; // ignore les 3 premières secondes de partie (chargements GPU)
+  G.perfTick=function(dt,playing){if(!playing){acc=n=t=0;return;}if(warm>0){warm-=dt;return;}acc+=dt;n++;t+=dt;if(t<2)return;
+    const avg=acc/n;acc=n=t=0;let ch=false;
+    if(avg>1/42&&G.resScale>0.6){G.resScale=Math.round((G.resScale-0.1)*10)/10;calm=0;ch=true;}
+    else if(avg<1/56&&G.resScale<1){if(++calm>=2){G.resScale=Math.round((G.resScale+0.1)*10)/10;calm=0;ch=true;}}
+    // entre 42 et 56 i/s : ni baisse ni remise à zéro du compteur -> la résolution remonte par paliers
+    if(ch){G.resize();G.store.set('cops_res',G.resScale);}
     G.fxLow=G.resScale<=0.7;};})();
 /* ---------- décor (mode détaillé) ---------- */
 const lightPool=canvasTex(64,64,g=>{const gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,190,110,.55)');gr.addColorStop(1,'rgba(255,190,110,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
