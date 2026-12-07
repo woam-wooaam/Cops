@@ -39,7 +39,7 @@ $('optGfx').addEventListener('click',()=>{G.store.set('cops_gfx',G.hi?'lo':'hi')
 const fpsOn=()=>G.store.get('cops_fps','0')==='1',fpsLbl=()=>{$('optFps').textContent='COMPTEUR PERF : '+(fpsOn()?'OUI':'NON');$('optFps').classList.toggle('on',fpsOn());document.body.classList.toggle('perf',fpsOn());};
 fpsLbl();$('optFps').addEventListener('click',()=>{G.store.set('cops_fps',fpsOn()?'0':'1');fpsLbl();});
 const soloMap=G.mapPicker('soloMaps','cops_map_solo');
-const upgOn=G.optToggle('optSolo');G.optToggle('optSplit');
+const upgOn=()=>true; // améliorations toujours actives
 G.btn('btnSolo',()=>{$('menu').style.display='none';$('soloOv').style.display='flex';
   const last=G.store.get('cops_diff','normal');document.querySelectorAll('#soloOv [data-d]').forEach(b=>b.style.outline=b.dataset.d===last?'3px solid #fff':'');});
 document.querySelectorAll('#soloOv [data-d]').forEach(b=>G.btn(b.id,()=>{

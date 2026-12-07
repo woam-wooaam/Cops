@@ -88,12 +88,6 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       const r={dist,dmg:hp0-e.hp};G.Assault.stop();return r;});
     ok(tp.dist>5&&tp.dist<=6.6&&tp.dmg>=59,'torpille à détonation de proximité',tp);
 
-    // manette : sur un emplacement libre, la croix construit l'avant-poste (Secteur a une forteresse : ◀ ne suffisait pas)
-    const op=await pg.evaluate(()=>{G.Assault.start('solo','T','O','normal','secteur',[null,null],{upg:true});const D=G.Assault.debug,p=D.pilots[0];
-      const o=D.outposts.find(x=>x.owner<0);D.points[0]=999;p.pos.set(o.pos.x,0,o.pos.z);D.step(1/60);p.pos.set(o.pos.x,0,o.pos.z);
-      G.act('buy:tank',0);for(let i=0;i<30;i++){p.pos.set(o.pos.x,0,o.pos.z);D.step(1/60);}
-      const r={owner:o.owner,units:D.units.length};G.Assault.stop();return r;});
-    ok(op.owner===0||op.units===0&&op.owner!==-1,'manette : construction d\'avant-poste',op);
     const s=await pg.evaluate(()=>{G.Assault.start('local','J1','J2',null,'collines',[null,null],{upg:true});const D=G.Assault.debug;
       for(let i=0;i<60*20;i++)D.step(1/60);G.Assault.render();const st=G.Assault.state;G.Assault.stop();return st;});
     ok(s==='play','écran partagé',s);

@@ -170,16 +170,15 @@ function buildCompound(scene,city,c,road){
 
 /* ===================== Carte 1 : Secteur 7 (règles classiques) ===================== */
 const secteur={
-  id:'secteur',name:'SECTEUR 7',desc:'Centre-ville, 3 voies. Règles classiques.',rules:'classic',
+  id:'secteur',name:'SECTEUR 7',desc:'Centre-ville, 3 voies, 2 avant-postes à capturer, QG à détruire.',rules:'gdd',
   XB:104,ZB:130,sky:0x86b8e8,lanes:[-55,0,55],zs:[-93,-50,0,50,93],front:93,hqZ:116,spawnZ:108,unitZ:96,airZ:110,gunHomeZ:90,fortZ:80,
   base:{x0:-17,x1:17,zn:101,zf:123},
-  // tourelles en bord de voie (les voies restent libres) ; tourelles d'avant-poste : actives une fois l'avant-poste construit
+  hq:{x:0,z:118,w:12,d:5,h:7,hp:1200}, // bâtiment déjà construit par build()
+  // mêmes règles que Port / Collines : avant-postes capturés par présence, tourelles d'avant-poste et de base seulement
   outposts:[C(-55,0,-1,0),C(55,0,1,0)],
-  get turrets(){return mirrorAll([[-66,-25],[11,-28],[66,-72],[-27,-50],[-11,-9]].map(([x,z])=>({x,z,base:false,team:-1})))
-    .concat([[-12,99,0],[12,99,0],[-12,-99,1],[12,-99,1]].map(([x,z,t])=>({x,z,base:true,team:t})))
-    .concat(linkTurrets(this.outposts));},
+  get turrets(){return linkTurrets(this.outposts).concat([[-12,99,0],[12,99,0],[-12,-99,1],[12,-99,1]].map(([x,z,t])=>({x,z,base:true,team:t})));},
   powerups:[{x:-27,z:0},{x:27,z:0},{x:-55,z:-62},{x:55,z:62},{x:55,z:-40},{x:-55,z:40},{x:-39,z:-31},{x:39,z:31}],
-  costs:{tank:15,dread:50,gun:20,fort:50,outpost:30},units:['tank','dread','gun','fort'],
+  costs:{tank:15,dread:50,gun:20,fort:50},units:['tank','dread','gun','fort'],capR:9,
   /* relief (moitié nord + miroir) : voie centrale surélevée à 3 m (rampes aux deux bouts, échangeur sur la rue transversale),
      toit-terrasse relié à la voie, ascenseur vers un toit à 9 m avec bonus */
   relief:[{k:'plat',x0:-7,x1:7,z0:-38,z1:38,h:3,road:true,once:true},{k:'ramp',x0:-7,x1:7,z0:-47,z1:-38,ha:0,hb:3,axis:'z',road:true},

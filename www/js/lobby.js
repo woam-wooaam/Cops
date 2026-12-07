@@ -48,7 +48,7 @@ async function host(){
   }catch(e){err(e.message||String(e));startDiscovery();}
 }
 const hostMap=G.mapPicker('hostMaps','cops_map_lan',m=>{if(L.mode==='host'&&L.opp)G.Net.send({t:'map',map:m},L.opp.id);});
-const hostUpg=G.optToggle('optHost',v=>{if(L.mode==='host'&&L.opp)G.Net.send({t:'map',map:hostMap(),upg:v},L.opp.id);});
+const hostUpg=()=>true; // améliorations toujours actives
 const mapName=id=>(G.Maps[id]||G.Maps.secteur).name;
 function updateHost(){
   $('hostStatus').innerHTML=L.opp?`<b>${esc(L.opp.name)}</b> a rejoint le salon.`:'En attente d\'un adversaire…';

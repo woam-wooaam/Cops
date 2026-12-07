@@ -1308,7 +1308,7 @@ const Assault=G.Assault={
     city.lifts.forEach(L=>{L.h=L.target=L.h0;L.stopT=L.idleT=L.coolT=0;});
     spawnQ=[[],[]];spawnReady={};queued=[0,0];stuckLog.length=0;
     powers.forEach(w=>{setPower(w,'');w.t=R(4,10);});
-    UPG=!opts||opts.upg!==false;tabs=['units','units'];
+    UPG=true; // améliorations toujours activestabs=['units','units'];
     for(const t of[0,1])for(const k of Object.keys(BUP))setBaseUp(t,k,0);
     turrets.forEach(t=>{if(t.base)t.maxHp=200;else if(t.link!==undefined){t.maxHp=80;t.boost=false;}t.hp=t.maxHp;});
     points=gdd()?[30,30]:[40,40];nextUnitId=1;nextMineId=1;events=[];snapT=sendT=incomeT=incomeT2=0;spawnSeq=[0,0];respawnT=[0,0];alertT=[0,0];clock=0;winner=-1;lastSnapAt=0;hqHurtT=[-99,-99];outHurtT=[];
