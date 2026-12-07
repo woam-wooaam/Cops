@@ -4,10 +4,10 @@ Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` 
 
 ## Ne PAS lire (vendored / binaire, coûte des milliers de tokens)
 - `www/js/three.min.js`, `www/js/GLTFLoader.js`, `www/js/SkeletonUtils.js`, `www/js/capacitor.js`
-- `www/models/*.glb` (robot, tank, heavy), `www/fonts/*`, `android/app/src/main/res/**`, `package-lock.json`
+- `www/models/*.glb` (robot, tank, heavy, car), `www/fonts/*`, `android/app/src/main/res/**`, `package-lock.json`
 
 ## Carte du code (objet global `G`)
-- `www/js/core.js` : `G.loadModels` (robot + chars découpés caisse/tourelle : `TANK_T` petit, `HEAVY_T` gros = dread), renderer, matériaux, ville, effets, robot (`G.buildRobot`, classe pilote), `G.perfTick`
+- `www/js/core.js` : `G.loadModels` (robot + chars découpés caisse/tourelle : `TANK_T` petit, `HEAVY_T` gros = dread ; `prepCar` = forme voiture du robot), renderer, matériaux, ville, effets, robot (`G.buildRobot`, classe pilote), `G.perfTick`
 - `www/js/assault.js` : mode Assaut (solo / écran partagé / LAN), `G.Assault.debug` pour les tests
 - `www/js/missions.js` : mode Missions · `maps.js` : cartes (secteur, port, collines)
 - `www/js/main.js` : menu + boucle `frame()` · `padui.js` : navigation manette

@@ -769,13 +769,15 @@ function prepTank(g,T){
   for(let i=0;i<I.length;i+=3){let x=0,y=0,z=0;for(let k=0;k<3;k++){const v=I[i+k];x+=P.getX(v);y+=P.getY(v);z+=P.getZ(v);}x/=3;y/=3;z/=3;
     (T.tur(x,y,z)?b:a).push(I[i],I[i+1],I[i+2]);}
   const sub=ix=>{const q=new THREE.BufferGeometry();for(const k in geo.attributes)q.setAttribute(k,geo.attributes[k]);q.setIndex(ix);q.computeBoundingSphere();return q;};
-  const map=src.material.map;
-  return {hull:sub(a),tur:sub(b),T,cap:new THREE.CircleGeometry(T.r,20),
-    mats:[false,true].map(red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(map.image,red,map.encoding),side:THREE.DoubleSide});
-      m.color.set(red?0xffccc4:0xcce0ff).multiplyScalar(1.3);return m;})}; // teinte d'équipe + éclaircit (texture PBR sombre en Lambert)
+  return {hull:sub(a),tur:sub(b),T,cap:new THREE.CircleGeometry(T.r,20),mats:teamMats(src.material.map,1.3,true)};
 }
+// matériaux bleu / rouge ; tint : teinte d'équipe + éclaircissement (texture PBR sombre une fois en Lambert)
+function teamMats(map,bright,tint){return [false,true].map(red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(map.image,red,map.encoding),side:THREE.DoubleSide});
+  m.color.set(tint?(red?0xffccc4:0xcce0ff):0xffffff).multiplyScalar(bright);return m;});}
+/* voiture de police (forme « car » du robot) : une seule pièce, avant vers +x, longueur 1 */
+function prepCar(g){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:src.geometry,mats:teamMats(src.material.map,1.15,false)};}
 G.loadModels=function(done){
-  let finished=false,left=3;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
+  let finished=false,left=4;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
   if(!THREE.GLTFLoader){end();return;}
   const loader=new THREE.GLTFLoader();
   loader.load('models/robot.glb',g=>{
@@ -788,6 +790,7 @@ G.loadModels=function(done){
     one();},undefined,one);
   for(const[k,f,T]of[['tank','tank.glb',TANK_T],['heavy','heavy.glb',HEAVY_T]])
     loader.load('models/'+f,g=>{try{G.models[k]=prepTank(g,T);}catch(e){console.warn('modèle '+k,e);}one();},undefined,one);
+  loader.load('models/car.glb',g=>{try{G.models.car=prepCar(g);}catch(e){console.warn('modèle voiture',e);}one();},undefined,one);
 };
 /* robot issu du modèle glTF (squelette Mixamo) : renvoie les os animés par le code */
 function gltfRobot(mech,team){
@@ -872,22 +875,29 @@ G.buildRobot=function(scene,team){
   for(const sx of[-0.42,0.42]){const n=cyl(0.3,0.38,0.55,gray,sx,0.1,-1.55,torso,12);n.rotation.x=Math.PI/2;cyl(0.26,0.26,0.06,glow,sx,0.1,-1.84,torso,12).rotation.x=Math.PI/2;}
   }
   // hovercar de police : coque arrondie, verrière, rampe de gyrophares, flotteurs lumineux
-  const car=new THREE.Group();group.add(car);car.visible=false;
-  rb(3.1,1.15,4.7,0.4,body,0,1.3,0,car);
-  rb(3.15,0.5,4.75,0.5,dark,0,0.85,0,car);
-  rb(3.0,0.3,1.4,0.5,white,0,1.85,1.3,car);
-  rb(1.9,0.85,2.0,0.45,glow,0,2.05,-0.2,car);
-  rb(1.95,0.2,0.6,0.6,dark,0,2.5,-0.25,car);
-  sirens.push(rb(0.7,0.28,0.5,0.45,M.red,-0.42,2.66,-0.25,car),rb(0.7,0.28,0.5,0.45,M.bluel,0.42,2.66,-0.25,car));
-  for(const sx of[-1,1]){rb(0.75,0.75,4.2,0.45,white,sx*1.65,0.95,0,car);cyl(0.3,0.3,0.1,glow,sx*1.65,0.95,-2.12,car,12).rotation.x=Math.PI/2;
-    part(G.rbox(0.5,0.22,0.08,0.5),basic(0xfff0c0),sx*0.85,1.3,2.38,car);}
-  rb(2.4,0.35,0.5,0.5,dark,0,0.95,2.35,car);rb(2.2,0.4,0.35,0.5,M.red,0,1.35,-2.36,car);
-  const halo=cyl(1.8,2.0,0.1,glow,0,0.45,0,car,20);halo.scale.set(1,1,1.5);
+  const car=new THREE.Group();group.add(car);car.visible=false;let carModel=null;
+  const CM=G.models.car;
+  if(CM){ // modèle 3D (Tripo) : avant +x -> +z, longueur 4,75 ; gyrophares clignotants posés sur sa rampe
+    carModel=new THREE.Mesh(CM.geo,CM.mats[team?1:0]);carModel.rotation.y=-Math.PI/2;carModel.scale.setScalar(4.75);carModel.position.y=0.35;car.add(carModel);
+    sirens.push(rb(0.55,0.22,0.42,0.45,M.red,-0.33,2.2,-0.24,car),rb(0.55,0.22,0.42,0.45,M.bluel,0.33,2.2,-0.24,car));
+  }else{
+    rb(3.1,1.15,4.7,0.4,body,0,1.3,0,car);
+    rb(3.15,0.5,4.75,0.5,dark,0,0.85,0,car);
+    rb(3.0,0.3,1.4,0.5,white,0,1.85,1.3,car);
+    rb(1.9,0.85,2.0,0.45,glow,0,2.05,-0.2,car);
+    rb(1.95,0.2,0.6,0.6,dark,0,2.5,-0.25,car);
+    sirens.push(rb(0.7,0.28,0.5,0.45,M.red,-0.42,2.66,-0.25,car),rb(0.7,0.28,0.5,0.45,M.bluel,0.42,2.66,-0.25,car));
+    for(const sx of[-1,1]){rb(0.75,0.75,4.2,0.45,white,sx*1.65,0.95,0,car);cyl(0.3,0.3,0.1,glow,sx*1.65,0.95,-2.12,car,12).rotation.x=Math.PI/2;
+      part(G.rbox(0.5,0.22,0.08,0.5),basic(0xfff0c0),sx*0.85,1.3,2.38,car);}
+    rb(2.4,0.35,0.5,0.5,dark,0,0.95,2.35,car);rb(2.2,0.4,0.35,0.5,M.red,0,1.35,-2.36,car);
+    const halo=cyl(1.8,2.0,0.1,glow,0,0.45,0,car,20);halo.scale.set(1,1,1.5);
+  }
   const carGun=new THREE.Group();carGun.position.y=2.75;carGun.position.z=0.9;car.add(carGun);
   rb(0.95,0.6,0.95,0.5,dark,0,0,0,carGun);const cg=cyl(0.15,0.18,1.6,gray,0,0.05,0.85,carGun,10);cg.rotation.x=Math.PI/2;
   cyl(0.22,0.22,0.14,glow,0,0.05,1.62,carGun,12).rotation.x=Math.PI/2;
   const bubble=new THREE.Mesh(new THREE.SphereGeometry(3.4,16,12),new THREE.MeshBasicMaterial({color:0x7fe8ff,transparent:true,opacity:0.22,depthWrite:false}));bubble.position.y=2.6;bubble.visible=false;group.add(bubble);
-  const r={group,mech,legs,torso,legL,legR,car,carGun,sirens,bubble,head,scan,guns,bones};G.optimize(group,r);G.shadowify(group,true);group.userData.castOnly=true;return r;
+  if(CM){carGun.position.set(0,1.72,1.35);carGun.scale.setScalar(0.8);} // canon de toit sur le capot
+  const r={group,mech,legs,torso,legL,legR,car,carGun,carModel,sirens,bubble,head,scan,guns,bones};G.optimize(group,r);G.shadowify(group,true);group.userData.castOnly=true;return r;
 };
 
 /* Armes : principale (bouton de tir) et secondaire (bouton spécial en mode robot). */
