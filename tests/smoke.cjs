@@ -25,6 +25,8 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
   const browser=await pw.chromium.launch({executablePath:process.env.CHROME_PATH||undefined,
     args:['--use-gl=swiftshader','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--ignore-gpu-blocklist','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']});
   const ctx=await browser.newContext({viewport:{width:844,height:390}});
+  // hasard à graine fixe : parties simulées identiques à chaque exécution (CI fiable). SEED=n pour explorer d'autres parties.
+  await ctx.addInitScript(seed=>{let x=seed>>>0||1;Math.random=()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};},+(process.env.SEED||1));
   const errors=[];
   const watch=pg=>{pg.on('pageerror',e=>errors.push(String(e)));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_/.test(m.text()))errors.push(m.text());});};
   try{
@@ -66,7 +68,7 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     for(const map of['secteur','port']){
       const d=await pg.evaluate(m=>{G.Assault.start('solo','T','O','facile',m,[null,null],{upg:true});const D=G.Assault.debug,p=D.pilots[0];
         D.pilots[1].alive=false;D.bot.buyT=1e9;D.turrets.forEach(t=>{t.alive=false;t.respawnT=1e9;});D.points[0]=999;p.pos.set(0,0,D.map.spawnZ);D.step(1/60);D.buy(0,'dread',1);
-        let u=null,ok=false;for(let k=0;k<60*80&&!ok;k++){D.step(1/60);p.pos.set(D.map.XB-5,0,D.map.ZB-5);p.inv=99;if(!u)u=D.units.find(x=>x.type==='dread');if(u){u.hp=1e6;ok=u.dead||G.Assault.state!=='play';}}
+        let u=null,ok=false;for(let k=0;k<60*80&&!ok;k++){D.step(1/60);p.pos.set(D.map.XB-5,0,D.map.ZB-5);p.inv=99;if(!u)u=D.units.find(x=>x.type==='dread');if(u){u.hp=1e6;const hq=D.hqs[1];ok=u.dead||G.Assault.state!=='play'||!!(hq&&Math.abs(u.pos.z-hq.pos.z)<18);}} // arrivé au pied du QG : il le percute ou le pilonne
         const r={ok,z:u&&+u.pos.z.toFixed(0)};G.Assault.stop();return r;},map);
       ok(d.ok,'dreadnought jusqu\'au QG adverse : '+map,d);
     }
