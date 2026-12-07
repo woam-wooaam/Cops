@@ -745,15 +745,9 @@ const rb=(w,h,d,e,mat,x,y,z,par)=>part(G.rbox(w,h,d,e),mat,x,y,z,par);
 
 /* ---------- modèles 3D externes (glTF) : chargés au démarrage, formes en code en secours ---------- */
 G.models={};
-G.loadModels=function(done){
-  let finished=false;const end=()=>{if(!finished){finished=true;G.ready=true;done();}};setTimeout(end,6000);
-  if(!THREE.GLTFLoader){end();return;}
-  new THREE.GLTFLoader().load('models/robot.glb',g=>{
-    try{
-      let src=null;g.scene.traverse(o=>{if(o.isSkinnedMesh&&!src)src=o;});
-      const img=src.material.map&&src.material.map.image;
-      // textures d'équipe : bleu d'origine (réduit à 1024 px) ; rouge = teintes bleues -> rouge, cyan -> orange
-      const mk=red=>{const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.drawImage(img,0,0,1024,1024);
+/* texture d'équipe réduite à 1024 px : bleu d'origine ; rouge = teintes bleues -> rouge, cyan -> orange */
+function teamTex(img,red,enc){
+  const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.drawImage(img,0,0,1024,1024);
         if(red){const d=x.getImageData(0,0,1024,1024),a=d.data;
           for(let i=0;i<a.length;i+=4){const r=a[i]/255,gg=a[i+1]/255,b=a[i+2]/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),l=(mx+mn)/2,dd=mx-mn;if(dd<0.12)continue;
             const sat=dd/(1-Math.abs(2*l-1));if(sat<0.3||l>0.86)continue;let h=mx===r?((gg-b)/dd)%6:mx===gg?(b-r)/dd+2:(r-gg)/dd+4;h*=60;if(h<0)h+=360;
@@ -761,11 +755,35 @@ G.loadModels=function(done){
             const C=(1-Math.abs(2*l-1))*sat,X=C*(1-Math.abs((nh/60)%2-1)),m=l-C/2,k=nh/60|0,rgb=[[C,X,0],[X,C,0],[0,C,X],[0,X,C],[X,0,C],[C,0,X]][k%6];
             a[i]=(rgb[0]+m)*255;a[i+1]=(rgb[1]+m)*255;a[i+2]=(rgb[2]+m)*255;}
           x.putImageData(d,0,0);}
-        const t=new THREE.CanvasTexture(c);t.flipY=false;t.encoding=src.material.map.encoding;t.anisotropy=4;
-        const m=new THREE.MeshLambertMaterial({map:t});m.skinning=true;return m;};
+  const t=new THREE.CanvasTexture(c);t.flipY=false;t.encoding=enc;t.anisotropy=4;return t;}
+/* hovertank glTF (Tripo) livré d'une seule pièce : découpé en caisse + tourelle (canon compris) pour que la tourelle pivote.
+   Repère du modèle : longueur 1 sur x (canon vers -x), sol à y=0 ; T = axe de la tourelle et hauteur de coupe. */
+const TANK_T={x:0.05,z:0,r:0.17,y:0.295};
+function prepTank(g){
+  let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});
+  const geo=src.geometry,P=geo.attributes.position,T=TANK_T,a=[],b=[];
+  const I=geo.index?geo.index.array:Array.from({length:P.count},(_,i)=>i);
+  for(let i=0;i<I.length;i+=3){let x=0,y=0,z=0;for(let k=0;k<3;k++){const v=I[i+k];x+=P.getX(v);y+=P.getY(v);z+=P.getZ(v);}x/=3;y/=3;z/=3;
+    const tur=y>T.y&&((x-T.x)**2+(z-T.z)**2<T.r*T.r||(x<T.x&&Math.abs(z-T.z)<0.06));(tur?b:a).push(I[i],I[i+1],I[i+2]);}
+  const sub=ix=>{const q=new THREE.BufferGeometry();for(const k in geo.attributes)q.setAttribute(k,geo.attributes[k]);q.setIndex(ix);q.computeBoundingSphere();return q;};
+  const map=src.material.map;
+  return {hull:sub(a),tur:sub(b),T,cap:new THREE.CircleGeometry(T.r,20),
+    mats:[false,true].map(red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(map.image,red,map.encoding),side:THREE.DoubleSide});
+      m.color.set(red?0xffccc4:0xcce0ff).multiplyScalar(1.3);return m;})}; // teinte d'équipe + éclaircit (texture PBR sombre en Lambert)
+}
+G.loadModels=function(done){
+  let finished=false,left=2;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
+  if(!THREE.GLTFLoader){end();return;}
+  const loader=new THREE.GLTFLoader();
+  loader.load('models/robot.glb',g=>{
+    try{
+      let src=null;g.scene.traverse(o=>{if(o.isSkinnedMesh&&!src)src=o;});
+      const img=src.material.map&&src.material.map.image;
+      const mk=red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(img,red,src.material.map.encoding)});m.skinning=true;return m;};
       G.models.robot={scene:g.scene,mats:[mk(false),mk(true)]};
     }catch(e){console.warn('modèle robot',e);}
-    end();},undefined,()=>end());
+    one();},undefined,one);
+  loader.load('models/tank.glb',g=>{try{G.models.tank=prepTank(g);}catch(e){console.warn('modèle tank',e);}one();},undefined,one);
 };
 /* robot issu du modèle glTF (squelette Mixamo) : renvoie les os animés par le code */
 function gltfRobot(mech,team){
