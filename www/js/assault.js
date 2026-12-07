@@ -913,6 +913,11 @@ function botThink(){
     const att=outposts.find(o=>o.owner===1&&(clock-(outHurtT[o.i]||-99)<4||(o.capT===0&&o.capP>0)));
     if(att){bot.state='defend';bot.goal={x:att.pos.x,z:att.pos.z};bot.tgt=nearestIn(foes,att.pos.x,att.pos.z,22)||nearestIn(foes,p.pos.x,p.pos.z,28);return;}
   }
+  // Engagement : en route vers un avant-poste (capture ou construction), ni la boutique ni les bonus ne l'en détournent (25 s max)
+  if((bot.state==='expand'||bot.state==='outpost')&&clock-(bot.commitT||0)<25){
+    const g=bot.goal,o=outposts.reduce((a,c)=>dist2(c,g.x,g.z)<dist2(a,g.x,g.z)?c:a);
+    if(bot.state==='expand'?o.owner!==1:(o.owner<0&&points[1]>=COST.outpost)){bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,30);return;}
+  }
   // Achat : rejoindre la base ou l'avant-poste le plus proche
   if((bot.order||bot.queue.length)&&!botAt()){
     let g={x:0,z:hz},bd=dist2(p,0,hz);for(const o of outposts)if(o.owner===1){const d=dist2(p,o.pos.x,o.pos.z);if(d<bd){bd=d;g={x:o.pos.x,z:o.pos.z};}}
@@ -928,10 +933,10 @@ function botThink(){
     // Expansion : avant-poste le plus proche non contrôlé (neutres d'abord)
     const cands=outposts.filter(o=>o.owner!==1).sort((a,b)=>(a.owner<0?0:40)+dist2(a,p.pos.x,p.pos.z)-((b.owner<0?0:40)+dist2(b,p.pos.x,p.pos.z)));
     if(cands.length&&(bot.state==='expand'||units.filter(u=>!u.dead&&u.team===1).length<2||Math.random()<0.7)){
-      const o=cands[0];bot.state='expand';bot.goal={x:o.pos.x+R(-3,3),z:o.pos.z+R(-3,3)};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,30);return;}
+      const o=cands[0];if(bot.state!=='expand')bot.commitT=clock;bot.state='expand';bot.goal={x:o.pos.x+R(-3,3),z:o.pos.z+R(-3,3)};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,30);return;}
   }else{
     const pad=outposts.filter(o=>o.owner<0).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z))[0];
-    if(pad&&points[1]>=COST.outpost+10&&(bot.state==='outpost'||Math.random()<0.5)){bot.state='outpost';bot.goal={x:pad.pos.x,z:pad.pos.z};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,28);return;}
+    if(pad&&points[1]>=COST.outpost+10&&(bot.state==='outpost'||Math.random()<0.5)){if(bot.state!=='outpost')bot.commitT=clock;bot.state='outpost';bot.goal={x:pad.pos.x,z:pad.pos.z};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,28);return;}
     const caps=turrets.filter(t=>t.alive&&t.owner!==1&&!t.base&&t.link===undefined).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z));
     if(caps.length&&dist2(caps[0],p.pos.x,p.pos.z)<95){bot.state='capture';bot.tgt=caps[0];bot.goal={x:caps[0].pos.x,z:caps[0].pos.z};return;}
   }
