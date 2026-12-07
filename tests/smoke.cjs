@@ -62,6 +62,14 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     ok(t.ascenseur>3,'ascenseur',t.ascenseur);
     ok(t.sortie1===1&&t.file===2&&t.sortieFin===3,'unités une à une',t);
 
+    // le dreadnought (le plus gros engin) va de sa base jusqu'au QG adverse sans rester bloqué
+    for(const map of['secteur','port']){
+      const d=await pg.evaluate(m=>{G.Assault.start('solo','T','O','facile',m,[null,null],{upg:true});const D=G.Assault.debug,p=D.pilots[0];
+        D.pilots[1].alive=false;D.bot.buyT=1e9;D.turrets.forEach(t=>{t.alive=false;t.respawnT=1e9;});D.points[0]=999;p.pos.set(0,0,D.map.spawnZ);D.step(1/60);D.buy(0,'dread',1);
+        let u=null,ok=false;for(let k=0;k<60*80&&!ok;k++){D.step(1/60);p.pos.set(D.map.XB-5,0,D.map.ZB-5);p.inv=99;if(!u)u=D.units.find(x=>x.type==='dread');if(u){u.hp=1e6;ok=u.dead||G.Assault.state!=='play';}}
+        const r={ok,z:u&&+u.pos.z.toFixed(0)};G.Assault.stop();return r;},map);
+      ok(d.ok,'dreadnought jusqu\'au QG adverse : '+map,d);
+    }
     const s=await pg.evaluate(()=>{G.Assault.start('local','J1','J2',null,'collines',[null,null],{upg:true});const D=G.Assault.debug;
       for(let i=0;i<60*20;i++)D.step(1/60);G.Assault.render();const st=G.Assault.state;G.Assault.stop();return st;});
     ok(s==='play','écran partagé',s);
@@ -78,14 +86,14 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     await h.waitForFunction(()=>!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:10000});
     await h.click('#btnLaunch');
     await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:10000});
-    await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(75,0,-65);p.vel.set(0,0,0);});
+    await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(32,0,-65);p.vel.set(0,0,0);});
     // onglet hôte en arrière-plan (images ralenties par le navigateur) : on fait avancer sa simulation à la main
     let hl=null;
     for(let k=0;k<80;k++){hl=await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);const L=G.Assault.debug.city.lifts[0];return [+L.h.toFixed(1),L.target];});
       await c.waitForTimeout(150);if(await c.evaluate(()=>(G.Assault.debug.pilots[1].gy||0)>2))break;}
     const lan=await c.evaluate(()=>({map:G.Assault.map.id,state:G.Assault.state,gy:+(G.Assault.debug.pilots[1].gy||0).toFixed(1),z:+G.Assault.debug.pilots[1].pos.z.toFixed(1)}));
     const hostSees=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
-    ok(lan.map==='collines'&&lan.state==='play'&&lan.gy>2&&hostSees===75,'Assaut LAN (carte, positions, ascenseur synchronisé)',{lan,hostSees,hl});
+    ok(lan.map==='collines'&&lan.state==='play'&&lan.gy>2&&hostSees===32,'Assaut LAN (carte, positions, ascenseur synchronisé)',{lan,hostSees,hl});
 
     ok(errors.length===0,'aucune erreur JavaScript',errors.slice(0,5));
   }catch(e){ok(false,'exception',String(e&&e.stack||e));}

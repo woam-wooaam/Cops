@@ -186,7 +186,7 @@ const roofMat=new THREE.MeshLambertMaterial({map:canvasTex(64,64,g=>{g.fillStyle
 const acMat=lam(0x55536a);
 const CELL=30;
 G.createCity=function(scene,bounds){
-  const city={buildings:[],grid:new Map(),faded:new Set(),bounds};
+  const city={buildings:[],grid:new Map(),faded:new Set(),bounds,blockDeco:[]};
   function reg(b){
     for(let i=Math.floor(b.minX/CELL);i<=Math.floor(b.maxX/CELL);i++)for(let j=Math.floor(b.minZ/CELL);j<=Math.floor(b.maxZ/CELL);j++){
       const k=i+','+j;if(!city.grid.has(k))city.grid.set(k,[]);city.grid.get(k).push(b);}
@@ -331,7 +331,7 @@ const mtx=(x,y,z,ry,sx,sy,sz,rx,rz)=>new THREE.Matrix4().compose(new THREE.Vecto
 /* spots = {lamps:[[x,z,ry]], palms:[[x,z]], cars:[[x,z,ry]]} */
 G.decorate=function(scene,city,spots){
   if(!G.hi)return;
-  const free=(x,z,r)=>{const p={x,z};return !city.collide(p,r)&&Math.abs(p.x-x)<0.01&&city.groundAt(x,z)<0.05&&city.groundAt(x+r,z+r)<0.05&&city.groundAt(x-r,z-r)<0.05;};
+  const free=(x,z,r)=>{if(city.blockDeco.some(b=>x+r>b[0]&&x-r<b[1]&&z+r>b[2]&&z-r<b[3]))return false;const p={x,z};return !city.collide(p,r)&&Math.abs(p.x-x)<0.01&&city.groundAt(x,z)<0.05&&city.groundAt(x+r,z+r)<0.05&&city.groundAt(x-r,z-r)<0.05;};
   const L=(spots.lamps||[]).filter(a=>free(a[0],a[1],0.8)),P=(spots.palms||[]).filter(a=>free(a[0],a[1],1)),C=(spots.cars||[]).filter(a=>free(a[0],a[1],2.6)&&!(spots.noCarZ&&Math.abs(a[1])>spots.noCarZ));
   if(L.length){
     inst(scene,new THREE.CylinderGeometry(0.15,0.22,7,5),M.gray,L.map(([x,z])=>mtx(x,3.5,z)));
