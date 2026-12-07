@@ -1,0 +1,28 @@
+# Cops (Patrol-X 2098) — notes pour Claude
+
+Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` est servi tel quel.
+
+## Ne PAS lire (vendored / binaire, coûte des milliers de tokens)
+- `www/js/three.min.js`, `www/js/GLTFLoader.js`, `www/js/SkeletonUtils.js`, `www/js/capacitor.js`
+- `www/models/*.glb`, `www/fonts/*`, `android/app/src/main/res/**`, `package-lock.json`
+
+## Carte du code (objet global `G`)
+- `www/js/core.js` : renderer, matériaux, ville, effets, robot (`G.buildRobot`, classe pilote), `G.perfTick`
+- `www/js/assault.js` : mode Assaut (solo / écran partagé / LAN), `G.Assault.debug` pour les tests
+- `www/js/missions.js` : mode Missions · `maps.js` : cartes (secteur, port, collines)
+- `www/js/main.js` : menu + boucle `frame()` · `padui.js` : navigation manette
+- `www/js/net.js` + `lobby.js` : LAN (plugin natif `LanPlugin.java`, BroadcastChannel en navigateur)
+- `www/js/updater.js` + `UpdaterPlugin.java` : mise à jour via GitHub Releases
+
+## Lire efficacement
+Lignes très longues (code compacté) : `grep -n` ciblé puis `sed -n A,Bp`, jamais le fichier entier.
+
+## Tests
+```
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --prefix /tmp/pw --no-save playwright@1.49.1
+NODE_PATH=/tmp/pw/node_modules CHROME_PATH=/usr/bin/google-chrome node tests/smoke.cjs
+```
+
+## CI
+`.github/workflows/build.yml` : tests sur toutes les branches, APK + Release seulement sur `main` (ou lancement manuel).
+Signature : secrets `KEYSTORE_BASE64` (.p12 en base64) + `KEYSTORE_PASSWORD`. Ne jamais commiter de keystore.

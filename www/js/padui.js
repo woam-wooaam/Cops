@@ -60,6 +60,8 @@ let last=performance.now();
 function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min(0.1,(now-last)/1000);last=now;
+  // Sans manette : évite getComputedStyle() sur chaque overlay à chaque image.
+  if(!mode&&!pads().length)return;
   const ov=topOv();
   if(ov!==lastOv){lastOv=ov;if(cur)cur.classList.remove('gpf');cur=null;if(ov&&mode)pickDefault(ov);}
   const ps=pads();

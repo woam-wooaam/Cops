@@ -19,8 +19,9 @@ Première installation : télécharger l'APK de la dernière Release depuis le t
 
 ## Signature
 
-La clé `android/keystore/cops.p12` est chiffrée. Son mot de passe doit être enregistré dans le secret
-GitHub Actions `KEYSTORE_PASSWORD`. Sans ce secret, le build produit un APK non signé et ne publie pas de Release.
+La clé de signature (`cops.p12`) n'est plus dans le repo. Deux secrets GitHub Actions sont nécessaires :
+`KEYSTORE_BASE64` (le fichier .p12 encodé en base64 : `base64 -w0 cops.p12`) et `KEYSTORE_PASSWORD`.
+Sans eux, le build produit un APK non signé et ne publie pas de Release. Garder une copie du .p12 hors ligne.
 **Ne jamais changer de clé** : Android refuserait d'installer les mises à jour par-dessus l'ancienne version.
 
 ## Structure
