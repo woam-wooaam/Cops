@@ -70,6 +70,13 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
         const r={ok,z:u&&+u.pos.z.toFixed(0)};G.Assault.stop();return r;},map);
       ok(d.ok,'dreadnought jusqu\'au QG adverse : '+map,d);
     }
+
+    // améliorations : changements visibles sur tourelles, avant-postes et QG
+    const uv=await pg.evaluate(()=>{G.Assault.start('solo','T','O','normal','port',[null,null],{upg:true});const D=G.Assault.debug;
+      D.setBaseUp(0,'tur',3);D.setBaseUp(0,'hq',2);const o=D.outposts[0];D.setOutpost(o,0,300);D.setOutLvl(o,3,'factory');for(let i=0;i<12;i++)D.step(1/60);
+      const t=D.turrets.find(x=>x.base&&x.owner===0),h=D.hqs[0];
+      const r={tur:t.u3.every(m=>m.visible),out:o.sp.factory.every(m=>m.visible)&&!o.sp.relay.some(m=>m.visible)&&o.u2.every(m=>m.visible),hq:h.uv.hq[2][0].visible&&!h.uv.hq[3][0].visible};G.Assault.stop();return r;});
+    ok(uv.tur&&uv.out&&uv.hq,'améliorations visibles',uv);
     const s=await pg.evaluate(()=>{G.Assault.start('local','J1','J2',null,'collines',[null,null],{upg:true});const D=G.Assault.debug;
       for(let i=0;i<60*20;i++)D.step(1/60);G.Assault.render();const st=G.Assault.state;G.Assault.stop();return st;});
     ok(s==='play','écran partagé',s);
