@@ -312,20 +312,32 @@ G.createCity=function(scene,bounds){
 
 /* fusion des maillages : dans chaque groupe, les maillages simples qui partagent un matériau sont regroupés
    en un seul (beaucoup moins d'appels de dessin). keep : maillages référencés ailleurs (animés, recolorés, masqués) */
+/* fusion des pièces fixes d'un groupe : même matériau -> un seul maillage ; pièces unies de couleurs différentes (même type de
+   matériau, sans texture) -> un seul maillage avec la couleur inscrite dans chaque sommet. Moins d'appels de dessin (processeur). */
+const vcMats=new Map();
+const vcOK=m=>!m.vertexColors&&!m.transparent&&!m.skinning&&(!m.emissive||m.emissive.getHex()===0)&&/^Mesh(Lambert|Toon|Basic|Phong|Standard)Material$/.test(m.type);
 function mergeChildren(g,keep){
   const groups=new Map();let merged=0;
   for(const o of g.children.slice()){
     if(!o.isMesh){if(o.children.length)merged+=mergeChildren(o,keep);continue;}
-    if(o.isInstancedMesh||o.children.length||keep.has(o)||Array.isArray(o.material)||o.material.transparent||!o.visible||o.userData.dyn||!o.geometry.attributes.position)continue;
-    const k=o.material.uuid+(o.userData.noflash?'n':'')+'|'+o.renderOrder;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);}
-  for(const list of groups.values()){if(list.length<2)continue;
+    if(o.isInstancedMesh||o.isSkinnedMesh||o.children.length||keep.has(o)||Array.isArray(o.material)||o.material.transparent||!o.visible||o.userData.dyn||!o.geometry.attributes.position)continue;
+    const m=o.material,tail=(o.userData.noflash?'n':'')+'|'+o.renderOrder;
+    const k=vcOK(m)?'vc|'+m.type+'|'+(m.map?m.map.uuid:'')+'|'+(m.gradientMap?m.gradientMap.uuid:'')+'|'+m.side+'|'+m.fog+'|'+JSON.stringify(m.userData)+'|'+tail:m.uuid+'|'+tail;
+    if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);}
+  for(const[k,list]of groups){if(list.length<2)continue;
+    const vc=k.startsWith('vc|')&&list.some(o=>o.material!==list[0].material);
     const geos=list.map(o=>{o.updateMatrix();const q=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();q.applyMatrix4(o.matrix);return q;});
     let n=0;for(const q of geos)n+=q.attributes.position.count;
-    const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);let off=0;
-    for(const q of geos){const c=q.attributes.position.count;pos.set(q.attributes.position.array,off*3);
-      if(q.attributes.normal)nor.set(q.attributes.normal.array,off*3);if(q.attributes.uv)uv.set(q.attributes.uv.array,off*2);off+=c;q.dispose();}
+    const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),col=vc?new Float32Array(n*3):null;let off=0;
+    geos.forEach((q,gi)=>{const c=q.attributes.position.count;pos.set(q.attributes.position.array,off*3);
+      if(q.attributes.normal)nor.set(q.attributes.normal.array,off*3);if(q.attributes.uv)uv.set(q.attributes.uv.array,off*2);
+      if(col){const C=list[gi].material.color;for(let v=0;v<c;v++){col[(off+v)*3]=C.r;col[(off+v)*3+1]=C.g;col[(off+v)*3+2]=C.b;}}
+      off+=c;q.dispose();});
     const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.BufferAttribute(pos,3));mg.setAttribute('normal',new THREE.BufferAttribute(nor,3));mg.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-    mg.computeBoundingSphere();const m=new THREE.Mesh(mg,list[0].material);m.renderOrder=list[0].renderOrder;m.userData.noflash=!!list[0].userData.noflash;
+    let mat=list[0].material;
+    if(col){mg.setAttribute('color',new THREE.BufferAttribute(col,3));mat=vcMats.get(k);if(!mat){mat=list[0].material.clone();mat.color.setHex(0xffffff);mat.vertexColors=true;vcMats.set(k,mat);}}
+    mg.computeBoundingSphere();const m=new THREE.Mesh(mg,mat);m.renderOrder=list[0].renderOrder;m.userData.noflash=!!list[0].userData.noflash;
+    m.castShadow=list.some(o=>o.castShadow);m.receiveShadow=list.some(o=>o.receiveShadow);
     list.forEach(o=>g.remove(o));g.add(m);merged+=list.length-1;}
   return merged;
 }
@@ -335,7 +347,16 @@ G.optimize=function(root,...refs){
   for(const r of refs)if(r)for(const v of Object.values(r)){if(v&&v.isMesh)keep.add(v);else if(Array.isArray(v))v.forEach(x=>{if(x&&x.isMesh)keep.add(x);});}
   return mergeChildren(root,keep);
 };
-G.mergeStatic=function(scene,city){return G.optimize(scene,...(city?city.lifts:[]));};
+/* matériaux identiques (même type, couleur, texture, réglages) créés séparément -> un seul : la fusion peut alors les regrouper.
+   Les maillages multi-matériaux (bâtiments, qui s'estompent individuellement) sont laissés tels quels. */
+G.dedupeMats=function(root){const seen=new Map(),hex=c=>c?c.getHex():'';
+  const sig=m=>[m.type,hex(m.color),hex(m.emissive),m.map&&m.map.uuid,m.gradientMap&&m.gradientMap.uuid,m.transparent,m.opacity,m.side,m.depthWrite,m.depthTest,
+    m.polygonOffset,m.polygonOffsetFactor,m.polygonOffsetUnits,m.vertexColors,m.alphaTest,m.fog,m.skinning,m.flatShading,JSON.stringify(m.userData)].join('|');
+  root.traverse(o=>{if(!o.isMesh||o.userData.dyn||Array.isArray(o.material))return;const k=sig(o.material),e=seen.get(k);if(e)o.material=e;else seen.set(k,o.material);});};
+/* décor immobile : matrices calculées une fois (sauf objets animés : ascenseurs, éoliennes, lumières) */
+G.freezeStatic=function(root,live){const L=new Set();(live||[]).forEach(o=>o&&o.traverse(x=>L.add(x)));let n=0;
+  root.traverse(o=>{if(o===root||L.has(o)||o.isLight||o.isCamera)return;o.updateMatrix();o.matrixAutoUpdate=false;n++;});return n;};
+G.mergeStatic=function(scene,city){G.dedupeMats(scene);return G.optimize(scene,...(city?city.lifts:[]));};
 /* qualité adaptative : si les images par seconde chutent, la résolution de rendu baisse (jusqu'à 60 %) et les effets s'allègent */
 // résolution de départ = dernière valeur stable de cet appareil (évite de repartir de zéro à chaque partie)
 G.resScale=Math.max(0.6,Math.min(1.3,+G.store.get('cops_res',1)||1));G.fxLow=G.resScale<=0.7;if(G.resScale!==1)G.resize();

@@ -49,6 +49,7 @@ function buildMap(map){
   scene=c.scene;city=c.city;MAP=map;
   map.build(c.scene,c.city);
   c.city.trims(c.scene);c.merged=G.mergeStatic(c.scene,c.city);
+  {const sun=c.scene.userData.sun;G.freezeStatic(c.scene,[...c.city.lifts.map(L=>L.mesh),...(map.rotors||[]),sun&&sun.target]);}
   c.fx=G.createFx(c.scene);c.fx.ground=(x,z)=>c.city.groundAt(x,z);
   c.pilots=[new G.Pilot(c.scene,0),new G.Pilot(c.scene,1)];c.pilots.forEach((p,i)=>{p.kind='p';p.mesh=p.r.group;hpBar(p,3.4,6.9,TEAM[i].neon);p.bar.renderOrder=5;});
   c.reticles=[0,1].map(()=>{const r=new THREE.Mesh(new THREE.RingGeometry(1.8,2.3,4),M.yellow);r.rotation.x=-Math.PI/2;r.visible=false;c.scene.add(r);return r;});c.reticle=c.reticles[0];
@@ -269,6 +270,7 @@ function makeBay(t){
   const ring=new THREE.Mesh(new THREE.RingGeometry(3.6,4.1,24),dcl(T.neon));ring.rotation.x=-Math.PI/2;ring.position.y=0.05;h.add(ring);
   const hm=dcl(M.white);for(const[x,z,w,d]of[[-1.1,0,0.45,3],[1.1,0,0.45,3],[0,0,1.8,0.45]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(w,d),hm);b.rotation.x=-Math.PI/2;b.position.set(x,0.06,z);h.add(b);}
   for(const a of[0,1,2,3]){const l=part(new THREE.SphereGeometry(0.22,6,4),M.red,Math.cos(a*Math.PI/2+0.78)*4.4,0.25,Math.sin(a*Math.PI/2+0.78)*4.4,h);}
+  G.optimize(g);G.optimize(h); // pièces fixes du garage / de l'héliport fusionnées (la porte bouge en bloc)
   return {door,openT:0};
 }
 /* sorties d'un avant-poste : garage (unités au sol) ou héliport (unités volantes) */
@@ -298,7 +300,7 @@ function makeHQ(team){
   for(const k in uv)uv[k].flat().forEach(m=>{m.visible=false;m.userData.noflash=true;});
   h.uv=uv;h.shieldOp=0.18;
   hpBar(h,10,d.h+3.5,TEAM[team].neon);
-  g.position.copy(h.pos);scene.add(g);return h;
+  g.position.copy(h.pos);scene.add(g);G.optimize(g,h);return h; // améliorations cachées + bouclier transparent : exclus de la fusion
 }
 const hqVulnerable=h=>!turrets.some(t=>t.base&&t.alive&&t.owner===h.team);
 /* char glTF : caisse fixe + tourelle pivotante (renvoyée -> u.tur, orientée par u.aux) */
