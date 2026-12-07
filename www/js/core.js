@@ -81,9 +81,9 @@ G.post=null;
 })();
 /* zone de rendu (écran partagé) : fonctionne à l'écran comme dans la cible du post-traitement */
 G.view=function(x,y,w,h){const t=renderer.getRenderTarget();
-  if(t){const k=t.width/innerWidth;t.viewport.set(x*k,y*k,w*k,h*k);t.scissor.set(x*k,y*k,w*k,h*k);t.scissorTest=true;}
+  if(t){const k=t.width/innerWidth;t.viewport.set(x*k,y*k,w*k,h*k);t.scissor.set(x*k,y*k,w*k,h*k);t.scissorTest=true;renderer.setRenderTarget(t);} // re-sélection : Three.js ne relit viewport/scissor qu'ici (sans ombres, l'écran partagé n'était jamais découpé)
   else{renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);renderer.setScissorTest(true);}};
-G.viewReset=function(){const t=renderer.getRenderTarget();if(t){t.viewport.set(0,0,t.width,t.height);t.scissorTest=false;}renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);};
+G.viewReset=function(){const t=renderer.getRenderTarget();if(t){t.viewport.set(0,0,t.width,t.height);t.scissorTest=false;renderer.setRenderTarget(t);}renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);};
 G.camOff={y:40,z:25};
 G.resize=function(){
   const w=innerWidth,h=innerHeight;
