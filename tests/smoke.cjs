@@ -77,6 +77,14 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       const t=D.turrets.find(x=>x.base&&x.owner===0),h=D.hqs[0];
       const r={tur:t.u3.every(m=>m.visible),out:o.sp.factory.every(m=>m.visible)&&!o.sp.relay.some(m=>m.visible)&&o.u2.every(m=>m.visible),hq:h.uv.hq[2][0].visible&&!h.uv.hq[3][0].visible};G.Assault.stop();return r;});
     ok(uv.tur&&uv.out&&uv.hq,'améliorations visibles',uv);
+
+    // torpille : explose dès qu'un ennemi entre dans son rayon (5 + taille de la cible), dégâts pleins
+    const tp=await pg.evaluate(()=>{G.Assault.start('solo','T','O','normal','secteur',[{pri:'mg',sec:'torp'},null],{upg:true});const D=G.Assault.debug,p=D.pilots[0],e=D.pilots[1];
+      D.bot.buyT=1e9;D.turrets.forEach(t=>{t.alive=false;t.respawnT=1e9;});const put=()=>{p.pos.set(0,0,-40);e.pos.set(0,0,-20);p.aimA=0;e.inv=0;};put();D.step(1/60);put();const hp0=e.hp;
+      D.fireSecondary(p);const tb=D.bullets.find(x=>x.kind==='to');let dist=null;
+      for(let i=0;i<200&&dist===null;i++){put();D.step(1/60);if(!D.bullets.includes(tb))dist=+(e.pos.z-tb.z).toFixed(1);}
+      const r={dist,dmg:hp0-e.hp};G.Assault.stop();return r;});
+    ok(tp.dist>5&&tp.dist<=6.6&&tp.dmg>=59,'torpille à détonation de proximité',tp);
     const s=await pg.evaluate(()=>{G.Assault.start('local','J1','J2',null,'collines',[null,null],{upg:true});const D=G.Assault.debug;
       for(let i=0;i<60*20;i++)D.step(1/60);G.Assault.render();const st=G.Assault.state;G.Assault.stop();return st;});
     ok(s==='play','écran partagé',s);
