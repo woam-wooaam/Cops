@@ -902,6 +902,15 @@ const alive=e=>e&&(e.kind==='p'?e.alive:e.kind==='t'?tActive(e):e.kind==='o'?e.o
 const dist2=(a,x,z)=>Math.hypot(a.pos.x-x,a.pos.z-z);
 function botThink(){
   const p=pilots[1],foes=hostileTo(1),hz=-MAP.spawnZ;
+  /* trajet vers un avant-poste : l'enclos est clôturé sur 3 côtés, ouvert côté route (mouth).
+     Derrière/à côté -> contourner par le coin avant ; devant hors axe -> l'entrée ; dans l'axe ou dedans -> le centre */
+  const outGoal=o=>{const c=MAP.outposts[o.i],r=c&&c.rect;if(!r||!c.mouth)return {x:o.pos.x,z:o.pos.z};
+    const px=p.pos.x,pz=p.pos.z,inZ=pz>r[2]+1&&pz<r[3]-1,inX=px>r[0]-1&&px<r[1]+1;
+    if(inX&&inZ)return {x:o.pos.x,z:o.pos.z,fin:true};
+    const front=c.side>0?px<r[0]+1:px>r[1]-1,edge=pz<c.Z?r[2]-5:r[3]+5;
+    if(front)return inZ?{x:o.pos.x,z:o.pos.z,fin:true}:{x:c.mouth.x,z:c.mouth.z};
+    if(pz>r[2]-4&&pz<r[3]+4)return {x:px,z:edge};             // derrière l'enclos : sortir de sa bande
+    return {x:c.mouth.x,z:edge};};                             // à côté : rejoindre le coin avant
   const repair=()=>{let g={x:0,z:hz-2},bd=dist2(p,0,hz);for(const o of outposts)if(o.owner===1&&gdd()){const d=dist2(p,o.pos.x,o.pos.z);if(d<bd){bd=d;g={x:o.pos.x,z:o.pos.z};}}return g;};
   // Repli (survie) : sous 30-35 % de blindage, ou plus de munitions (règles du descriptif)
   const low=p.hp<p.maxHp*(gdd()?0.3:0.35)||(gdd()&&p.ammoM<=0&&p.ammoH<=0);
@@ -915,8 +924,8 @@ function botThink(){
   }
   // Engagement : en route vers un avant-poste (capture ou construction), ni la boutique ni les bonus ne l'en détournent (25 s max)
   if((bot.state==='expand'||bot.state==='outpost')&&clock-(bot.commitT||0)<25){
-    const g=bot.goal,o=outposts.reduce((a,c)=>dist2(c,g.x,g.z)<dist2(a,g.x,g.z)?c:a);
-    if(bot.state==='expand'?o.owner!==1:(o.owner<0&&points[1]>=COST.outpost)){bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,30);return;}
+    const o=outposts[bot.outI];
+    if(o&&(bot.state==='expand'?o.owner!==1:(o.owner<0&&points[1]>=COST.outpost))){bot.goal=outGoal(o);bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,30);return;}
   }
   // Achat : rejoindre la base ou l'avant-poste le plus proche
   if((bot.order||bot.queue.length)&&!botAt()){
@@ -933,10 +942,10 @@ function botThink(){
     // Expansion : avant-poste le plus proche non contrôlé (neutres d'abord)
     const cands=outposts.filter(o=>o.owner!==1).sort((a,b)=>(a.owner<0?0:40)+dist2(a,p.pos.x,p.pos.z)-((b.owner<0?0:40)+dist2(b,p.pos.x,p.pos.z)));
     if(cands.length&&(bot.state==='expand'||units.filter(u=>!u.dead&&u.team===1).length<2||Math.random()<0.7)){
-      const o=cands[0];if(bot.state!=='expand')bot.commitT=clock;bot.state='expand';bot.goal={x:o.pos.x+R(-3,3),z:o.pos.z+R(-3,3)};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,30);return;}
+      const o=cands[0];if(bot.state!=='expand')bot.commitT=clock;bot.state='expand';bot.outI=o.i;bot.goal=outGoal(o);bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,30);return;}
   }else{
     const pad=outposts.filter(o=>o.owner<0).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z))[0];
-    if(pad&&points[1]>=COST.outpost+10&&(bot.state==='outpost'||Math.random()<0.5)){if(bot.state!=='outpost')bot.commitT=clock;bot.state='outpost';bot.goal={x:pad.pos.x,z:pad.pos.z};bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,28);return;}
+    if(pad&&points[1]>=COST.outpost+10&&(bot.state==='outpost'||Math.random()<0.5)){if(bot.state!=='outpost')bot.commitT=clock;bot.state='outpost';bot.outI=pad.i;bot.goal=outGoal(pad);bot.tgt=nearestIn(foes,p.pos.x,p.pos.z,28);return;}
     const caps=turrets.filter(t=>t.alive&&t.owner!==1&&!t.base&&t.link===undefined).sort((a,b)=>dist2(a,p.pos.x,p.pos.z)-dist2(b,p.pos.x,p.pos.z));
     if(caps.length&&dist2(caps[0],p.pos.x,p.pos.z)<95){bot.state='capture';bot.tgt=caps[0];bot.goal={x:caps[0].pos.x,z:caps[0].pos.z};return;}
   }
@@ -1005,7 +1014,7 @@ function botUpdate(dt){
   let mx=0,mz=0;
   const td=tg?Math.hypot(tg.pos.x-p.pos.x,tg.pos.z-p.pos.z):999;
   bot.losT=(bot.losT||0)-dt;if(bot.losT<=0){bot.losT=0.15;bot.los=tg?(tg.kind==='h'||clearShot(p.pos.x,p.pos.z,tg.pos.x,tg.pos.z)):false;}
-  const holding=(bot.state==='expand'||bot.state==='shop')&&dist<6;
+  const holding=(bot.state==='shop'||bot.state==='expand'&&bot.goal.fin)&&dist<6; // étape de contournement : ne pas s'y arrêter
   if(tg&&td<30&&bot.los&&bot.state!=='retreat'&&!holding){
     const ux=(tg.pos.x-p.pos.x)/td,uz=(tg.pos.z-p.pos.z)/td,want=p.pri==='flame'?9:tg.kind==='t'?11:tg.kind==='h'?14:15,rad=clampN((td-want)/8);
     bot.sideT-=dt;if(bot.sideT<=0){bot.side*=-1;bot.sideT=R(1,2.6);}
