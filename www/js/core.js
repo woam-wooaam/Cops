@@ -17,7 +17,7 @@ G.hi=G.store.get('cops_gfx','hi')!=='lo';
 const toonGrad=(()=>{const t=new THREE.DataTexture(new Uint8Array([155,215,255]),3,1,THREE.LuminanceFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
 THREE.MeshLambertMaterial=function(p){const m=new THREE.MeshToonMaterial(p);m.gradientMap=toonGrad;return m;};
 /* ---------- moteur ---------- */
-const renderer=G.renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:false,powerPreference:'high-performance'});
+const renderer=G.renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:!G.hi,powerPreference:'high-performance'});
 G.shadows=G.hi;renderer.shadowMap.enabled=G.shadows;renderer.shadowMap.type=THREE.PCFShadowMap;
 /* ombres portées : la lumière suit la zone visible ; ombres projetées et reçues selon le type d'objet */
 G.sunFollow=function(scene,x,z,wide){const s=scene&&scene.userData.sun;if(!s||!G.shadows)return;if(s.castShadow===G.fxLow)s.castShadow=!G.fxLow; // appareil lent : ombres coupées
@@ -54,11 +54,27 @@ G.post=null;
         vec2 q=vUv-.5;c*=1.-dot(q,q)*.45;
         gl_FragColor=vec4(c,1.);}`,depthTest:false,depthWrite:false});
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat),qs=new THREE.Scene(),qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;qs.add(quad);
+  // anticrénelage FXAA (passe finale, après les contours) : adoucit les bords en escalier ; sauté si la qualité adaptative est en mode allégé
+  const rt2=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false});
+  const fx=new THREE.ShaderMaterial({uniforms:{tI:{value:rt2.texture},px:{value:new THREE.Vector2()}},vertexShader:mat.vertexShader,
+    fragmentShader:`uniform sampler2D tI;uniform vec2 px;varying vec2 vUv;
+      void main(){const vec3 W=vec3(.299,.587,.114);
+        vec3 nw=texture2D(tI,vUv-px).rgb,ne=texture2D(tI,vUv+vec2(px.x,-px.y)).rgb,sw=texture2D(tI,vUv+vec2(-px.x,px.y)).rgb,se=texture2D(tI,vUv+px).rgb,m=texture2D(tI,vUv).rgb;
+        float lnw=dot(nw,W),lne=dot(ne,W),lsw=dot(sw,W),lse=dot(se,W),lm=dot(m,W);
+        float lmin=min(lm,min(min(lnw,lne),min(lsw,lse))),lmax=max(lm,max(max(lnw,lne),max(lsw,lse)));
+        vec2 d=vec2(-((lnw+lne)-(lsw+lse)),(lnw+lsw)-(lne+lse));
+        float red=max((lnw+lne+lsw+lse)*.03125,1./128.);float rcp=1./(min(abs(d.x),abs(d.y))+red);
+        d=clamp(d*rcp,-8.,8.)*px;
+        vec3 a=.5*(texture2D(tI,vUv+d*(1./3.-.5)).rgb+texture2D(tI,vUv+d*(2./3.-.5)).rgb);
+        vec3 b=a*.5+.25*(texture2D(tI,vUv-d*.5).rgb+texture2D(tI,vUv+d*.5).rgb);
+        float lb=dot(b,W);gl_FragColor=vec4((lb<lmin||lb>lmax)?a:b,1.);}`,depthTest:false,depthWrite:false});
+  const fq=new THREE.Mesh(quad.geometry,fx),fs=new THREE.Scene();fq.frustumCulled=false;fs.add(fq);
   const size=new THREE.Vector2();
-  G.postSize=()=>{renderer.getDrawingBufferSize(size);rt.setSize(size.x,size.y);mat.uniforms.px.value.set(1.4/size.x,1.4/size.y);};
+  G.postSize=()=>{renderer.getDrawingBufferSize(size);rt.setSize(size.x,size.y);rt2.setSize(size.x,size.y);mat.uniforms.px.value.set(1.4/size.x,1.4/size.y);fx.uniforms.px.value.set(1/size.x,1/size.y);};
   G.post={rt,
     begin(){G.postSize&&rt.width<8&&G.postSize();renderer.setRenderTarget(rt);rt.scissorTest=false;rt.viewport.set(0,0,rt.width,rt.height);renderer.clear();},
-    end(){renderer.setRenderTarget(null);renderer.render(qs,qc);}};
+    end(){if(G.fxLow){renderer.setRenderTarget(null);renderer.render(qs,qc);return;}
+      renderer.setRenderTarget(rt2);renderer.render(qs,qc);renderer.setRenderTarget(null);renderer.render(fs,qc);}};
 })();
 /* zone de rendu (écran partagé) : fonctionne à l'écran comme dans la cible du post-traitement */
 G.view=function(x,y,w,h){const t=renderer.getRenderTarget();
