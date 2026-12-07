@@ -221,6 +221,35 @@ html,body{letter-spacing:.3px}
 #mini,.spMini{border:3px solid var(--ink)!important;border-radius:12px;box-shadow:0 4px 0 rgba(0,0,0,.35)!important}
 #upgInfo,.spUpg{border-radius:10px;border:3px solid var(--ink)!important;border-left:6px solid #ffd040!important;background:rgba(26,20,48,.8)!important}
 .mapb.sel b,.mapb.sel{color:var(--ink)!important;text-shadow:none!important}.mapb b{color:#fff!important}
+
+/* écrans de préparation compacts (téléphone en paysage) : toutes les options visibles sans défiler */
+@media (max-height:520px){
+  .ov{padding:6px 10px!important}
+  #soloOv .panel,#splitOv .panel,#lanOv .panel{padding:8px 12px!important;max-width:820px}
+  #soloOv .h2,#splitOv .h2,#lanOv .h2{font-size:20px;margin:0 0 4px}
+  #soloOv>.panel>.note,#splitOv>.panel>.note{display:none}
+  #lanOv .note{font-size:11px;margin:2px 0}
+  .maps{flex-wrap:nowrap;gap:6px;margin:4px auto}
+  .mapb{font-size:0!important;min-height:34px!important;padding:4px 8px!important;flex:1 1 0!important;text-align:center!important}
+  .mapb b{font-size:14px!important;margin:0!important}
+  .ld{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;margin:4px auto!important;max-width:820px}
+  .ldT{width:100%;margin:0!important;font-size:12px}
+  .ldRow{margin:0!important;gap:4px!important;flex-wrap:nowrap!important}
+  .ldK{width:auto!important;font-size:11px}
+  .ldb{padding:3px 7px!important;min-height:28px!important;font-size:11px!important}
+  .ldD{display:none}
+  .opt{min-height:30px!important;padding:4px 12px!important;margin:3px!important;font-size:12px!important}
+  .diffs{gap:8px!important;margin:6px auto!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .diffs .mode{min-height:0!important;padding:8px!important}
+  .diffs .mode span{display:none}
+  .diffs .mode b{font-size:17px;margin:0}
+  .go{min-height:36px!important;padding:6px 18px!important;font-size:15px!important;margin:3px!important}
+  .row{margin:3px 0!important;gap:6px}
+  .duoGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .duoGrid .ld{flex-direction:column;align-items:center}
+  .txt{min-height:32px;padding:4px 8px}
+  #rooms{max-height:64px;overflow:auto}#rooms .empty{padding:6px!important;margin:0!important;min-height:0!important}#rooms .room{min-height:34px!important;padding:4px 10px!important}#lanOv .txt{max-width:200px}
+}
 </style>
 <div class="ov" id="menu"><div class="panel">
   <div class="logo">PATROL-X</div>
@@ -250,14 +279,12 @@ html,body{letter-spacing:.3px}
   <div class="h2">ASSAUT LAN</div>
   <div class="note" id="lanMode"></div>
   <div id="lanHome">
-    <div class="row"><label for="pseudo" class="note" style="margin:0">Pseudo</label><input class="txt" id="pseudo" maxlength="16" autocomplete="off"></div>
+    <div class="row"><label for="pseudo" class="note" style="margin:0">Pseudo</label><input class="txt" id="pseudo" maxlength="16" autocomplete="off"><button class="go" id="btnHost">CRÉER UN SALON</button></div>
     <div class="ld" id="lanLoad"></div>
-    <div class="row"><button class="go" id="btnHost">CRÉER UN SALON</button></div>
     <div class="note" style="margin-top:10px">Salons trouvés sur le réseau</div>
     <div id="rooms"></div>
-    <div class="row"><input class="txt" id="joinIp" placeholder="IP de l'hôte" inputmode="decimal" autocomplete="off"><button class="go alt" id="btnJoinIp">REJOINDRE</button></div>
     <div id="lanErr"></div>
-    <div class="row"><button class="go alt" id="btnLanBack">◀ MENU</button></div>
+    <div class="row"><input class="txt" id="joinIp" placeholder="IP de l'hôte" inputmode="decimal" autocomplete="off"><button class="go alt" id="btnJoinIp">REJOINDRE</button><button class="go alt" id="btnLanBack">◀ MENU</button></div>
   </div>
   <div id="lanHost" style="display:none">
     <div class="note">Salon de <b id="hostName"></b> · tu joues l'équipe <b style="color:#4fa8ff">BLEUE</b></div>
