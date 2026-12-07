@@ -725,7 +725,7 @@ function updateUnitsHost(dt){
         u.cd=s.cd*R(0.9,1.1);
         const gy=u.gy||0;
         if(u.type==='tank')shoot(u.pos.x+Math.sin(a)*1.6,u.pos.z+Math.cos(a)*1.6,2.1+gy,dx,dz,34,s.dmg,'shell',u.team);
-        else if(u.type==='dread'){const side=u.hm?-0.2:(u.alt2=!u.alt2)?0.6:-0.6,fw=u.hm?3.6:2.6;shoot(u.pos.x+Math.cos(a)*side+Math.sin(a)*fw,u.pos.z-Math.sin(a)*side+Math.cos(a)*fw,(u.hm?2.8:3.3)+gy,dx,dz,36,s.dmg,'shell',u.team);}
+        else if(u.type==='dread'){const side=u.hm?-0.2:(u.alt2=!u.alt2)?0.6:-0.6,fw=u.hm?3.6:2.6;shoot(u.pos.x+Math.cos(a)*side+Math.sin(a)*fw,u.pos.z-Math.sin(a)*side+Math.cos(a)*fw,3.3+gy,dx,dz,36,s.dmg,'shell',u.team);}
         else if(u.type==='gun')shoot(u.pos.x,u.pos.z,s.air-0.5+gy,dx,dz,48,s.dmg,'e',u.team);
         else{for(let k=-2;k<=2;k++){const b=Math.atan2(dx,dz)+k*0.12;shoot(u.pos.x,u.pos.z,s.air-1+gy,Math.sin(b),Math.cos(b),30,s.dmg,'e',u.team);}}
       }else u.cd=0.1;
