@@ -208,6 +208,7 @@ html,body{letter-spacing:.3px}
 #buyPanel .ln.sel,.spBuy .ln.sel{background:#ffd040!important;color:var(--ink)!important}
 .ldb.sel,.mapb.sel,.opt.on{background:linear-gradient(#ffe070,#ffb020)!important;color:var(--ink)!important;text-shadow:none}
 .ov{background:radial-gradient(ellipse at center,rgba(70,140,230,.55),rgba(20,30,80,.88))!important}
+.gpf{outline:4px solid #ffd23a!important;outline-offset:3px;transform:scale(1.05);position:relative;z-index:2;filter:brightness(1.12)}
 .logoSvg{display:block;width:min(94vw,596px);height:auto;margin:0 auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.35));overflow:visible}
 @media (max-height:440px){.logoSvg{width:auto;height:96px}}
 .logo{color:#ffd23a!important;text-shadow:var(--ol),0 6px 0 var(--ink),0 10px 18px rgba(0,0,0,.4)!important;letter-spacing:1px}
@@ -301,6 +302,7 @@ html,body{letter-spacing:.3px}
     <p><b>Port de San Pedro</b> (règles du descriptif) : reste dans la zone d'un avant-poste pour le capturer (sans ennemi dedans). Chaque avant-poste rapporte +1 point/s, active ses tourelles, soigne et recharge tes munitions. Les tanks qui entrent dans la base adverse frappent le QG ; quand les tourelles de base tombent, le bouclier du QG disparaît et tu peux le détruire toi-même. Ton arme surchauffe ; missiles et mines sont limités. La hovercar peut traverser le canal.</p>
     <p><b>Améliorations</b> (option) : dans ta base, onglet AMÉLIORER du panneau d'achat : tourelles blindées, atelier (unités +20 % de blindage par niveau), maintenance, bouclier du QG (Port). Dans un avant-poste : niveau 2 (plus solide), puis Relais (revenu), Usine (unités −30 %) ou Bastion (soin, capture adverse plus lente). Un avant-poste capturé perd ses améliorations.</p>
     <p><b>Bonus</b> : réparation (vert), bouclier anti-émeute (cyan), surpuissance (orange), munitions (jaune) apparaissent sur la carte. Un seul Dreadnought et une seule Forteresse par équipe à la fois ; les hélicos gardent la base.</p>
+    <p><b>Manette</b> : dans les menus, croix ou stick gauche pour choisir, A valider, B retour, Start reprendre. En jeu : sticks pour bouger et viser (ou gâchette droite), A spécial, B transformer, X mine, Y onglet améliorations, croix pour acheter, LB/RB voie, Start pause.</p>
     <p><b>Clavier</b> : ZQSD / flèches, souris pour viser, Espace spécial, F mine, Maj ou E transformer, Échap pause.</p>
   </details>
   <button class="opt" id="optGfx"></button>
@@ -370,5 +372,6 @@ html,body{letter-spacing:.3px}
 <script src="js/lobby.js"></script>
 <script src="js/updater.js"></script>
 <script src="js/main.js"></script>
+<script src="js/padui.js"></script>
 </body>
 </html>

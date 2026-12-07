@@ -666,6 +666,7 @@ const padPrev=[[],[]];
 function pad(i){try{const ps=navigator.getGamepads?navigator.getGamepads():[];const list=[];for(const p of ps)if(p&&p.connected)list.push(p);return list[i]||null;}catch(e){return null;}}
 const dz=v=>Math.abs(v)<0.18?0:v;
 G.pollPads=function(){
+  if(G.padUI&&G.padUI.active()){for(let i=0;i<2;i++){const p=pad(i);if(p)padPrev[i]=p.buttons.map(x=>x.pressed);}return;}
   for(let i=0;i<2;i++){const p=pad(i);if(!p)continue;const who=G.split?i:0;if(!G.split&&i>0)break;
     const b=p.buttons.map(x=>x.pressed),prev=padPrev[i];
     const map={0:'special',1:'transform',2:'heavy',3:'tab',9:'pause',12:'buy:tank',15:'buy:gun',13:'buy:dread',14:'buy:fort',4:'lane:-1',5:'lane:1'};
@@ -673,6 +674,7 @@ G.pollPads=function(){
     padPrev[i]=b;}
 };
 function padInput(i,o){
+  if(G.padUI&&G.padUI.active())return;
   const p=pad(i);if(!p)return;
   const mx=dz(p.axes[0]||0),my=dz(p.axes[1]||0),ax=dz(p.axes[2]||0),ay=dz(p.axes[3]||0);
   if(mx||my){o.mx=mx;o.my=my;}
