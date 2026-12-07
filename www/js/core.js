@@ -740,6 +740,58 @@ G.rbox=function(w,h,d,e,seg){e=e||0.3;const k=[w,h,d,e,seg].join('_');if(rbCache
   g.computeVertexNormals();return rbCache[k]=g;};
 const rb=(w,h,d,e,mat,x,y,z,par)=>part(G.rbox(w,h,d,e),mat,x,y,z,par);
 
+/* ---------- modèles 3D externes (glTF) : chargés au démarrage, formes en code en secours ---------- */
+G.models={};
+G.loadModels=function(done){
+  let finished=false;const end=()=>{if(!finished){finished=true;G.ready=true;done();}};setTimeout(end,6000);
+  if(!THREE.GLTFLoader){end();return;}
+  new THREE.GLTFLoader().load('models/robot.glb',g=>{
+    try{
+      let src=null;g.scene.traverse(o=>{if(o.isSkinnedMesh&&!src)src=o;});
+      const img=src.material.map&&src.material.map.image;
+      // textures d'équipe : bleu d'origine (réduit à 1024 px) ; rouge = teintes bleues -> rouge, cyan -> orange
+      const mk=red=>{const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.drawImage(img,0,0,1024,1024);
+        if(red){const d=x.getImageData(0,0,1024,1024),a=d.data;
+          for(let i=0;i<a.length;i+=4){const r=a[i]/255,gg=a[i+1]/255,b=a[i+2]/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),l=(mx+mn)/2,dd=mx-mn;if(dd<0.12)continue;
+            const sat=dd/(1-Math.abs(2*l-1));if(sat<0.3||l>0.86)continue;let h=mx===r?((gg-b)/dd)%6:mx===gg?(b-r)/dd+2:(r-gg)/dd+4;h*=60;if(h<0)h+=360;
+            let nh=null;if(h>=198&&h<=265)nh=(h+140)%360;else if(h>=165&&h<198)nh=28;if(nh===null)continue;
+            const C=(1-Math.abs(2*l-1))*sat,X=C*(1-Math.abs((nh/60)%2-1)),m=l-C/2,k=nh/60|0,rgb=[[C,X,0],[X,C,0],[0,C,X],[0,X,C],[X,0,C],[C,0,X]][k%6];
+            a[i]=(rgb[0]+m)*255;a[i+1]=(rgb[1]+m)*255;a[i+2]=(rgb[2]+m)*255;}
+          x.putImageData(d,0,0);}
+        const t=new THREE.CanvasTexture(c);t.flipY=false;t.encoding=src.material.map.encoding;t.anisotropy=4;
+        const m=new THREE.MeshLambertMaterial({map:t});m.skinning=true;return m;};
+      G.models.robot={scene:g.scene,mats:[mk(false),mk(true)]};
+    }catch(e){console.warn('modèle robot',e);}
+    end();},undefined,()=>end());
+};
+/* robot issu du modèle glTF (squelette Mixamo) : renvoie les os animés par le code */
+function gltfRobot(mech,team){
+  const M3=G.models.robot,root=THREE.SkeletonUtils.clone(M3.scene);root.scale.setScalar(5.6);mech.add(root);
+  const bones={};root.traverse(o=>{if(o.isSkinnedMesh){o.material=M3.mats[team];o.frustumCulled=false;o.userData.noflash=true;}
+    if(o.isBone){const n=o.name.replace(/^mixamorig:?/,'');bones[n]=o;o.userData.rest=o.quaternion.clone();}});
+  bones._root=root;prepRig(bones,root);return bones;
+}
+/* préparation du squelette : rotation des parents dans le repère du modèle, pose « bras-canons en avant » calculée une fois */
+const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_v=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
+const AX={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)};
+function parentQ(b,root){const rq=new THREE.Quaternion();root.getWorldQuaternion(rq);const pq=new THREE.Quaternion();b.parent.getWorldQuaternion(pq);return rq.invert().multiply(pq);}
+function prepRig(B,root){
+  const rot=root.rotation.y;root.rotation.y=0;root.updateMatrixWorld(true);
+  for(const k in B)if(k!=='_root')B[k].userData.pq=parentQ(B[k],root);
+  const toModel=(o,v)=>{o.getWorldPosition(v);return root.worldToLocal(v);};
+  for(const[side,pre]of[[1,'Left'],[-1,'Right']]){const A=B[pre+'Arm'],F=B[pre+'ForeArm'],H=B[pre+'Hand'];if(!A||!F||!H)continue;
+    // bras : vers l'avant, légèrement écarté et vers le bas
+    const a=toModel(A,new THREE.Vector3()),f=toModel(F,new THREE.Vector3());_v.subVectors(f,a).normalize();_v2.set(side*0.35,-0.25,1).normalize();
+    _q.setFromUnitVectors(_v,_v2);let pq=A.userData.pq;A.userData.aim=pq.clone().invert().multiply(_q).multiply(pq).multiply(A.quaternion.clone());
+    A.quaternion.copy(A.userData.aim);root.updateMatrixWorld(true);
+    // avant-bras : dans l'axe, canon pointé droit devant
+    const f2=toModel(F,new THREE.Vector3()),h2=toModel(H,new THREE.Vector3());_v.subVectors(h2,f2).normalize();_v2.set(side*0.05,-0.04,1).normalize();
+    _q.setFromUnitVectors(_v,_v2);pq=parentQ(F,root);F.userData.aimPq=pq;F.userData.aim=pq.clone().invert().multiply(_q).multiply(pq).multiply(F.quaternion.clone());
+    A.quaternion.copy(A.userData.rest);root.updateMatrixWorld(true);}
+  root.rotation.y=rot;
+}
+/* rotation d'un os autour d'un axe du repère du modèle, appliquée à une orientation de base */
+function boneRot(b,base,axis,ang,pq){pq=pq||b.userData.pq;_q.setFromAxisAngle(axis,ang);_q2.copy(pq).invert().multiply(_q).multiply(pq);b.quaternion.copy(_q2).multiply(base);}
 /* ---------- robot du joueur : patrouilleur trapu, gros casque à visière, yeux expressifs, bras-canons ---------- */
 G.buildRobot=function(scene,team){
   const T=G.TEAM[team],dark=M.dark,gray=M.gray,white=M.white,body=T.body;
@@ -749,9 +801,12 @@ G.buildRobot=function(scene,team){
   const legs=new THREE.Group();mech.add(legs);
   const torso=new THREE.Group();torso.position.y=3.2;mech.add(torso);
   const cyl=(a,b,h,mat,x,y,z,par,n)=>part(new THREE.CylinderGeometry(a,b,h,n||14),mat,x,y,z,par);
+  let head=new THREE.Group(),scan=new THREE.Mesh(),sirens=[],guns=[new THREE.Group(),new THREE.Group()],legL=new THREE.Group(),legR=new THREE.Group();
+  const bones=G.models.robot&&THREE.SkeletonUtils?gltfRobot(mech,team):null;
+  if(!bones){
   // bassin et jambes courtes et robustes, gros pieds arrondis
   rb(1.7,0.7,1.1,0.4,dark,0,2.05,0,legs);
-  const legL=new THREE.Group(),legR=new THREE.Group();legL.position.set(-0.78,2.0,0);legR.position.set(0.78,2.0,0);legs.add(legL,legR);
+  legL.position.set(-0.78,2.0,0);legR.position.set(0.78,2.0,0);legs.add(legL,legR);
   [legL,legR].forEach((l,i)=>{const sx=i?1:-1;
     part(new THREE.SphereGeometry(0.42,12,8),gray,0,-0.05,0,l);
     rb(0.7,0.85,0.75,0.45,dark,0,-0.55,0,l);
@@ -766,18 +821,18 @@ G.buildRobot=function(scene,team){
   part(new THREE.OctahedronGeometry(0.26,0),M.yellow,0,0.25,1.02,torso).scale.set(1,1.2,0.5);
   rb(2.2,0.35,1.7,0.5,dark,0,-0.55,0,torso);
   // casque arrondi, visière lumineuse, grands yeux
-  const head=new THREE.Group();head.position.set(0,1.55,0.1);torso.add(head);
+  head.position.set(0,1.55,0.1);torso.add(head);
   rb(1.75,1.25,1.55,0.42,white,0,0,0,head);
   rb(1.55,0.62,0.4,0.38,dark,0,-0.02,0.66,head);
   rb(1.4,0.48,0.12,0.38,glow,0,-0.02,0.84,head);
-  const scan=part(G.rbox(0.42,0.2,0.06,0.6),basic(0xffffff),0,-0.02,0.9,head); // balayage lumineux de la visière
+  scan=part(G.rbox(0.42,0.2,0.06,0.6),basic(0xffffff),0,-0.02,0.9,head); // balayage lumineux de la visière
   rb(1.85,0.16,0.4,0.6,body,0,0.38,0.62,head);
   // gyrophare sur le casque, antenne
   rb(1.1,0.18,0.42,0.5,dark,0,0.68,-0.05,head);
-  const sirens=[rb(0.46,0.3,0.36,0.45,M.red,-0.27,0.86,-0.05,head),rb(0.46,0.3,0.36,0.45,M.bluel,0.27,0.86,-0.05,head)];
+  sirens=[rb(0.46,0.3,0.36,0.45,M.red,-0.27,0.86,-0.05,head),rb(0.46,0.3,0.36,0.45,M.bluel,0.27,0.86,-0.05,head)];
   cyl(0.04,0.05,1.1,gray,0.62,0.9,-0.4,head,6);part(new THREE.SphereGeometry(0.12,8,6),M.red,0.62,1.48,-0.4,head);
   // épaulières et bras-canons (groupes séparés pour le recul)
-  const guns=[];
+  guns=[];
   for(const sx of[-1,1]){
     rb(1.15,0.95,1.3,0.4,body,sx*1.55,0.85,-0.02,torso);rb(1.2,0.22,1.35,0.5,white,sx*1.55,1.3,-0.02,torso);
     const gg=new THREE.Group();gg.position.set(sx*1.6,0.2,0.4);torso.add(gg);guns.push(gg);
@@ -790,6 +845,7 @@ G.buildRobot=function(scene,team){
   // sac à dos et réacteurs
   rb(1.55,1.35,0.85,0.4,dark,0,0.45,-1.05,torso);
   for(const sx of[-0.42,0.42]){const n=cyl(0.3,0.38,0.55,gray,sx,0.1,-1.55,torso,12);n.rotation.x=Math.PI/2;cyl(0.26,0.26,0.06,glow,sx,0.1,-1.84,torso,12).rotation.x=Math.PI/2;}
+  }
   // hovercar de police : coque arrondie, verrière, rampe de gyrophares, flotteurs lumineux
   const car=new THREE.Group();group.add(car);car.visible=false;
   rb(3.1,1.15,4.7,0.4,body,0,1.3,0,car);
@@ -806,7 +862,7 @@ G.buildRobot=function(scene,team){
   rb(0.95,0.6,0.95,0.5,dark,0,0,0,carGun);const cg=cyl(0.15,0.18,1.6,gray,0,0.05,0.85,carGun,10);cg.rotation.x=Math.PI/2;
   cyl(0.22,0.22,0.14,glow,0,0.05,1.62,carGun,12).rotation.x=Math.PI/2;
   const bubble=new THREE.Mesh(new THREE.SphereGeometry(3.4,16,12),new THREE.MeshBasicMaterial({color:0x7fe8ff,transparent:true,opacity:0.22,depthWrite:false}));bubble.position.y=2.6;bubble.visible=false;group.add(bubble);
-  const r={group,mech,legs,torso,legL,legR,car,carGun,sirens,bubble,head,scan,guns};G.optimize(group,r);G.shadowify(group,true);group.userData.castOnly=true;return r;
+  const r={group,mech,legs,torso,legL,legR,car,carGun,sirens,bubble,head,scan,guns,bones};G.optimize(group,r);G.shadowify(group,true);group.userData.castOnly=true;return r;
 };
 
 /* Armes : principale (bouton de tir) et secondaire (bouton spécial en mode robot). */
@@ -880,12 +936,39 @@ G.Pilot=class{
     if(this.heatOn){this.heat+=W.heat*(car?1.2:1);if(this.heat>=1){this.heat=1;this.hot=true;G.sfx.deny();}}
     const a=this.aimA,ca=Math.cos(a),sa=Math.sin(a);
     const lx=car?0:this.gunSide*1.6,ly=(car?2.35:3.4)+(this.gy||0),lz=car?1.9:1.8;
-    const wx=this.pos.x+lx*ca+lz*sa,wz=this.pos.z-lx*sa+lz*ca,dmg=W.dmg*(car?0.75:1)*(this.powerT>0?1.6:1);
+    let wx=this.pos.x+lx*ca+lz*sa,wz=this.pos.z-lx*sa+lz*ca;
+    const hb=!car&&this.r.bones&&this.r.bones[this.gunSide>0?'LeftHand':'RightHand'];
+    if(hb){hb.getWorldPosition(_v3);wx=_v3.x+sa*1.2;wz=_v3.z+ca*1.2;}
+    const dmg=W.dmg*(car?0.75:1)*(this.powerT>0?1.6:1);
     if(W.kind==='zap'){w.fire(this,wx,ly,wz,Math.sin(a),Math.cos(a),dmg,'zap',W.range);return;}
     const spr=R(-W.spread,W.spread);
     w.fire(this,wx,ly,wz,Math.sin(a+spr)*W.speed,Math.cos(a+spr)*W.speed,dmg,W.kind,W.life);
   }
   /* applique l'état aux maillages ; appelé chaque image pour les pilotes locaux et distants */
+  /* animation du robot glTF par les os : marche, rotation du buste vers la visée, bras-canons, recul, respiration */
+  poseRig(dt,clock){
+    const r=this.r,B=r.bones,root=B._root;
+    let tw=angDiff(this.legA,this.aimA);if(Math.abs(tw)>1.1&&this.speed<1)this.legA=angLerp(this.legA,this.aimA,dt*5);
+    tw=Math.max(-1.3,Math.min(1.3,angDiff(this.legA,this.aimA)));
+    root.rotation.y=this.legA;
+    this.walk+=this.speed*dt*0.75;const k=Math.min(1,this.speed/6),sw=Math.sin(this.walk);
+    const ph=Math.floor(this.walk/Math.PI);if(ph!==this.stepPh){this.stepPh=ph;if(this.speed>2&&this.alive)G.sfx.step(this.pos.x,this.pos.z);}
+    const R0=b=>b.userData.rest;
+    if(B.LeftUpLeg){boneRot(B.LeftUpLeg,R0(B.LeftUpLeg),AX.x,-sw*0.8*k);boneRot(B.RightUpLeg,R0(B.RightUpLeg),AX.x,sw*0.8*k);}
+    if(B.LeftLeg){boneRot(B.LeftLeg,R0(B.LeftLeg),AX.x,Math.max(0,sw)*0.7*k);boneRot(B.RightLeg,R0(B.RightLeg),AX.x,Math.max(0,-sw)*0.7*k);}
+    const bob=Math.abs(sw);r.mech.position.y=bob*0.2*k;
+    const br=Math.sin(clock*2.4+this.team)*0.04*(1-k);
+    if(B.Spine)boneRot(B.Spine,R0(B.Spine),AX.y,tw);
+    if(B.Spine1)boneRot(B.Spine1,R0(B.Spine1),AX.x,0.12*k+br);
+    if(B.Head)boneRot(B.Head,R0(B.Head),AX.z,Math.sin(this.walk*0.5)*0.06*k);
+    // bras : pose de tir (plus marquée en tirant), balancier à la marche, recul alterné
+    this.armK=Math.min(1,Math.max(this.fire?1:0.55,(this.armK||0.55)-dt*0.8));
+    if(this.recoil)for(let i=0;i<2;i++)this.recoil[i]=Math.max(0,this.recoil[i]-dt*9);
+    for(const[i,pre]of[[0,'Right'],[1,'Left']]){const A=B[pre+'Arm'],F=B[pre+'ForeArm'];if(!A||!A.userData.aim)continue;
+      const base=_q.copy(A.userData.rest).slerp(A.userData.aim,this.armK).clone();const kick=(this.recoil?this.recoil[i]:0)*0.35;
+      boneRot(A,base,AX.x,(i?1:-1)*sw*0.2*k*(1-this.armK*0.6)-kick);
+      F.quaternion.copy(F.userData.rest).slerp(F.userData.aim,this.armK);}
+  }
   pose(dt,fx,clock){
     const r=this.r,car=this.mode==='car';
     r.mech.visible=!car;r.car.visible=car;
@@ -893,6 +976,7 @@ G.Pilot=class{
       r.car.rotation.y=this.carA;r.carGun.rotation.y=this.aimA-this.carA;r.car.position.y=Math.sin(clock*6)*0.12;
       const va=Math.atan2(this.vel.x,this.vel.z);r.car.rotation.z=clamp(-angDiff(this.carA,va)*0.3*Math.min(1,this.speed/20),-0.2,0.2);
       if(fx&&(this.boostT>0||Math.random()<this.speed/80)){const bx=this.pos.x-Math.sin(this.carA)*2.4,bz=this.pos.z-Math.cos(this.carA)*2.4;fx.spawn(bx,1,bz,R(-1,1),R(0,1),R(-1,1),this.boostT>0?0.8:0.4,this.boostT>0?0xffe060:0x4ff0ff,0.25,false);}
+    }else if(r.bones){this.poseRig(dt,clock);
     }else{
       r.legs.rotation.y=this.legA;r.torso.rotation.y=this.aimA;
       this.walk+=this.speed*dt*0.75;const k=Math.min(1,this.speed/6),sw=Math.sin(this.walk)*k*0.6;

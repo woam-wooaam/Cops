@@ -8,7 +8,7 @@ const pw=require(process.env.PW_MODULE||'playwright');
 const ROOT=path.join(__dirname,'..','www');
 const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
 
-let fails=0;
+let fails=0;const G_model=v=>v;
 const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!==undefined?' — '+JSON.stringify(info):''}`);if(!cond)fails++;};
 
 (async()=>{
@@ -29,7 +29,8 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
   const watch=pg=>{pg.on('pageerror',e=>errors.push(String(e)));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_/.test(m.text()))errors.push(m.text());});};
   try{
     const pg=await ctx.newPage();watch(pg);
-    await pg.goto(URL);await pg.waitForFunction(()=>window.G&&G.Assault&&G.Maps,null,{timeout:15000});
+    await pg.goto(URL);await pg.waitForFunction(()=>window.G&&G.Assault&&G.Maps&&G.ready,null,{timeout:15000});
+    ok(!!G_model(await pg.evaluate(()=>!!(G.models.robot&&G.models.robot.mats.length===2))),'modèle 3D du robot chargé');
     ok(true,'chargement');
 
     for(const map of['secteur','port','collines']){
@@ -70,7 +71,7 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
 
     // Assaut LAN entre deux onglets (BroadcastChannel)
     const h=await ctx.newPage(),c=await ctx.newPage();watch(h);watch(c);
-    for(const q of[h,c]){await q.goto(URL);await q.waitForFunction(()=>window.G&&G.Lobby,null,{timeout:15000});}
+    for(const q of[h,c]){await q.goto(URL);await q.waitForFunction(()=>window.G&&G.Lobby&&G.ready,null,{timeout:15000});}
     await h.evaluate(()=>G.store.set('cops_map_lan','collines'));
     await h.click('#btnLan');await h.click('#btnHost');
     await c.click('#btnLan');await c.waitForSelector('#rooms .room:not(.off)',{timeout:10000});await c.evaluate(()=>document.querySelector('#rooms .room:not(.off)').click()); // liste redessinée chaque seconde : clic direct

@@ -54,9 +54,8 @@ function fullscreen(){
 }
 $('menu').addEventListener('click',fullscreen,{once:true});
 
-G.Missions.prepare();
-G.toMenu();
 let last=performance.now(),orbit=0;
+G.loadModels(()=>{G.Missions.prepare();G.toMenu();last=performance.now();requestAnimationFrame(frame);});
 function frame(now){
   requestAnimationFrame(frame);
   let dt=(now-last)/1000;last=now;dt=Math.min(dt,0.05);
@@ -72,5 +71,4 @@ function frame(now){
   if(G.active&&G.active.render&&G.active.scene===scene)G.active.render();else G.renderer.render(scene,G.camera);
   if(G.post)G.post.end();
 }
-requestAnimationFrame(frame);
 })();
