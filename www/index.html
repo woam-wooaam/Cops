@@ -24,6 +24,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:no
 .ghost{position:fixed;bottom:calc(26px + env(safe-area-inset-bottom));z-index:6;pointer-events:none;font-size:13px;color:rgba(200,230,255,.45);text-align:center;width:120px;display:none}
 .ghost b{display:block;width:84px;height:84px;margin:0 auto 6px;border-radius:50%;border:2px dashed rgba(200,230,255,.3)}
 #ghL{left:calc(40px + env(safe-area-inset-left))}#ghR{right:calc(40px + env(safe-area-inset-right))}
+
+/* manette branchée (body.gp) : petit badge du bouton correspondant sur chaque action */
+body.gp .bt[data-pad],body.gp .ln[data-pad],body.gp .tabb[data-pad],body.gp .ug[data-pad]{position:relative}
+body.gp [data-pad]::after{content:attr(data-pad);position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;box-sizing:border-box;background:#2a2440;border:2px solid #fff;color:#fff;font:700 11px/16px 'Lilita One',sans-serif;text-align:center;text-shadow:none;pointer-events:none;z-index:3;box-shadow:0 2px 0 rgba(0,0,0,.4)}
+body.gp [data-pad=""]::after{display:none}body.gp [data-pad="A"]::after{background:#35b04a}body.gp [data-pad="B"]::after{background:#e0403a}body.gp [data-pad="X"]::after{background:#2f7de0}body.gp [data-pad="Y"]::after{background:#e8b81a;color:#2a2000}
+body.gp .act[data-pad]::after{top:-4px;right:-4px;min-width:24px;height:24px;border-radius:12px;font-size:14px;line-height:20px}
+body.gp .spBuy .ln[data-pad]::after{top:-6px;right:-14px;min-width:16px;height:14px;font-size:8px;line-height:10px;padding:0 2px;border-width:1px}
 </style>
 </head>
 <body>
@@ -115,23 +122,23 @@ body.split #btnPause{right:auto;left:calc(50% - 48px);top:auto;bottom:calc(8px +
   <div id="hudR"><canvas id="mini" width="120" height="120"></canvas></div>
 </div>
 <div id="buyPanel">
-  <button class="tabb" id="bTab">AMÉLIO-<br>RER ▸</button>
+  <button class="tabb" id="bTab" data-pad="Y">AMÉLIO-<br>RER ▸</button>
   <div class="upg" id="upgRow"></div>
-  <div class="lanes"><button class="ln" id="ln0" data-l="0">◀ G</button><button class="ln" id="ln1" data-l="1">C</button><button class="ln" id="ln2" data-l="2">D ▶</button></div>
-  <button class="bt unitbt" id="bTank" data-u="tank">HOVERTANK<i>15</i></button>
-  <button class="bt unitbt" id="bDread" data-u="dread">DREAD-<br>NOUGHT<i>50</i></button>
-  <button class="bt unitbt" id="bGun" data-u="gun">GUNSHIP<i>20</i></button>
-  <button class="bt unitbt" id="bFort" data-u="fort">FORTERESSE<i>50</i></button>
-  <button class="bt" id="bOut" data-u="outpost">CONSTRUIRE L'AVANT-POSTE<i>30</i></button>
+  <div class="lanes"><button class="ln" id="ln0" data-l="0" data-pad="LB">◀ G</button><button class="ln" id="ln1" data-l="1">C</button><button class="ln" id="ln2" data-l="2" data-pad="RB">D ▶</button></div>
+  <button class="bt unitbt" id="bTank" data-u="tank" data-pad="▲">HOVERTANK<i>15</i></button>
+  <button class="bt unitbt" id="bDread" data-u="dread" data-pad="▼">DREAD-<br>NOUGHT<i>50</i></button>
+  <button class="bt unitbt" id="bGun" data-u="gun" data-pad="▶">GUNSHIP<i>20</i></button>
+  <button class="bt unitbt" id="bFort" data-u="fort" data-pad="◀">FORTERESSE<i>50</i></button>
+  <button class="bt" id="bOut" data-u="outpost" data-pad="◀">CONSTRUIRE L'AVANT-POSTE<i>30</i></button>
 </div>
 <div id="splitHud"></div>
 <div id="dmg"></div>
 <div id="scan"></div>
-<button class="tb" id="btnPause" aria-label="Pause">II</button>
+<button class="tb" id="btnPause" aria-label="Pause" data-pad="☰">II</button>
 <button class="tb" id="btnMute" aria-label="Son">♪</button>
-<button class="act" id="btnSpecial">MISSILES</button>
-<button class="act" id="btnMode">TRANS-<br>FORMER</button>
-<button class="act" id="btnHeavy">MINE</button>
+<button class="act" id="btnSpecial" data-pad="A">MISSILES</button>
+<button class="act" id="btnMode" data-pad="B">TRANS-<br>FORMER</button>
+<button class="act" id="btnHeavy" data-pad="X">MINE</button>
 
 <style>
 .ov{position:fixed;inset:0;z-index:20;display:flex;background:radial-gradient(ellipse at center,rgba(20,8,50,.55),rgba(0,0,0,.85));padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));overflow:auto}

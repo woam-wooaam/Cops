@@ -31,6 +31,7 @@ const split=()=>role==='local';
 /* Améliorations (option) : base 3 niveaux par type ; avant-poste niveau 2 puis spécialisation (perdue à la capture) */
 let UPG=true,up=[{tur:0,shop:0,maint:0,hq:0},{tur:0,shop:0,maint:0,hq:0}];
 const UPC=[25,45,70],OUP={lvl:30,spec:50};
+const PADK={tank:'▲',dread:'▼',gun:'▶',fort:'◀'}; // croix directionnelle : achat (badges manette)
 const BUP={tur:{name:'TOURELLES BLINDÉES',short:'TOURELLES'},shop:{name:'ATELIER',short:'ATELIER'},maint:{name:'MAINTENANCE',short:'MAINTEN.'},hq:{name:'BOUCLIER DU QG',short:'QG'}};
 const SPEC={relay:{name:'RELAIS',col:0xffe060},factory:{name:'USINE',col:0xff8a2a},bastion:{name:'BASTION',col:0x7fe8ff}};
 const costAt=(team,u,at)=>Math.round(COST[u]*(at&&at.where==='out'&&at.o.spec==='factory'?0.7:1));
@@ -1149,7 +1150,7 @@ const SP=[];
     d.innerHTML=`<div class="spTop"><div class="spBars"><div class="spName" style="color:${TEAM[i].css}">J${i+1} · ${TEAM[i].name}</div><div class="bar"><i class="spHp"></i></div><div class="bar heat spHeatW"><i class="spHeat"></i></div><div class="spPts">PTS <b class="spPtsV">0</b><i class="spInc"></i> · <span class="spU"></span></div></div><canvas class="spMini" width="120" height="120"></canvas></div>
       <div class="spObj"></div><div class="spUpg"></div><div class="spDmg"></div>
       <div class="spBtns"><button class="act spS">MISSILES</button><button class="act spM">TRANS-<br>FORMER</button><button class="act spH">MINE</button></div>
-      <div class="spBuy"><button class="tabb">AMÉL. ▸</button><div class="upg"></div><div class="lanes">${[0,1,2].map(l=>`<button class="ln" data-l="${l}">${['G','C','D'][l]}</button>`).join('')}</div>${['tank','dread','gun','fort'].map(u=>`<button class="bt" data-u="${u}">${{tank:'TANK',dread:'DREAD',gun:'HÉLICO',fort:'FORT.'}[u]}<i></i></button>`).join('')}<button class="bt spOut" data-u="outpost">AVANT-POSTE<i>30</i></button></div>`;
+      <div class="spBuy"><button class="tabb" data-pad="Y">AMÉL. ▸</button><div class="upg"></div><div class="lanes">${[0,1,2].map(l=>`<button class="ln" data-l="${l}"${l===0?' data-pad="LB"':l===2?' data-pad="RB"':''}>${['G','C','D'][l]}</button>`).join('')}</div>${['tank','dread','gun','fort'].map(u=>`<button class="bt" data-u="${u}" data-pad="${PADK[u]}">${{tank:'TANK',dread:'DREAD',gun:'HÉLICO',fort:'FORT.'}[u]}<i></i></button>`).join('')}<button class="bt spOut" data-u="outpost" data-pad="◀">AVANT-POSTE<i>30</i></button></div>`;
     root.appendChild(d);
     const q=c=>d.querySelector(c),on=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.initAudio();fn();});
     const h={root:d,hp:q('.spHp'),heatW:q('.spHeatW'),heat:q('.spHeat'),pts:q('.spPtsV'),inc:q('.spInc'),u:q('.spU'),obj:q('.spObj'),upg:q('.spUpg'),mini:q('.spMini'),dmg:q('.spDmg'),s:q('.spS'),m:q('.spM'),h:q('.spH'),buy:q('.spBuy'),shown:null,last:{}};
@@ -1177,7 +1178,7 @@ function renderUpg(container,tabBtn,team){
   const opts=upgOptions(team)||[],pts=points[team];
   const key=opts.map(o=>o.k+o.sub+o.cost+(pts>=o.cost)+o.max).join('|');
   if(container._key!==key){container._key=key;
-    container.innerHTML=opts.length?opts.map(o=>`<button class="ug${o.max?' max':pts<o.cost?' off':''}" data-g="${o.k}">${o.label}<small>${o.sub}</small><i>${o.max?'MAX':o.cost}</i></button>`).join(''):'<span class="note" style="margin:auto 6px">Rien à améliorer ici</span>';}
+    container.innerHTML=opts.length?opts.map((o,i)=>`<button class="ug${o.max?' max':pts<o.cost?' off':''}" data-g="${o.k}" data-pad="${['▲','▶','▼','◀'][i]||''}">${o.label}<small>${o.sub}</small><i>${o.max?'MAX':o.cost}</i></button>`).join(''):'<span class="note" style="margin:auto 6px">Rien à améliorer ici</span>';}
   const t=tabs[split()?team:0]==='upg'?'◂ UNI-<br>TÉS':'AMÉLIO-<br>RER ▸';if(tabBtn&&tabBtn.innerHTML!==t)tabBtn.innerHTML=t;
 }
 function buyMode(team){const p=pilots[team];return canBuyAt(team,p)?'units':(p.alive&&padAt(p))?'pad':'';}
