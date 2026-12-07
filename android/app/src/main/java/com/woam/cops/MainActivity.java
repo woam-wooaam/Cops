@@ -1,6 +1,8 @@
 package com.woam.cops;
 
 import android.os.Bundle;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 
 import androidx.core.view.WindowCompat;
@@ -23,6 +25,25 @@ public class MainActivity extends BridgeActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemBars();
+    }
+
+    /*
+     * Manette : chaque bouton est lu par le jeu via l'API Gamepad de la WebView.
+     * Sans ça, Android applique ses touches de secours aux boutons « non traités »
+     * (B -> Retour, Start/Menu -> Accueil...) et le jeu se fermait (retour à l'accueil de la Shield).
+     * On envoie donc l'événement directement à la WebView et on le marque traité.
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int src = e.getSource();
+        boolean fromPad = (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+            || (src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        int k = e.getKeyCode();
+        if (fromPad && (KeyEvent.isGamepadButton(k) || k == KeyEvent.KEYCODE_BACK) && getBridge() != null) {
+            getBridge().getWebView().dispatchKeyEvent(e);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     private void hideSystemBars() {

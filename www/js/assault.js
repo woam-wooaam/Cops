@@ -1150,7 +1150,7 @@ const SP=[];
     d.innerHTML=`<div class="spTop"><div class="spBars"><div class="spName" style="color:${TEAM[i].css}">J${i+1} · ${TEAM[i].name}</div><div class="bar"><i class="spHp"></i></div><div class="bar heat spHeatW"><i class="spHeat"></i></div><div class="spPts">PTS <b class="spPtsV">0</b><i class="spInc"></i> · <span class="spU"></span></div></div><canvas class="spMini" width="120" height="120"></canvas></div>
       <div class="spObj"></div><div class="spUpg"></div><div class="spDmg"></div>
       <div class="spBtns"><button class="act spS">MISSILES</button><button class="act spM">TRANS-<br>FORMER</button><button class="act spH">MINE</button></div>
-      <div class="spBuy"><button class="tabb" data-pad="Y">AMÉL. ▸</button><div class="upg"></div><div class="lanes">${[0,1,2].map(l=>`<button class="ln" data-l="${l}"${l===0?' data-pad="LB"':l===2?' data-pad="RB"':''}>${['G','C','D'][l]}</button>`).join('')}</div>${['tank','dread','gun','fort'].map(u=>`<button class="bt" data-u="${u}" data-pad="${PADK[u]}">${{tank:'TANK',dread:'DREAD',gun:'HÉLICO',fort:'FORT.'}[u]}<i></i></button>`).join('')}<button class="bt spOut" data-u="outpost" data-pad="◀">AVANT-POSTE<i>30</i></button></div>`;
+      <div class="spBuy"><button class="tabb" data-pad="Y">AMÉL. ▸</button><div class="upg"></div><div class="lanes">${[0,1,2].map(l=>`<button class="ln" data-l="${l}"${l===0?' data-pad="LB"':l===2?' data-pad="RB"':''}>${['G','C','D'][l]}</button>`).join('')}</div>${['tank','dread','gun','fort'].map(u=>`<button class="bt" data-u="${u}" data-pad="${PADK[u]}">${{tank:'TANK',dread:'DREAD',gun:'HÉLICO',fort:'FORT.'}[u]}<i></i></button>`).join('')}<button class="bt spOut" data-u="outpost" data-pad="▲">AVANT-POSTE<i>30</i></button></div>`;
     root.appendChild(d);
     const q=c=>d.querySelector(c),on=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.initAudio();fn();});
     const h={root:d,hp:q('.spHp'),heatW:q('.spHeatW'),heat:q('.spHeat'),pts:q('.spPtsV'),inc:q('.spInc'),u:q('.spU'),obj:q('.spObj'),upg:q('.spUpg'),mini:q('.spMini'),dmg:q('.spDmg'),s:q('.spS'),m:q('.spM'),h:q('.spH'),buy:q('.spBuy'),shown:null,last:{}};
@@ -1312,7 +1312,8 @@ const Assault=G.Assault={
     if(a==='tab'){if(UPG){const i=split()?team:0;tabs[i]=tabs[i]==='upg'?'units':'upg';}return;}
     if(a.startsWith('buy:')&&UPG&&tabs[split()?team:0]==='upg'){const opts=upgOptions(team)||[],o=opts[['tank','gun','dread','fort'].indexOf(a.slice(4))];if(o&&!o.max)upgClick(o.k,team);return;}
     if(a.startsWith('lane:')){if(split())lanes[team]=(lanes[team]+3+(+a.slice(5)))%3;else{lane=(lane+3+(+a.slice(5)))%3;G.store.set('cops_lane',lane);}return;}
-    if(a.startsWith('buy:')){let u=a.slice(4);if(u==='fort'&&!MAP.units.includes('fort')&&!padAt(p))return;if(u==='fort'&&!MAP.units.includes('fort')&&padAt(p))u='outpost';doBuy(u,team);return;}
+    if(a.startsWith('buy:')){let u=a.slice(4);if(padAt(p)&&!canBuyAt(team,p))u='outpost'; // sur un emplacement libre : n'importe quelle direction construit l'avant-poste
+      else if(!MAP.units.includes(u))return;doBuy(u,team);return;}
     if(!p.alive)return;
     if(a==='transform')p.transform(fx);
     else if(a==='special'){
