@@ -1182,7 +1182,7 @@ const SP=[];
     const d=document.createElement('div');d.className='sp sp'+i;
     d.innerHTML=`<div class="spTop"><div class="spBars"><div class="spName" style="color:${TEAM[i].css}">J${i+1} · ${TEAM[i].name}</div><div class="bar"><i class="spHp"></i></div><div class="bar heat spHeatW"><i class="spHeat"></i></div><div class="spPts">PTS <b class="spPtsV">0</b><i class="spInc"></i> · <span class="spU"></span></div></div><canvas class="spMini" width="120" height="120"></canvas></div>
       <div class="spObj"></div><div class="spUpg"></div><div class="spDmg"></div>
-      <div class="spBtns"><button class="act spS">MISSILES</button><button class="act spM">TRANS-<br>FORMER</button><button class="act spH">MINE</button></div>
+      <div class="spBtns"><button class="act spS" data-pad="A">MISSILES</button><button class="act spM" data-pad="B">TRANS-<br>FORMER</button><button class="act spH" data-pad="X">MINE</button></div>
       <div class="spBuy"><button class="tabb" data-pad="Y">AMÉL. ▸</button><div class="upg"></div><div class="lanes">${[0,1,2].map(l=>`<button class="ln" data-l="${l}"${l===0?' data-pad="LB"':l===2?' data-pad="RB"':''}>${['G','C','D'][l]}</button>`).join('')}</div>${['tank','dread','gun','fort'].map(u=>`<button class="bt" data-u="${u}" data-pad="${PADK[u]}">${{tank:'TANK',dread:'DREAD',gun:'HÉLICO',fort:'FORT.'}[u]}<i></i></button>`).join('')}<button class="bt spOut" data-u="outpost" data-pad="▲">AVANT-POSTE<i>30</i></button></div>`;
     root.appendChild(d);
     const q=c=>d.querySelector(c),on=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.initAudio();fn();});
