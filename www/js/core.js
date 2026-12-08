@@ -979,11 +979,11 @@ G.buildRobot=function(scene,team){
 
 /* Armes : principale (bouton de tir) et secondaire (bouton spécial en mode robot). */
 G.WEAP={mg:{name:'MITRAILLEUSE',desc:'Cadence élevée, longue portée.',cd:0.09,dmg:8,speed:85,life:0.6,spread:0.03,heat:0.045,kind:'p'},
-  flame:{name:'LANCE-FLAMMES',desc:'Très courte portée, arrose large.',cd:0.06,dmg:5.5,speed:34,life:0.45,spread:0.16,heat:0.03,kind:'f'},
-  zap:{name:'FUSIL ÉCLAIR',desc:'Touche à coup sûr, rebondit sur une 2e cible.',cd:0.35,dmg:26,heat:0.16,kind:'zap',range:24}};
-G.SEC={missile:{name:'MISSILES',desc:'4 missiles à tête chercheuse.',cd:5},
+  flame:{name:'LANCE-FLAMMES',desc:'Très courte portée, arrose large.',cd:0.06,dmg:6.5,speed:34,life:0.45,spread:0.16,heat:0.03,kind:'f'},
+  zap:{name:'FUSIL ÉCLAIR',desc:'Touche à coup sûr, rebondit sur une 2e cible.',cd:0.35,dmg:22,heat:0.16,kind:'zap',range:24}};
+G.SEC={missile:{name:'MISSILES',desc:'4 missiles à tête chercheuse.',cd:6},
   mortar:{name:'MORTIER',desc:'Obus en cloche, grosse explosion.',cd:3.5},
-  torp:{name:'TORPILLE',desc:'Boule d\'énergie lente qui explose à l\'approche d\'un ennemi.',cd:4}};
+  torp:{name:'TORPILLE',desc:'Boule d\'énergie qui explose à l\'approche d\'un ennemi.',cd:3.5}};
 G.loadout=slot=>{const p=G.store.get('cops_pri_'+slot,'mg'),q=G.store.get('cops_sec_'+slot,'missile');return {pri:G.WEAP[p]?p:'mg',sec:G.SEC[q]?q:'missile'};};
 /* Pilote : physique, visée, tir et animation du robot (local ou distant). */
 G.Pilot=class{

@@ -490,10 +490,10 @@ function fireSecondary(p){
     const t=aimTarget(p,38,0.6);let tx,tz;
     if(t){tx=t.pos.x;tz=t.pos.z;}else{tx=p.pos.x+Math.sin(p.aimA)*26;tz=p.pos.z+Math.cos(p.aimA)*26;}
     const dur=1;G.sfx.missile();
-    spawnBullet({x:p.pos.x,y:4.5+(p.gy||0),z:p.pos.z,vx:(tx-p.pos.x)/dur,vz:(tz-p.pos.z)/dur,kind:'mo',team:p.team,dmg:70,splash:7,life:dur,send:true});
+    spawnBullet({x:p.pos.x,y:4.5+(p.gy||0),z:p.pos.z,vx:(tx-p.pos.x)/dur,vz:(tz-p.pos.z)/dur,kind:'mo',team:p.team,dmg:85,splash:7,life:dur,send:true});
     return true;}
   const a=p.aimA;G.sfx.trans();
-  spawnBullet({x:p.pos.x+Math.sin(a)*2.5,y:2.6+(p.gy||0),z:p.pos.z+Math.cos(a)*2.5,vx:Math.sin(a)*18,vz:Math.cos(a)*18,kind:'to',team:p.team,dmg:60,sdmg:60,splash:5,flat:true,life:2.6,send:true});
+  spawnBullet({x:p.pos.x+Math.sin(a)*2.5,y:2.6+(p.gy||0),z:p.pos.z+Math.cos(a)*2.5,vx:Math.sin(a)*22,vz:Math.cos(a)*22,kind:'to',team:p.team,dmg:75,sdmg:75,splash:5,flat:true,life:2.6,send:true});
   return true;
 }
 function doZap(pl,x,y,z,ux,uz,dmg,range,host){
@@ -510,7 +510,7 @@ function fireMissiles(p){
   G.sfx.missile();
   const cand=hostileTo(p.team).filter(e=>Math.hypot(e.pos.x-p.pos.x,e.pos.z-p.pos.z)<55).sort((a,b)=>Math.hypot(a.pos.x-p.pos.x,a.pos.z-p.pos.z)-Math.hypot(b.pos.x-p.pos.x,b.pos.z-p.pos.z));
   for(let i=0;i<4;i++){const a=p.aimA+(i-1.5)*0.55,sp=22;
-    spawnBullet({x:p.pos.x+Math.sin(a)*1.2,y:5+(p.gy||0),z:p.pos.z+Math.cos(a)*1.2,vx:Math.sin(a)*sp,vz:Math.cos(a)*sp,kind:'m',team:p.team,dmg:40,splash:6,life:3,tgt:cand.length?refOf(cand[i%cand.length]):'',send:true});}
+    spawnBullet({x:p.pos.x+Math.sin(a)*1.2,y:5+(p.gy||0),z:p.pos.z+Math.cos(a)*1.2,vx:Math.sin(a)*sp,vz:Math.cos(a)*sp,kind:'m',team:p.team,dmg:28,splash:6,life:3,tgt:cand.length?refOf(cand[i%cand.length]):'',send:true});}
   return true;
 }
 function dropMine(p){
