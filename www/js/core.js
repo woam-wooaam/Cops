@@ -7,6 +7,8 @@ const TAU=G.TAU=Math.PI*2;
 const R=G.R=(a,b)=>a+(b-a)*Math.random();
 const clamp=G.clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const angDiff=G.angDiff=(a,b)=>{let d=b-a;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;return d;};
+/* Math.hypot natif crée une liste d'arguments à chaque appel : version 2-3 nombres sans allocation */
+{const H=Math.hypot;Math.hypot=(a,b,c,d)=>d!==undefined?H(a,b,c,d):Math.sqrt(a*a+(b===undefined?0:b*b)+(c===undefined?0:c*c));}
 const angLerp=G.angLerp=(a,b,t)=>a+angDiff(a,b)*Math.min(1,t);
 G.rng=function(seed){let a=seed|0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};};
 G.store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
@@ -206,12 +208,12 @@ const roofs=[canvasTex(64,64,g=>{g.fillStyle='#8a8898';g.fillRect(0,0,64,64);blo
 const roofMats=roofs.map(t=>new THREE.MeshLambertMaterial({map:t})),roofMatsT=roofMats.map(m=>{const c=m.clone();c.transparent=true;c.opacity=0.2;c.depthWrite=false;return c;});
 const roofMat=new THREE.MeshLambertMaterial({map:canvasTex(64,64,g=>{g.fillStyle='#34324a';g.fillRect(0,0,64,64);for(let i=0;i<400;i++){g.fillStyle=`rgba(0,0,0,${(Math.random()*0.15).toFixed(2)})`;g.fillRect(Math.random()*64|0,Math.random()*64|0,3,2);}g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=2;g.strokeRect(2,2,60,60);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(30,0,2,64);})}),roofMatT=roofMat.clone();roofMatT.transparent=true;roofMatT.opacity=0.2;roofMatT.depthWrite=false;
 const acMat=lam(0x55536a);
-const CELL=30;
+const CELL=30,gkey=(i,j)=>(i+500)*1000+j+500; // clé numérique (pas de chaîne créée à chaque test de collision)
 G.createCity=function(scene,bounds){
   const city={buildings:[],grid:new Map(),faded:new Set(),bounds,blockDeco:[]};
   function reg(b){
     for(let i=Math.floor(b.minX/CELL);i<=Math.floor(b.maxX/CELL);i++)for(let j=Math.floor(b.minZ/CELL);j<=Math.floor(b.maxZ/CELL);j++){
-      const k=i+','+j;if(!city.grid.has(k))city.grid.set(k,[]);city.grid.get(k).push(b);}
+      const k=gkey(i,j);if(!city.grid.has(k))city.grid.set(k,[]);city.grid.get(k).push(b);}
   }
   city.add=function(x,z,w,d,h,rnd,opt){
     opt=opt||{};
@@ -247,16 +249,16 @@ G.createCity=function(scene,bounds){
     if(!city.terr.length)return 0;
     if(!tgrid){tgrid=new Map();for(const t of city.terr)for(let i=Math.floor(t.x0/TC);i<=Math.floor(t.x1/TC);i++)for(let j=Math.floor(t.z0/TC);j<=Math.floor(t.z1/TC);j++){const k=tkey(i,j);if(!tgrid.has(k))tgrid.set(k,[]);tgrid.get(k).push(t);}}
     const arr=tgrid.get(tkey(Math.floor(x/TC),Math.floor(z/TC)));if(!arr)return 0;
-    let g=0;for(const t of arr){if(x<t.x0||x>t.x1||z<t.z0||z>t.z1)continue;
+    let g=0;for(let i=0;i<arr.length;i++){const t=arr[i];if(x<t.x0||x>t.x1||z<t.z0||z>t.z1)continue;
       let h=t.h;if(t.axis)h=t.ha+(t.hb-t.ha)*(t.axis==='x'?(x-t.x0)/(t.x1-t.x0):(z-t.z0)/(t.z1-t.z0));if(h>g)g=h;}
     return g;};
   city.liftAt=(x,z)=>city.lifts.find(t=>x>=t.x0&&x<=t.x1&&z>=t.z0&&z<=t.z1)||null;
   /* falaises : refuse un déplacement qui change brusquement la hauteur du sol (marche max STEP) ; glisse sur un axe si possible */
-  const STEP=0.9,SAMP=[[1,0],[-1,0],[0,1],[0,-1]];
+  const STEP=0.9,SAMP=[1,0,-1,0,0,1,0,-1]; // paires à plat (pas d'itérateur ni de tableau par test)
   city.settle=function(p,ox,oz,r){
     if(!city.terr.length)return false;
     const g0=city.groundAt(ox,oz),k=r*0.7;
-    const bad=(x,z,ref)=>{let e=0;for(const[a,b]of SAMP){const d=Math.abs(city.groundAt(x+a*k,z+b*k)-ref)-STEP;if(d>0)e+=d;}return e;};
+    const bad=(x,z,ref)=>{let e=0;for(let q=0;q<8;q+=2){const a=SAMP[q],b=SAMP[q+1];const d=Math.abs(city.groundAt(x+a*k,z+b*k)-ref)-STEP;if(d>0)e+=d;}return e;};
     const b0=bad(ox,oz,g0);
     const ok=(x,z)=>{const g=city.groundAt(x,z);return Math.abs(g-g0)<=STEP&&bad(x,z,g)<=b0+1e-3;};
     if(ok(p.x,p.z))return false;
@@ -266,7 +268,7 @@ G.createCity=function(scene,bounds){
   city.collide=function(p,r,opt){
     const cx=Math.floor(p.x/CELL),cz=Math.floor(p.z/CELL);let hit=false;
     for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
-      const arr=city.grid.get(i+','+j);if(!arr)continue;
+      const arr=city.grid.get(gkey(i,j));if(!arr)continue;
       for(const b of arr){
         if(b.water&&opt&&(opt.hover||opt.air))continue;
         const nx=clamp(p.x,b.minX,b.maxX),nz=clamp(p.z,b.minZ,b.maxZ);const dx=p.x-nx,dz=p.z-nz,d2=dx*dx+dz*dz;
@@ -283,7 +285,7 @@ G.createCity=function(scene,bounds){
   city.inBuilding=function(x,z,y){
     const B=city.bounds;if(x<B.minX||x>B.maxX||z<B.minZ||z>B.maxZ)return true;
     if(city.terr.length&&y<city.groundAt(x,z))return true;
-    const arr=city.grid.get(Math.floor(x/CELL)+','+Math.floor(z/CELL));if(!arr)return false;
+    const arr=city.grid.get(gkey(Math.floor(x/CELL),Math.floor(z/CELL)));if(!arr)return false;
     for(const b of arr)if(x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ&&y<b.h)return true;return false;
   };
   /* corniches et socles arrondis de tous les immeubles, en deux maillages instanciés (masqués avec l'immeuble) */
@@ -300,7 +302,7 @@ G.createCity=function(scene,bounds){
   city.occlusion=function(px,pz,views){
     const slope=G.camOff.y/G.camOff.z,now=new Set();
     for(const v of views||[{x:px,z:pz,flip:G.camFlip}]){const cx=Math.floor(v.x/CELL),cz=Math.floor(v.z/CELL),f=v.flip;px=v.x;pz=v.z;
-    for(let i=cx-1;i<=cx+1;i++)for(let j=f?cz-2:cz;j<=(f?cz:cz+2);j++){const arr=city.grid.get(i+','+j);if(!arr)continue;
+    for(let i=cx-1;i<=cx+1;i++)for(let j=f?cz-2:cz;j<=(f?cz:cz+2);j++){const arr=city.grid.get(gkey(i,j));if(!arr)continue;
       for(const b of arr){if(b.noFade||b.minX>=px+6||b.maxX<=px-6)continue;
         const near=f?pz-b.maxZ:b.minZ-pz,far=f?pz-b.minZ:b.maxZ-pz;
         if(far>0.5&&b.h>2+Math.max(0,near)*slope*0.92)now.add(b);}}}
@@ -447,12 +449,14 @@ const scorchTex=canvasTex(64,64,g=>{const gr=g.createRadialGradient(32,32,3,32,3
 scorchTex.magFilter=THREE.LinearFilter;
 G.listener={x:0,z:0};
 G.createFx=function(scene){
-  const parts=[],flashes=[],zaps=[],rings=[],scorch=[],puffs=[],nums=[],numPool=[];
+  const flashes=[],zaps=[],rings=[],scorch=[],puffs=[],nums=[],numPool=[];
   // particules instanciées : un seul appel de dessin par forme (cube, étoile) au lieu d'un par particule
   const PMAX=520,inst=new Map(),_m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color();
   const instOf=geo=>{let I=inst.get(geo);if(!I){I=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial({color:0xffffff}),PMAX);I.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     I.setColorAt(0,_c.setHex(0xffffff));I.count=0;I.frustumCulled=false;I.userData.noflash=true;scene.add(I);inst.set(geo,I);}return I;};
   instOf(partGeo);instOf(starGeo);
+  // particules en tableaux typés préalloués : aucune allocation pendant le jeu (moins de pauses du ramasse-miettes)
+  const PA=new Float32Array(PMAX*13),PC=new Uint32Array(PMAX),PG=[partGeo,starGeo];let pn=0; // x y z vx vy vz life max size rx ry grav sol | couleur | forme
   // recyclage des effets transparents (flash, fumée, anneau, trace) : plus de matériau créé/détruit à chaque tir ou impact
   const mpool={},MK={flash:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}),puffH:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}),
     puffS:()=>new THREE.MeshLambertMaterial({transparent:true,depthWrite:false}),ring:()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}),
@@ -462,8 +466,9 @@ G.createFx=function(scene){
   const give=m=>{m.visible=false;mpool[m.userData.pk].push(m);};
   const fx={
     spawn(x,y,z,vx,vy,vz,size,color,life,grav,geo){
-      if(parts.length>(G.fxLow?220:520))return;
-      parts.push({x,y,z,rx:0,ry:0,vx,vy,vz,life,max:life,size,grav,geo:geo||partGeo,color});
+      if(pn>=(G.fxLow?220:PMAX))return;const o=pn*13;
+      PA[o]=x;PA[o+1]=y;PA[o+2]=z;PA[o+3]=vx;PA[o+4]=vy;PA[o+5]=vz;PA[o+6]=life;PA[o+7]=life;PA[o+8]=size;PA[o+9]=0;PA[o+10]=0;PA[o+11]=grav?1:0;PA[o+12]=grav&&fx.ground?fx.ground(x,z)+0.2:0; // sol lu une fois : les débris ne vont pas loin
+      PC[pn]=color|0;if(geo===starGeo)PC[pn]|=0x80000000;pn++; // bit fort : forme étoile
     },
     explode(x,y,z,p){
       const n=Math.round(8+p*9),cols=[0xffe060,0xff8a2a,0xff3040,0xffffff];
@@ -510,13 +515,13 @@ G.createFx=function(scene){
     },
     update(dt){
       inst.forEach(I=>I.count=0);
-      for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;
-        if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue;}
-        p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
-        if(p.grav){p.vy-=28*dt;const fl=(fx.ground?fx.ground(p.x,p.z):0)+0.2;if(p.y<fl){p.y=fl;p.vy*=-0.4;p.vx*=0.7;p.vz*=0.7;}}else{p.vx*=0.96;p.vz*=0.96;}
-        p.rx+=dt*5;p.ry+=dt*4;const I=instOf(p.geo);if(I.count>=PMAX)continue;
-        _q.setFromEuler(_e.set(p.rx,p.ry,0));_m4.compose(_v.set(p.x,p.y,p.z),_q,_s.setScalar(p.size*(p.life/p.max)));
-        I.setMatrixAt(I.count,_m4);I.setColorAt(I.count,_c.setHex(p.color));I.count++;}
+      for(let i=pn-1;i>=0;i--){const o=i*13;PA[o+6]-=dt;
+        if(PA[o+6]<=0){pn--;if(i!==pn){PA.copyWithin(o,pn*13,pn*13+13);PC[i]=PC[pn];}continue;}
+        PA[o]+=PA[o+3]*dt;PA[o+1]+=PA[o+4]*dt;PA[o+2]+=PA[o+5]*dt;
+        if(PA[o+11]){PA[o+4]-=28*dt;const fl=PA[o+12];if(PA[o+1]<fl){PA[o+1]=fl;PA[o+4]*=-0.4;PA[o+3]*=0.7;PA[o+5]*=0.7;}}else{PA[o+3]*=0.96;PA[o+5]*=0.96;}
+        PA[o+9]+=dt*5;PA[o+10]+=dt*4;const c=PC[i],I=instOf(PG[c>>>31]);
+        _q.setFromEuler(_e.set(PA[o+9],PA[o+10],0));_m4.compose(_v.set(PA[o],PA[o+1],PA[o+2]),_q,_s.setScalar(PA[o+8]*(PA[o+6]/PA[o+7])));
+        I.setMatrixAt(I.count,_m4);I.setColorAt(I.count,_c.setHex(c&0xffffff));I.count++;}
       inst.forEach(I=>{if(I.count){I.instanceMatrix.needsUpdate=true;I.instanceColor.needsUpdate=true;}});
       for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.t+=dt;const k=f.t/f.dur;
         if(k>=1){give(f.m);flashes.splice(i,1);continue;}
@@ -533,7 +538,7 @@ G.createFx=function(scene){
       for(let i=scorch.length-1;i>=0;i--){const o=scorch[i];o.t+=dt;if(o.t>12){o.m.material.opacity=Math.max(0,0.85*(1-(o.t-12)/4));if(o.t>16){give(o.m);scorch.splice(i,1);}}}
       for(let i=zaps.length-1;i>=0;i--){const z=zaps[i];z.t-=dt;if(z.t<=0){scene.remove(z.l);z.l.geometry.dispose();z.l.material.dispose();zaps.splice(i,1);}else z.l.material.opacity=z.t/0.14;}
     },
-    clear(){parts.length=0;inst.forEach(I=>I.count=0);puffs.forEach(q=>give(q.m));puffs.length=0;nums.forEach(o=>{scene.remove(o.sp);numPool.push(o);});nums.length=0;rings.forEach(r=>give(r.m));rings.length=0;scorch.forEach(o=>give(o.m));scorch.length=0;flashes.forEach(f=>give(f.m));flashes.length=0;zaps.forEach(z=>scene.remove(z.l));zaps.length=0;}
+    clear(){pn=0;inst.forEach(I=>I.count=0);puffs.forEach(q=>give(q.m));puffs.length=0;nums.forEach(o=>{scene.remove(o.sp);numPool.push(o);});nums.length=0;rings.forEach(r=>give(r.m));rings.length=0;scorch.forEach(o=>give(o.m));scorch.length=0;flashes.forEach(f=>give(f.m));flashes.length=0;zaps.forEach(z=>scene.remove(z.l));zaps.length=0;}
   };
   return fx;
 };
