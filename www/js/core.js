@@ -14,7 +14,15 @@ G.rng=function(seed){let a=seed|0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=
 G.store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 
 /* ---------- qualité graphique ---------- */
-G.hi=G.store.get('cops_gfx','hi')!=='lo';
+/* appareil modeste (peu de mémoire / de cœurs, carte graphique ancienne, pas de WebGL) : graphismes simples par défaut
+   tant que le joueur n'a pas choisi lui-même dans le menu */
+G.weak=(()=>{try{const mem=navigator.deviceMemory||4,cores=navigator.hardwareConcurrency||4;
+  const c=document.createElement('canvas'),gl=c.getContext('webgl');if(!gl)return true;
+  const e=gl.getExtension('WEBGL_debug_renderer_info'),gpu=String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER));
+  const lc=gl.getExtension('WEBGL_lose_context');if(lc)lc.loseContext();G.gpuName=gpu;
+  const oldGpu=/Mali-(4\d\d|T[67]\d\d|G(31|51|52))|Adreno \(TM\) ([2-4]\d\d|50\d|51\d)|PowerVR|SGX|Tegra [234]\b|Vivante|VideoCore|GC\d{3,4}|SwiftShader|llvmpipe/i.test(gpu);
+  return mem<=2||(cores<=4&&mem<=3)||oldGpu;}catch(err){return false;}})();
+G.hi=G.store.get('cops_gfx',G.weak?'lo':'hi')!=='lo';
 /* style cartoon : toutes les matières « Lambert » deviennent des matières à aplats (3 tons) */
 const toonGrad=(()=>{const t=new THREE.DataTexture(new Uint8Array([155,215,255]),3,1,THREE.LuminanceFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
 THREE.MeshLambertMaterial=function(p){const m=new THREE.MeshToonMaterial(p);m.gradientMap=toonGrad;return m;};

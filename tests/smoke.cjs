@@ -26,6 +26,8 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     args:['--use-gl=swiftshader','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--ignore-gpu-blocklist','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']});
   const ctx=await browser.newContext({viewport:{width:844,height:390}});
   // hasard à graine fixe : parties simulées identiques à chaque exécution (CI fiable). SEED=n pour explorer d'autres parties.
+  // le GPU émulé (SwiftShader) serait détecté « modeste » : on teste quand même les graphismes détaillés
+  await ctx.addInitScript(()=>{try{if(localStorage.getItem('cops_gfx')===null)localStorage.setItem('cops_gfx','hi');}catch(e){}});
   await ctx.addInitScript(seed=>{let x=seed>>>0||1;Math.random=()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};},+(process.env.SEED||1));
   const errors=[];
   const watch=pg=>{pg.on('pageerror',e=>errors.push(String(e)));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_/.test(m.text()))errors.push(m.text());});};
