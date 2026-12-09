@@ -1,0 +1,16 @@
+# Variables lues dans .env (via docker-compose.yml).
+{
+	http_port {$HTTP_PORT:80}
+	https_port {$HTTPS_PORT:443}
+	acme_dns duckdns {$DUCKDNS_TOKEN}
+}
+
+{$DOMAIN:localhost} {
+	reverse_proxy relay:8787
+}
+
+# Redirection HTTP -> HTTPS en gardant le port HTTPS choisi
+# (celle automatique de Caddy l'omet quand https_port n'est pas 443).
+http://{$DOMAIN:localhost} {
+	redir https://{host}:{$HTTPS_PORT:443}{uri} 308
+}

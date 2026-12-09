@@ -8,12 +8,22 @@ services:
     expose: ["8787"]
 
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
     restart: unless-stopped
     depends_on: [relay]
-    ports: ["80:80", "443:443"]
-    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to relay:8787
+    # Même port dehors et dedans : la redirection HTTP -> HTTPS garde le bon port.
+    ports:
+      - "${HTTP_PORT:-80}:${HTTP_PORT:-80}"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+      - DUCKDNS_TOKEN=${DUCKDNS_TOKEN}
+      - HTTP_PORT=${HTTP_PORT:-80}
+      - HTTPS_PORT=${HTTPS_PORT:-443}
     volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
 

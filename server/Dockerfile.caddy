@@ -1,0 +1,7 @@
+# Caddy + module DNS DuckDNS : le certificat HTTPS est obtenu par défi DNS,
+# donc aucun port 80/443 n'a besoin d'être ouvert (ports de la box libres).
+# `caddy add-package` récupère un binaire officiel avec le module (pas de
+# compilation Go, trop gourmande en RAM sur un petit Pi).
+FROM caddy:2-alpine
+RUN caddy add-package github.com/caddy-dns/duckdns \
+ && caddy list-modules | grep -q 'dns.providers.duckdns'

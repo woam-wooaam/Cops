@@ -24,19 +24,32 @@ Vérifie depuis un autre appareil du même wifi : `http://IP-DU-PI:8787/` affich
 ## Variante conteneur (Docker) — tout-en-un
 
 Remplace les étapes 1 à 3 : relais + HTTPS (Caddy) + mise à jour DuckDNS, redémarrage automatique.
-Prérequis : sous-domaine DuckDNS créé et ports **80/443** de la box redirigés vers le Pi.
+Prérequis : sous-domaine DuckDNS créé et ports `HTTP_PORT`/`HTTPS_PORT` (TCP, défaut **80/443**) de la box
+redirigés vers le Pi, même numéro dehors et dedans.
 
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker $USER && newgrp docker
 git clone https://github.com/woam-wooaam/Cops.git
 cd Cops/server
-cp .env.example .env && nano .env        # DOMAIN, DUCKDNS_SUBDOMAIN, DUCKDNS_TOKEN
+cp .env.example .env && nano .env        # DOMAIN, DUCKDNS_SUBDOMAIN, DUCKDNS_TOKEN, HTTP_PORT, HTTPS_PORT
 docker compose up -d --build
 docker compose logs -f relay caddy       # Ctrl+C pour quitter
 ```
 
 Test : `https://TON-DOMAINE/` affiche « Cops relais OK ». Dans le jeu : `TON-DOMAINE`.
+
+Le certificat HTTPS est obtenu par **défi DNS DuckDNS** (module `caddy-dns/duckdns`, voir `Dockerfile.caddy`) :
+aucun port n'a besoin d'être ouvert pour l'obtenir ou le renouveler. On peut donc prendre d'autres ports
+que 80/443, par exemple si la box les réserve déjà à une autre machine :
+
+```bash
+# .env
+HTTP_PORT=30080
+HTTPS_PORT=30443
+```
+
+Test : `https://TON-DOMAINE:30443/`. Dans le jeu : `TON-DOMAINE:30443` (le jeu garde le port).
 
 Sans redirection de port (adresse qui change à chaque redémarrage) :
 

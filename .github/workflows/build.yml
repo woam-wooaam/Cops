@@ -3,7 +3,7 @@ name: Build APK
 on:
   push:
     branches: ['**']
-    paths-ignore: ['**.md', 'server/Dockerfile', 'server/docker-compose.yml', 'server/.dockerignore', 'server/.env.example']
+    paths-ignore: ['**.md', 'server/Dockerfile', 'server/Dockerfile.caddy', 'server/Caddyfile', 'server/docker-compose.yml', 'server/.dockerignore', 'server/.env.example']
   workflow_dispatch:
 
 permissions:
