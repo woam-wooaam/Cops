@@ -136,7 +136,7 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       stage='1';await h.waitForFunction(()=>[...document.querySelectorAll('#onPlayers .room:not(.off)')].some(b=>b.textContent.includes('Invite')),null,{timeout:8000});
       await h.evaluate(()=>[...document.querySelectorAll('#onPlayers .room:not(.off)')].find(b=>b.textContent.includes('Invite')).click());
       stage='2';await c.waitForSelector('#onYes',{timeout:8000});await c.evaluate(()=>document.getElementById('onYes').dispatchEvent(new Event('pointerdown')));
-      stage='3';await h.waitForFunction(()=>!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:8000});
+      stage='3';await h.waitForFunction(()=>/a rejoint/.test(document.getElementById('hostStatus').textContent)&&!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:8000});
       await h.evaluate(()=>G.store.set('cops_map_lan','secteur'));
       await h.evaluate(()=>document.getElementById('btnLaunch').dispatchEvent(new Event('pointerdown')));
       stage='4';await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:8000});
@@ -159,12 +159,12 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       stage='9';const code=await h.waitForFunction(()=>{const m=document.getElementById('hostIp').textContent.match(/[A-Z]{4}/);return m&&m[0];},null,{timeout:8000}).then(x=>x.jsonValue());
       stage='10';await c.waitForFunction(()=>G.Net.online.connected(),null,{timeout:8000});
       await c.evaluate(cd=>{document.getElementById('onCode').value=cd;document.getElementById('btnOnJoin').dispatchEvent(new Event('pointerdown'));},code);
-      stage='11';await h.waitForFunction(()=>!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:8000});
+      stage='11';await h.waitForFunction(()=>/a rejoint/.test(document.getElementById('hostStatus').textContent)&&!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:8000});
       await h.evaluate(()=>document.getElementById('btnLaunch').dispatchEvent(new Event('pointerdown')));
       stage='12';await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:8000});
       ok(true,'EN LIGNE : partie par code ('+code+')');
       for(const q of[h,c])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.Net.online.disconnect();G.Net.useLan();});
-     }catch(e){const dump=q=>q.evaluate(()=>({mode:G.Net.mode,conn:G.Net.online.connected(),scr:['lanHome','lanHost','lanJoin','lanOnline'].filter(i=>document.getElementById(i).style.display==='block').join(),hostIp:document.getElementById('hostIp').textContent,hs:document.getElementById('hostStatus').textContent,js:document.getElementById('joinStatus').textContent,err:document.getElementById('onErr').textContent,st:G.Assault.state})).catch(x=>String(x));
+     }catch(e){const dump=q=>q.evaluate(()=>({last:G.Lobby._last,mode:G.Net.mode,conn:G.Net.online.connected(),scr:['lanHome','lanHost','lanJoin','lanOnline'].filter(i=>document.getElementById(i).style.display==='block').join(),hostIp:document.getElementById('hostIp').textContent,hs:document.getElementById('hostStatus').textContent,js:document.getElementById('joinStatus').textContent,err:document.getElementById('onErr').textContent,st:G.Assault.state})).catch(x=>String(x));
        ok(false,'EN LIGNE (étape '+stage+')',{e:String(e&&e.message||e),h:await dump(h),c:await dump(c)});}
      finally{relay.kill();}}
 

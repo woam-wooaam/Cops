@@ -96,6 +96,7 @@ G.Net.on('peerLeft',ev=>{
 G.btn('btnHost',()=>host());
 G.btn('btnJoinIp',()=>{const ip=$('joinIp').value.trim();if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){err('Adresse IP invalide (ex. 192.168.1.23).');return;}join(ip,PORT,ip);});
 G.btn('btnLaunch',()=>{
+  G.Lobby._last={opp:!!L.opp,mode:L.mode,net:G.Net.mode}; // diagnostic (tests)
   if(!L.opp)return;
   const m=hostMap(),sid=1+(Math.random()*2e9|0);G.Net.send({t:'start',map:m,upg:hostUpg(),sid},L.opp.id);G.Lobby.close();
   G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name,null,m,[G.loadout(0),L.opp.load],{upg:hostUpg(),sid});
@@ -117,7 +118,7 @@ G.Lobby.openOnline=function(){
   G.Net.useOnline();title('ASSAUT EN LIGNE');stopDiscovery();
   $('menu').style.display='none';$('lanOv').style.display='flex';show('lanOnline');onErr('');$('onInvite').innerHTML='';
   $('lanMode').textContent='Par internet (4G ou wifi), via ton serveur relais.';
-  $('srvUrl').value=G.store.get('cops_server','');$('onPlayers').innerHTML='';$('hostIp').textContent='';
+  $('srvUrl').value=G.store.get('cops_server','');$('onPlayers').innerHTML='';$('hostIp').textContent='';$('btnLaunch').classList.add('off');
   if($('srvUrl').value)connectSrv();else onStatus('Entre l\'adresse de ton serveur, puis CONNEXION.');
 };
 function connectSrv(){
