@@ -1,0 +1,37 @@
+# Relais Cops en conteneurs. Variables dans le fichier .env (voir .env.example).
+#   docker compose up -d                      -> relais + HTTPS (Caddy) + mise à jour DuckDNS
+#   docker compose --profile tunnel up -d relay tunnel   -> relais + Cloudflare Tunnel (sans box)
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    expose: ["8787"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [relay]
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to relay:8787
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+  duckdns:
+    image: lscr.io/linuxserver/duckdns:latest
+    restart: unless-stopped
+    environment:
+      - SUBDOMAINS=${DUCKDNS_SUBDOMAIN}
+      - TOKEN=${DUCKDNS_TOKEN}
+      - TZ=Europe/Paris
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on: [relay]
+    command: tunnel --no-autoupdate --url http://relay:8787
+
+volumes:
+  caddy_data:
+  caddy_config:

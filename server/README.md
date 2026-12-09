@@ -21,6 +21,32 @@ node relay.js            # test : « Cops relais à l'écoute sur le port 8787 �
 
 Vérifie depuis un autre appareil du même wifi : `http://IP-DU-PI:8787/` affiche « Cops relais OK ».
 
+## Variante conteneur (Docker) — tout-en-un
+
+Remplace les étapes 1 à 3 : relais + HTTPS (Caddy) + mise à jour DuckDNS, redémarrage automatique.
+Prérequis : sous-domaine DuckDNS créé et ports **80/443** de la box redirigés vers le Pi.
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER && newgrp docker
+git clone https://github.com/woam-wooaam/Cops.git
+cd Cops/server
+cp .env.example .env && nano .env        # DOMAIN, DUCKDNS_SUBDOMAIN, DUCKDNS_TOKEN
+docker compose up -d --build
+docker compose logs -f relay caddy       # Ctrl+C pour quitter
+```
+
+Test : `https://TON-DOMAINE/` affiche « Cops relais OK ». Dans le jeu : `TON-DOMAINE`.
+
+Sans redirection de port (adresse qui change à chaque redémarrage) :
+
+```bash
+docker compose --profile tunnel up -d --build relay tunnel
+docker compose logs tunnel | grep trycloudflare
+```
+
+Mise à jour : `git pull && docker compose up -d --build`.
+
 ## 2. Démarrage automatique (systemd)
 
 ```bash
