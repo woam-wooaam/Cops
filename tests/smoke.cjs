@@ -115,6 +115,16 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const hostSees=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
     ok(lan.map==='collines'&&lan.state==='play'&&lan.gy>2&&hostSees===32,'Assaut LAN (carte, positions, ascenseur synchronisé)',{lan,hostSees,hl});
 
+    // coupure LAN : pause des deux côtés puis reconnexion automatique de l'invité (même partie)
+    await c.evaluate(()=>G.Assault.debug.netLost()); // l'invité perd la connexion (ferme son lien -> l'hôte le voit partir)
+    let hostWaited=false,cliWaited=false,back=false;
+    for(let k=0;k<60&&!back;k++){const hw=await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);return !!G.Assault.debug.netWait;});
+      await c.waitForTimeout(150);const cw=await c.evaluate(()=>!!G.Assault.debug.netWait);hostWaited=hostWaited||hw;cliWaited=cliWaited||cw;back=hostWaited&&cliWaited&&!hw&&!cw;}
+    await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(-20,0,-40);p.vel.set(0,0,0);});
+    for(let k=0;k<6;k++){await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);});await c.waitForTimeout(150);}
+    const rc={hostWaited,cliWaited,back,hostSees:await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0)),states:[await h.evaluate(()=>G.Assault.state),await c.evaluate(()=>G.Assault.state)]};
+    ok(rc.back&&rc.hostSees===-20&&rc.states.join()==='play,play','LAN : pause puis reconnexion après coupure',rc);
+
     ok(errors.length===0,'aucune erreur JavaScript',errors.slice(0,5));
   }catch(e){ok(false,'exception',String(e&&e.stack||e));}
   await browser.close();server.close();

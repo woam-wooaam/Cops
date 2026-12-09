@@ -23,7 +23,7 @@ const caches={};
 let scene,city,fx,miniBg,reticle,pilots=[],turrets=[],outposts=[],hqs=[],units=[],bullets=[],mines=[];
 let role=null,myTeam=0,state='off',clock=0,points=[0,0];
 let nextUnitId=1,nextMineId=1,events=[],snapT=0,sendT=0,incomeT=0,incomeT2=0,spawnSeq=[0,0],respawnT=[0,0],alertT=[0,0],lastHp=100,lane=+G.store.get('cops_lane',1)||1;
-let offNet=[],winner=-1,lastSnapAt=0,peerId=null,hqHurtT=[-99,-99],outHurtT=[],powers=[],reticles=[],lanes=[lane,1];
+let offNet=[],winner=-1,lastSnapAt=0,peerId=null,sid=0,netWait=null,lastRx=0,hqHurtT=[-99,-99],outHurtT=[],powers=[],reticles=[],lanes=[lane,1];
 const cam2=new THREE.PerspectiveCamera(48,1,4,240),camT2=new THREE.Vector3();
 const isLocal=pl=>role==='local'||role==='solo'&&pl===pilots[0]||pl===pilots[myTeam]&&role!=='solo';
 const auth=()=>role!=='client';
@@ -1100,7 +1100,10 @@ function updateLifts(dt){
 function onMessage({from,msg}){
   if(state==='off')return;
   if(role==='host'){
+    // reconnexion de l'invité (même partie) : nouvel identifiant réseau, on reprend
+    if(msg.t==='rehello'){if(netWait&&msg.sid===sid){if(peerId!==null&&peerId!==from)G.Net.kick(peerId);peerId=from;if(G.lobbyRepeer)G.lobbyRepeer(from);G.Net.send({t:'resume'},from);netResume();}else G.Net.kick(from);return;}
     if(from!==peerId)return;
+    lastRx=clock;
     const p=pilots[1];
     if(msg.t==='p'){
       if(msg.s!==spawnSeq[1]||!p.alive)return;
@@ -1114,14 +1117,30 @@ function onMessage({from,msg}){
     else if(msg.t==='buy')buy(1,msg.u,msg.l);
     else if(msg.t==='upg')doUpgrade(1,String(msg.k));
   }else{
+    lastRx=clock;
+    if(msg.t==='resume'){netResume();return;}
+    if(netWait)return;
     if(msg.t==='s')applySnap(msg);
     else if(msg.t==='end'){winner=msg.w;state='end';showEnd();}
   }
 }
-function onPeerLeft(){
-  if(state==='off')return;
-  state='end';winner=-2;G.say('Adversaire déconnecté');showEnd();
+/* coupure LAN : pause + reconnexion (60 s) au lieu de terminer la partie.
+   Hôte : garde son serveur ouvert et attend l'invité. Invité : retente la connexion toutes les 2 s. */
+const NET_WAIT=60;
+function onPeerLeft(){netLost();}
+function netLost(){
+  if(state!=='play'||netWait)return;
+  netWait={t:0,retry:0.5};$('netWait').style.display='flex';G.say('Connexion perdue');
+  if(role==='client')G.Net.close();
 }
+function netTick(dt){
+  const w=netWait;w.t+=dt;const left=Math.max(0,Math.ceil(NET_WAIT-w.t));
+  $('netWaitTxt').textContent=(role==='host'?'En attente de l\'adversaire… ':'Reconnexion à l\'hôte… ')+left+' s';
+  if(role==='client'&&(w.retry-=dt)<=0){w.retry=2;if(G.Lobby&&G.Lobby.rejoin)G.Lobby.rejoin(sid);}
+  if(w.t>=NET_WAIT){netWait=null;$('netWait').style.display='none';state='end';winner=-2;G.say('Adversaire déconnecté');showEnd();}
+}
+function netResume(){if(!netWait)return;netWait=null;$('netWait').style.display='none';lastSnapAt=lastRx=clock;G.say('Reconnecté');}
+G.btn('btnNetQuit',()=>{$('netWait').style.display='none';netWait=null;leave();});
 function packSnap(){
   const ev=events;events=[];
   return {t:'s',pts:[Math.floor(points[0]),Math.floor(points[1])],q:queued,
@@ -1167,7 +1186,7 @@ function applySnap(m){
   }
 }
 function sendState(){
-  const p=pilots[myTeam];if(!p.alive)return;
+  const p=pilots[myTeam];if(!p.alive){G.Net.send({t:'hb'});return;} // signe de vie pendant la réapparition (détection de coupure côté hôte)
   G.Net.send({t:'p',x:r1(p.pos.x),z:r1(p.pos.z),vx:r1(p.vel.x),vz:r1(p.vel.z),a:r2(p.aimA),l:r2(p.legA),c:r2(p.carA),m:p.mode==='car'?1:0,f:p.fire?1:0,b:p.boostT>0?1:0,bi:p.boostId,s:spawnSeq[myTeam]});
 }
 
@@ -1313,7 +1332,7 @@ const Assault=G.Assault={
     UPG=true; // améliorations toujours activestabs=['units','units'];
     for(const t of[0,1])for(const k of Object.keys(BUP))setBaseUp(t,k,0);
     turrets.forEach(t=>{if(t.base)t.maxHp=200;else if(t.link!==undefined){t.maxHp=80;t.boost=false;}t.hp=t.maxHp;});
-    points=gdd()?[30,30]:[40,40];nextUnitId=1;nextMineId=1;events=[];snapT=sendT=incomeT=incomeT2=0;spawnSeq=[0,0];respawnT=[0,0];alertT=[0,0];clock=0;winner=-1;lastSnapAt=0;hqHurtT=[-99,-99];outHurtT=[];
+    points=gdd()?[30,30]:[40,40];nextUnitId=1;nextMineId=1;events=[];snapT=sendT=incomeT=incomeT2=0;spawnSeq=[0,0];respawnT=[0,0];alertT=[0,0];clock=0;winner=-1;lastSnapAt=0;lastRx=0;netWait=null;sid=(opts&&opts.sid)||0;$('netWait').style.display='none';hqHurtT=[-99,-99];outHurtT=[];
     pilots[0].reset(0,MAP.spawnZ,Math.PI);pilots[1].reset(0,-MAP.spawnZ,0);pilots[0].net=pilots[1].net=null;
     if(r==='solo')loads[1]={pri:['mg','flame','zap'][(Math.random()*3)|0],sec:['missile','mortar','torp'][(Math.random()*3)|0]};
     pilots.forEach((p,i)=>{const L=loads[i]||{pri:'mg',sec:'missile'};p.pri=L.pri;p.sec=L.sec;p.missMax=(G.SEC[p.sec]||G.SEC.missile).cd;p.ammoM=AMMO_M;p.ammoH=AMMO_H;p.refT=0;p.heatOn=false;});
@@ -1336,8 +1355,8 @@ const Assault=G.Assault={
     if(r==='solo'){setTimeout(()=>{if(state==='play')G.message(`CAPITAINE ORAGE · ${diff.name}`,2.5,TEAM[1].css);},2600);G.say('Capitaine Orage entre en scène.');}else G.say('Assaut de secteur. Bonne chance.');
   },
   setPeer(id){peerId=id;},
-  get debug(){return {fx,fireSecondary,up,setBaseUp,setOutLvl,setOutpost,city,merged:caches[MAP.id]&&caches[MAP.id].merged,stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
-  stop(){state='off';[$('upgInfo'),...SP.map(h=>h.upg)].forEach(el=>{el._h=null;el.style.display='none';});G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
+  get debug(){return {netLost,get netWait(){return netWait;},fx,fireSecondary,up,setBaseUp,setOutLvl,setOutpost,city,merged:caches[MAP.id]&&caches[MAP.id].merged,stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
+  stop(){state='off';netWait=null;$('netWait').style.display='none';[$('upgInfo'),...SP.map(h=>h.upg)].forEach(el=>{el._h=null;el.style.display='none';});G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
     $('ptsWrap').style.display='none';$('hud').classList.remove('split');document.body.classList.remove('split');$('splitHud').style.display='none';G.renderer.setScissorTest(false);},
   action(a,who){
     if(a==='pause'||(a==='hidden'&&(role==='solo'||role==='local'))){if(state==='play')G.pause(role==='solo'||role==='local',leave);return;}
@@ -1375,6 +1394,7 @@ const Assault=G.Assault={
     if(state==='off')return;
     clock+=dt;fx.update(dt);if(MAP.tick)MAP.tick(dt);
     if(state!=='play')return;
+    if(netWait){netTick(dt);return;} // partie en pause pendant la reconnexion
     const host=auth(),me=pilots[myTeam],other=pilots[1-myTeam];
     if(split()){
       for(const i of[0,1]){const p=pilots[i];if(p.alive)p.control(dt,G.readPlayer(i,i===1),i?hostWorld1:hostWorld0);}
@@ -1468,7 +1488,8 @@ const Assault=G.Assault={
         m=Math.max(m,near?Math.min(1,0.5+near*0.2):0.35);if(p.hp<p.maxHp*0.35)m=1;}
       if(alertT[myTeam]>9||clock-hqHurtT[myTeam]<6)m=Math.max(m,0.8);G.musicMood(m);}
     refreshBuy();G.musicTick();
-    if(!host&&clock-lastSnapAt>6&&lastSnapAt>0){onPeerLeft();}
+    if(role==='client'&&clock-lastSnapAt>4&&lastSnapAt>0)netLost(); // plus d'état reçu de l'hôte
+    if(role==='host'&&clock-lastRx>4)netLost();                       // plus de nouvelles de l'invité
   }
 };
 })();

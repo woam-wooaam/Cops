@@ -58,7 +58,7 @@ async function join(ip,port,name){
   err('');stopDiscovery();$('joinStatus').textContent='Connexion…';show('lanJoin');
   try{
     await G.Net.join(ip,port);
-    L.mode='client';L.hostName=name||ip;
+    L.mode='client';L.hostName=name||ip;L.ip=ip;L.port=port;
     G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO,load:G.loadout(0)});
     clearTimeout(L.joinTimer);L.joinTimer=setTimeout(()=>{if(L.mode==='client'&&!L.welcomed){fail('L\'hôte ne répond pas.');}},5000);
     L.welcomed=false;
@@ -82,11 +82,12 @@ G.Net.on('message',({from,msg})=>{
     else if(msg.t==='map'){L.map=msg.map;if(msg.upg!==undefined)L.upg=msg.upg;showJoin();}
     else if(msg.t==='full')fail('Ce salon est complet.');
     else if(msg.t==='bad')fail('Versions différentes : mettez les deux téléphones à jour.');
-    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName,null,msg.map,[null,G.loadout(0)],{upg:msg.upg!==false});}
+    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName,null,msg.map,[null,G.loadout(0)],{upg:msg.upg!==false,sid:msg.sid});}
   }
 });
 G.Net.on('peerLeft',ev=>{
   if(L.mode==='host'&&L.opp&&ev.id===L.opp.id){
+    if(G.Assault.state!=='off')return; // partie en cours : on garde l'adversaire pour sa reconnexion
     L.opp=null;
     if(G.Assault.state==='off')updateHost();
   }else if(L.mode==='client'&&G.Assault.state==='off'){fail('L\'hôte a fermé le salon.');}
@@ -95,11 +96,16 @@ G.btn('btnHost',()=>host());
 G.btn('btnJoinIp',()=>{const ip=$('joinIp').value.trim();if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){err('Adresse IP invalide (ex. 192.168.1.23).');return;}join(ip,PORT,ip);});
 G.btn('btnLaunch',()=>{
   if(!L.opp)return;
-  const m=hostMap();G.Net.send({t:'start',map:m,upg:hostUpg()},L.opp.id);G.Lobby.close();
-  G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name,null,m,[G.loadout(0),L.opp.load],{upg:hostUpg()});
+  const m=hostMap(),sid=1+(Math.random()*2e9|0);G.Net.send({t:'start',map:m,upg:hostUpg(),sid},L.opp.id);G.Lobby.close();
+  G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name,null,m,[G.loadout(0),L.opp.load],{upg:hostUpg(),sid});
 });
 G.btn('btnHostCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
 G.btn('btnJoinCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
 G.btn('btnLanBack',()=>{leaveLobby();G.Lobby.close();G.toMenu();});
 G.lobbyReset=()=>{L.mode=null;L.opp=null;};
+G.lobbyRepeer=id=>{if(L.opp)L.opp.id=id;};
+// reconnexion de l'invité à la même partie (appelée toutes les 2 s pendant l'attente)
+let rejoining=false;
+G.Lobby.rejoin=async sid=>{if(rejoining||!L.ip)return;rejoining=true;
+  try{try{await G.Net.close();}catch(e){}await G.Net.join(L.ip,L.port);L.mode='client';G.Net.send({t:'rehello',sid,v:G.Net.PROTO});}catch(e){}finally{rejoining=false;}};
 })();

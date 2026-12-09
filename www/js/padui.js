@@ -3,7 +3,7 @@
    La surbrillance n'apparaît qu'après une action à la manette ; un toucher d'écran la masque. */
 (function(){
 const $=G.$;
-const OVS=['endOv','pauseOv','lanOv','soloOv','splitOv','menu'];
+const OVS=['endOv','netWait','pauseOv','lanOv','soloOv','splitOv','menu'];
 const SEL='button,input,summary,.room,.mapb,.ldb';
 const BACK=['btnResume','btnSoloBack','btnSplitBack','btnJoinCancel','btnHostCancel','btnLanBack'];
 let cur=null,lastOv=null,mode=false,prev=[[],[]],held=null,repT=0;
