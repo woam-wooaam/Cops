@@ -1,0 +1,84 @@
+# Serveur relais Cops (jeu en ligne / 4G)
+
+En 4G, deux téléphones ne peuvent pas se joindre directement : ce petit serveur les met en relation et
+fait passer leurs messages. Il ne calcule rien du jeu (l'hôte fait tout, comme en LAN) et consomme très peu.
+
+Dans le jeu : menu **EN LIGNE** → adresse du serveur → **CONNEXION**. Ensuite, au choix :
+- **Joueurs connectés** : touche un joueur libre pour le **DÉFIER** ; il accepte ou refuse.
+- **Code de partie** : **CRÉER UN CODE** (4 lettres) et donne-le à ton ami, qui le tape puis **REJOINDRE**.
+
+## 1. Installer sur le Raspberry Pi
+
+Raspberry Pi OS (Bookworm) fournit Node.js 18, suffisant.
+
+```bash
+sudo apt update && sudo apt install -y nodejs npm git
+git clone https://github.com/woam-wooaam/Cops.git
+cd Cops/server
+npm install --omit=dev
+node relay.js            # test : « Cops relais à l'écoute sur le port 8787 »
+```
+
+Vérifie depuis un autre appareil du même wifi : `http://IP-DU-PI:8787/` affiche « Cops relais OK ».
+
+## 2. Démarrage automatique (systemd)
+
+```bash
+sudo tee /etc/systemd/system/cops-relais.service >/dev/null <<'EOF'
+[Unit]
+Description=Cops relais
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/Cops/server
+ExecStart=/usr/bin/node relay.js
+Restart=always
+Environment=PORT=8787
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl enable --now cops-relais
+journalctl -u cops-relais -f     # journal en direct
+```
+
+(Remplace `pi` et `/home/pi` par ton utilisateur si besoin.)
+
+## 3. Rendre le serveur accessible depuis Internet, en HTTPS
+
+L'application Android exige une connexion sécurisée (**wss://**). Deux méthodes :
+
+### A. Nom de domaine gratuit DuckDNS + Caddy (adresse fixe, recommandé)
+
+1. Crée un sous-domaine sur <https://www.duckdns.org> (ex. `cops-woam.duckdns.org`) et installe leur
+   script de mise à jour de l'IP (page « install » du site, section Raspberry Pi / cron).
+2. Sur ta box internet : redirige les ports **80** et **443** (TCP) vers l'IP locale du Pi.
+3. Installe Caddy, qui obtient et renouvelle seul le certificat HTTPS :
+
+   ```bash
+   sudo apt install -y caddy
+   sudo tee /etc/caddy/Caddyfile >/dev/null <<'EOF'
+   cops-woam.duckdns.org {
+       reverse_proxy localhost:8787
+   }
+   EOF
+   sudo systemctl reload caddy
+   ```
+
+4. Dans le jeu, adresse du serveur : `cops-woam.duckdns.org` (le jeu ajoute `wss://` tout seul).
+
+### B. Cloudflare Tunnel (aucune redirection de port)
+
+Pratique pour tester : `cloudflared tunnel --url http://localhost:8787` affiche une adresse
+`https://xxxx.trycloudflare.com` à taper dans le jeu. Cette adresse change à chaque redémarrage ;
+pour une adresse fixe, il faut un nom de domaine géré par Cloudflare (tunnel nommé).
+
+## Fonctionnement et limites
+
+- Une partie reste ouverte **90 s** sans joueur : en cas de coupure 4G, l'hôte et l'invité se reconnectent seuls
+  (le jeu se met en pause et reprend, jusqu'à 60 s).
+- Limites anti-abus : 500 joueurs, messages de 64 Ko max, 240 messages/s par joueur.
+- Port différent : `PORT=9000 node relay.js` (et adapter Caddy).
+- Le serveur ne stocke rien (pas de compte, pas de base de données) ; les pseudos ne sont visibles que des joueurs connectés.

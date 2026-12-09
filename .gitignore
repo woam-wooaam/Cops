@@ -6,3 +6,4 @@ www/build.json
 *.p12
 *.jks
 *.keystore
+server/node_modules/

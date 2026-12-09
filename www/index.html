@@ -33,6 +33,7 @@ body.gp .act[data-pad]::after{top:-4px;right:-4px;min-width:24px;height:24px;bor
 body.gp .spBuy .ln[data-pad]::after{top:-6px;right:-14px;min-width:16px;height:14px;font-size:8px;line-height:10px;padding:0 2px;border-width:1px}
 #perfHud{position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(2px + env(safe-area-inset-top));display:none;pointer-events:none;background:rgba(0,0,0,.65);color:#9fffa0;font:700 11px/1.3 monospace;padding:2px 8px;border-radius:6px;white-space:nowrap}
 body.perf #perfHud{display:block}
+#onPlayers .room b{flex:1}#onInvite .room{border-color:#ffd27a}#onErr{color:#ff8a8a;min-height:1.2em;font-size:13px}#onStatus{min-height:1.2em}
 </style>
 </head>
 <body>
@@ -303,6 +304,7 @@ html,body{letter-spacing:.3px}
     <button class="mode" id="btnMissions"><b>MISSIONS</b><span>Solo : détruis les 4 générateurs du gang puis la méga-unité Goliath.</span></button>
     <button class="mode solo" id="btnSolo"><b>ASSAUT SOLO</b><span>1 contre 1 face au robot Capitaine Orage.</span></button>
     <button class="mode lan" id="btnLan"><b>ASSAUT LAN</b><span>1 contre 1 en wifi contre un ami.</span></button>
+    <button class="mode lan" id="btnOnline"><b>EN LIGNE</b><span>1 contre 1 par internet (4G ou wifi).</span></button>
     <button class="mode duo" id="btnSplit"><b>À DEUX</b><span>1 contre 1 sur le même écran (tablette ou manettes).</span></button>
   </div>
   <details class="help"><summary>Commandes et règles</summary>
@@ -337,6 +339,15 @@ html,body{letter-spacing:.3px}
     <div class="maps" id="hostMaps"></div>
     <div id="hostStatus"></div>
     <div class="row"><button class="go off" id="btnLaunch">▶ LANCER LA PARTIE</button><button class="go alt" id="btnHostCancel">FERMER</button></div>
+  </div>
+  <div id="lanOnline" style="display:none">
+    <div class="row"><label for="srvUrl" class="note" style="margin:0">Serveur</label><input class="txt" id="srvUrl" placeholder="wss://mon-serveur.duckdns.org" autocomplete="off" spellcheck="false"><button class="go alt" id="btnSrv">CONNEXION</button></div>
+    <div class="note" id="onStatus"></div>
+    <div id="onInvite"></div>
+    <div class="note" style="margin-top:8px">Joueurs connectés</div>
+    <div id="onPlayers"></div>
+    <div id="onErr"></div>
+    <div class="row"><button class="go" id="btnOnCreate">CRÉER UN CODE</button><input class="txt" id="onCode" placeholder="CODE" maxlength="4" autocomplete="off" spellcheck="false" style="text-transform:uppercase;max-width:7em"><button class="go alt" id="btnOnJoin">REJOINDRE</button><button class="go alt" id="btnOnBack">◀ MENU</button></div>
   </div>
   <div id="lanJoin" style="display:none">
     <div class="note">Tu joues l'équipe <b style="color:#ff4a5a">ROUGE</b></div>

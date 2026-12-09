@@ -32,7 +32,7 @@ G.toMenu=function(){
   if(G.Updater)G.Updater.check();
 };
 G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
-G.btn('btnLan',()=>G.Lobby.open());
+G.btn('btnLan',()=>G.Lobby.open());G.btn('btnOnline',()=>G.Lobby.openOnline());
 $('optGfx').textContent='GRAPHISMES : '+(G.hi?'DÉTAILLÉS':'SIMPLES');$('optGfx').classList.toggle('on',G.hi);
 $('optGfx').addEventListener('click',()=>{G.store.set('cops_gfx',G.hi?'lo':'hi');location.reload();});
 // compteur de performances (diagnostic) : i/s, temps CPU, résolution de rendu, appels de dessin

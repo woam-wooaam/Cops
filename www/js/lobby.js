@@ -8,12 +8,13 @@ const pseudo=$('pseudo');
 pseudo.value=G.store.get('cops_name','')||('Pilote-'+Math.floor(100+Math.random()*900));
 pseudo.addEventListener('change',()=>{pseudo.value=pseudo.value.trim().slice(0,16)||'Pilote';G.store.set('cops_name',pseudo.value);});
 const myName=()=>(pseudo.value.trim().slice(0,16)||'Pilote');
-function show(id){['lanHome','lanHost','lanJoin'].forEach(s=>$(s).style.display=s===id?'block':'none');}
+function show(id){['lanHome','lanHost','lanJoin','lanOnline'].forEach(s=>$(s).style.display=s===id?'block':'none');}
 function err(t){$('lanErr').textContent=t||'';}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 G.Lobby={
   open(){
+    G.Net.useLan();title('ASSAUT LAN');
     $('menu').style.display='none';$('lanOv').style.display='flex';show('lanHome');err('');
     $('lanMode').textContent=G.Net.isNative?'Les deux téléphones doivent être sur le même wifi (ou l\'un en point d\'accès).':'Mode test navigateur : ouvre ce jeu dans un deuxième onglet pour jouer contre toi-même.';
     startDiscovery();
@@ -65,7 +66,7 @@ async function join(ip,port,name){
   }catch(e){fail(e.message||String(e));}
 }
 function showJoin(){$('joinStatus').innerHTML=`Connecté au salon de <b>${esc(L.hostName)}</b>.<br>Carte : <b>${esc(mapName(L.map))}</b> · améliorations : <b>${L.upg===false?'non':'oui'}</b><br>En attente du lancement…`;}
-function fail(msg){L.mode=null;G.Net.close();show('lanHome');err(msg);startDiscovery();}
+function fail(msg){L.mode=null;G.Net.close();goHome();if(online())onErr(msg);else err(msg);}
 function leaveLobby(){L.mode=null;L.opp=null;G.Net.close();}
 
 G.Net.on('peerJoined',ev=>{});
@@ -99,11 +100,61 @@ G.btn('btnLaunch',()=>{
   const m=hostMap(),sid=1+(Math.random()*2e9|0);G.Net.send({t:'start',map:m,upg:hostUpg(),sid},L.opp.id);G.Lobby.close();
   G.Assault.setPeer(L.opp.id);G.Assault.start('host',myName(),L.opp.name,null,m,[G.loadout(0),L.opp.load],{upg:hostUpg(),sid});
 });
-G.btn('btnHostCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
-G.btn('btnJoinCancel',()=>{leaveLobby();show('lanHome');startDiscovery();});
+G.btn('btnHostCancel',()=>{leaveLobby();goHome();});
+G.btn('btnJoinCancel',()=>{leaveLobby();goHome();});
 G.btn('btnLanBack',()=>{leaveLobby();G.Lobby.close();G.toMenu();});
 G.lobbyReset=()=>{L.mode=null;L.opp=null;};
 G.lobbyRepeer=id=>{if(L.opp)L.opp.id=id;};
+
+/* ---------- EN LIGNE (serveur relais) : joueurs connectés + défi, ou code de partie ---------- */
+const online=()=>G.Net.mode==='online';
+function title(t){const h=$('lanOv').querySelector('.h2');if(h)h.textContent=t;}
+function goHome(){if(online())show('lanOnline');else{show('lanHome');startDiscovery();}}
+function onErr(t){$('onErr').textContent=t||'';}
+function onStatus(t){$('onStatus').textContent=t||'';}
+const normUrl=u=>{u=u.trim();if(!u)return '';if(/^https?:\/\//i.test(u))u=u.replace(/^http/i,'ws');if(!/^wss?:\/\//i.test(u))u='wss://'+u;return u;};
+G.Lobby.openOnline=function(){
+  G.Net.useOnline();title('ASSAUT EN LIGNE');stopDiscovery();
+  $('menu').style.display='none';$('lanOv').style.display='flex';show('lanOnline');onErr('');$('onInvite').innerHTML='';
+  $('lanMode').textContent='Par internet (4G ou wifi), via ton serveur relais.';
+  $('srvUrl').value=G.store.get('cops_server','');$('onPlayers').innerHTML='';$('hostIp').textContent='';
+  if($('srvUrl').value)connectSrv();else onStatus('Entre l\'adresse de ton serveur, puis CONNEXION.');
+};
+function connectSrv(){
+  const url=normUrl($('srvUrl').value);if(!url){onErr('Adresse du serveur manquante.');return;}
+  $('srvUrl').value=url;G.store.set('cops_server',url);onErr('');onStatus('Connexion au serveur…');
+  G.Net.online.connect(url,myName()).then(()=>onStatus(`Connecté en tant que ${myName()}.`)).catch(e=>{onStatus('');onErr(e.message||String(e));});
+}
+G.btn('btnSrv',()=>{G.Net.online.disconnect();connectSrv();});
+G.btn('btnOnBack',()=>{leaveLobby();G.Net.online.disconnect();G.Net.useLan();G.Lobby.close();G.toMenu();});
+G.btn('btnOnCreate',()=>{onErr('');G.Net.host(myName()).catch(e=>onErr(e.message||String(e)));});
+G.btn('btnOnJoin',()=>{const c=$('onCode').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){onErr('Le code fait 4 lettres.');return;}onErr('');G.Net.join('online',c).catch(e=>onErr(e.message||String(e)));});
+G.Net.on('status',st=>{if(!online()||$('lanOv').style.display==='none')return;
+  if(st.err)onErr(st.err);else if(st.ok)onStatus(`Connecté en tant que ${myName()}.`);else onStatus('Serveur injoignable — nouvelle tentative…');});
+G.Net.on('lobby',({you,players})=>{
+  const list=players.filter(p=>p.id!==you),el=$('onPlayers');
+  if(!list.length){el.innerHTML='<div class="empty">Personne d\'autre en ligne pour l\'instant.</div>';return;}
+  el.innerHTML=list.map(p=>{const bad=p.v&&p.v!==G.Net.PROTO;
+    return `<button class="room${p.busy||bad?' off':''}" data-id="${p.id}" data-n="${esc(p.name)}"><b>${esc(p.name)}</b><span>${bad?'version différente':p.busy?'en partie':'DÉFIER'}</span></button>`;}).join('');
+  el.querySelectorAll('.room:not(.off)').forEach(b=>b.addEventListener('click',()=>{G.Net.online.invite(+b.dataset.id);onErr('');onStatus(`Défi envoyé à ${b.dataset.n}… en attente de sa réponse.`);}));
+});
+G.Net.on('invite',inv=>{
+  const box=$('onInvite');box.innerHTML=`<div class="room"><b>${esc(inv.name)} te défie !</b><span><button class="go" id="onYes">ACCEPTER</button> <button class="go alt" id="onNo">REFUSER</button></span></div>`;G.sfx.capture();
+  G.btn('onYes',()=>{box.innerHTML='';G.Net.online.answer(inv.id,true);});G.btn('onNo',()=>{box.innerHTML='';G.Net.online.answer(inv.id,false);});
+});
+G.Net.on('cancelled',()=>{$('onInvite').innerHTML='';});
+G.Net.on('declined',d=>{onStatus('');onErr(`${d.name} a refusé le défi.`);});
+G.Net.on('room',r=>{
+  if(G.Assault.state!=='off')return; // reconnexion pendant une partie : gérée par le jeu
+  if(r.role==='host'){
+    L.mode='host';L.opp=null;show('lanHost');$('hostName').textContent=myName();
+    $('hostIp').innerHTML=`Code de la partie : <b style="font-size:1.4em;letter-spacing:.15em">${esc(r.code)}</b>`;updateHost();
+  }else{
+    L.mode='client';L.hostName=r.peer||'Hôte';L.ip='online';L.port=r.code;L.welcomed=false;show('lanJoin');$('joinStatus').textContent='Connexion…';
+    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO,load:G.loadout(0)});
+    clearTimeout(L.joinTimer);L.joinTimer=setTimeout(()=>{if(L.mode==='client'&&!L.welcomed)fail('L\'hôte ne répond pas.');},6000);
+  }
+});
 // reconnexion de l'invité à la même partie (appelée toutes les 2 s pendant l'attente)
 let rejoining=false;
 G.Lobby.rejoin=async sid=>{if(rejoining||!L.ip)return;rejoining=true;

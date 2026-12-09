@@ -11,7 +11,8 @@ Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` 
 - `www/js/assault.js` : mode Assaut (solo / écran partagé / LAN), `G.Assault.debug` pour les tests
 - `www/js/missions.js` : mode Missions · `maps.js` : cartes (secteur, port, collines)
 - `www/js/main.js` : menu + boucle `frame()` · `padui.js` : navigation manette
-- `www/js/net.js` + `lobby.js` : LAN (plugin natif `LanPlugin.java`, BroadcastChannel en navigateur)
+- `www/js/net.js` + `lobby.js` : LAN (plugin natif `LanPlugin.java`, BroadcastChannel en navigateur) et EN LIGNE (WebSocket vers `server/relay.js`, même interface G.Net ; `G.Net.useOnline()/useLan()`)
+- `server/relay.js` : serveur relais Node (Raspberry Pi) : présence + défi, codes de partie, relais, reconnexion ; guide `server/README.md`
 - `www/js/updater.js` + `UpdaterPlugin.java` : mise à jour via GitHub Releases
 
 ## Lire efficacement
@@ -19,7 +20,7 @@ Lignes très longues (code compacté) : `grep -n` ciblé puis `sed -n A,Bp`, jam
 
 ## Tests
 ```
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --prefix /tmp/pw --no-save playwright@1.49.1
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --prefix /tmp/pw --no-save playwright@1.49.1 ws@8
 NODE_PATH=/tmp/pw/node_modules CHROME_PATH=/usr/bin/google-chrome node tests/smoke.cjs
 ```
 

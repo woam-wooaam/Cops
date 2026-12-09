@@ -125,6 +125,49 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const rc={hostWaited,cliWaited,back,hostSees:await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0)),states:[await h.evaluate(()=>G.Assault.state),await c.evaluate(()=>G.Assault.state)]};
     ok(rc.back&&rc.hostSees===-20&&rc.states.join()==='play,play','LAN : pause puis reconnexion après coupure',rc);
 
+    // EN LIGNE : vrai serveur relais (server/relay.js) + deux onglets — défi, partie, synchro, coupure/reprise, code
+    {const {spawn}=require('child_process');const RP=18000+Math.floor(Math.random()*2000);
+     const relay=spawn(process.execPath,[path.join(__dirname,'..','server','relay.js')],{env:Object.assign({},process.env,{PORT:String(RP)}),stdio:'ignore'});
+     let stage='0';try{
+      await new Promise(r=>setTimeout(r,800));
+      for(const q of[h,c])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.lobbyReset&&G.lobbyReset();G.closeOverlays&&G.closeOverlays();});
+      await h.evaluate(()=>{document.getElementById('pseudo').value='Hote';});await c.evaluate(()=>{document.getElementById('pseudo').value='Invite';});
+      for(const q of[h,c])await q.evaluate(rp=>{G.store.set('cops_server','ws://127.0.0.1:'+rp);G.Lobby.openOnline();},RP);
+      stage='1';await h.waitForFunction(()=>[...document.querySelectorAll('#onPlayers .room:not(.off)')].some(b=>b.textContent.includes('Invite')),null,{timeout:8000});
+      await h.evaluate(()=>[...document.querySelectorAll('#onPlayers .room:not(.off)')].find(b=>b.textContent.includes('Invite')).click());
+      stage='2';await c.waitForSelector('#onYes',{timeout:8000});await c.evaluate(()=>document.getElementById('onYes').dispatchEvent(new Event('pointerdown')));
+      stage='3';await h.waitForFunction(()=>!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:8000});
+      await h.evaluate(()=>G.store.set('cops_map_lan','secteur'));
+      await h.evaluate(()=>document.getElementById('btnLaunch').dispatchEvent(new Event('pointerdown')));
+      stage='4';await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:8000});
+      await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(15,0,-30);p.vel.set(0,0,0);});
+      for(let k=0;k<8;k++){stage='5';await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);});await c.waitForTimeout(150);}
+      const sees1=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
+      // coupure de l'invité -> pause des deux côtés -> reconnexion via le serveur
+      await c.evaluate(()=>G.Assault.debug.netLost());
+      let hw1=false,cw1=false,back=false;
+      for(let k=0;k<60&&!back;k++){const hw=await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);return !!G.Assault.debug.netWait;});
+        stage='6';await c.waitForTimeout(150);const cw=await c.evaluate(()=>!!G.Assault.debug.netWait);hw1=hw1||hw;cw1=cw1||cw;back=hw1&&cw1&&!hw&&!cw;}
+      await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(-25,0,-30);p.vel.set(0,0,0);});
+      for(let k=0;k<8;k++){stage='7';await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);});await c.waitForTimeout(150);}
+      const sees2=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
+      ok(sees1===15&&back&&sees2===-25,'EN LIGNE : défi accepté, partie synchronisée, reprise après coupure',{sees1,hw1,cw1,back,sees2});
+      // partie par code
+      for(const q of[h,c])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.lobbyReset&&G.lobbyReset();G.Lobby.openOnline();});
+      stage='8';await h.waitForFunction(()=>G.Net.online.connected(),null,{timeout:8000});
+      await h.evaluate(()=>{document.getElementById('hostIp').textContent='';document.getElementById('btnOnCreate').dispatchEvent(new Event('pointerdown'));});
+      stage='9';const code=await h.waitForFunction(()=>{const m=document.getElementById('hostIp').textContent.match(/[A-Z]{4}/);return m&&m[0];},null,{timeout:8000}).then(x=>x.jsonValue());
+      stage='10';await c.waitForFunction(()=>G.Net.online.connected(),null,{timeout:8000});
+      await c.evaluate(cd=>{document.getElementById('onCode').value=cd;document.getElementById('btnOnJoin').dispatchEvent(new Event('pointerdown'));},code);
+      stage='11';await h.waitForFunction(()=>!document.getElementById('btnLaunch').classList.contains('off'),null,{timeout:8000});
+      await h.evaluate(()=>document.getElementById('btnLaunch').dispatchEvent(new Event('pointerdown')));
+      stage='12';await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:8000});
+      ok(true,'EN LIGNE : partie par code ('+code+')');
+      for(const q of[h,c])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.Net.online.disconnect();G.Net.useLan();});
+     }catch(e){const dump=q=>q.evaluate(()=>({mode:G.Net.mode,conn:G.Net.online.connected(),scr:['lanHome','lanHost','lanJoin','lanOnline'].filter(i=>document.getElementById(i).style.display==='block').join(),hostIp:document.getElementById('hostIp').textContent,hs:document.getElementById('hostStatus').textContent,js:document.getElementById('joinStatus').textContent,err:document.getElementById('onErr').textContent,st:G.Assault.state})).catch(x=>String(x));
+       ok(false,'EN LIGNE (étape '+stage+')',{e:String(e&&e.message||e),h:await dump(h),c:await dump(c)});}
+     finally{relay.kill();}}
+
     ok(errors.length===0,'aucune erreur JavaScript',errors.slice(0,5));
   }catch(e){ok(false,'exception',String(e&&e.stack||e));}
   await browser.close();server.close();

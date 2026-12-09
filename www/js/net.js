@@ -4,16 +4,18 @@
 (function(){
 const PROTO=7;
 const isNative=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
-const handlers={message:[],peerJoined:[],peerLeft:[]};
+const handlers={message:[],peerJoined:[],peerLeft:[],lobby:[],invite:[],declined:[],cancelled:[],room:[],status:[]};
 function emit(type,arg){for(const fn of handlers[type])try{fn(arg);}catch(e){console.error(e);}}
 
+// chaque transport n'émet que s'il est actif (évite qu'un reste de session LAN perturbe le mode en ligne, et inversement)
+const emitL=(t,a)=>{if(!G.Net||G.Net.mode==='lan')emit(t,a);};
 let impl;
 if(isNative){
   const Lan=Capacitor.registerPlugin('Lan');
   let roomCb=null;
-  Lan.addListener('message',ev=>{let obj;try{obj=JSON.parse(ev.data);}catch(e){return;}emit('message',{from:ev.from,msg:obj});});
-  Lan.addListener('peerJoined',ev=>emit('peerJoined',ev));
-  Lan.addListener('peerLeft',ev=>emit('peerLeft',ev));
+  Lan.addListener('message',ev=>{let obj;try{obj=JSON.parse(ev.data);}catch(e){return;}emitL('message',{from:ev.from,msg:obj});});
+  Lan.addListener('peerJoined',ev=>emitL('peerJoined',ev));
+  Lan.addListener('peerLeft',ev=>emitL('peerLeft',ev));
   Lan.addListener('room',ev=>{if(roomCb)roomCb(ev);});
   impl={
     host:name=>Lan.host({name,protocol:PROTO}),
@@ -32,14 +34,14 @@ if(isNative){
   if(ch)ch.onmessage=e=>{
     const m=e.data;
     if(m.k==='ann'&&roomCb)roomCb({name:m.name,ip:'onglet',port:m.from,n:m.n,v:m.v});
-    else if(m.k==='join'&&hosting&&m.to===me){const id=nextId++;peers.set(m.from,id);ch.postMessage({k:'ack',to:m.from,from:me});emit('peerJoined',{id,ip:'onglet'});}
+    else if(m.k==='join'&&hosting&&m.to===me){const id=nextId++;peers.set(m.from,id);ch.postMessage({k:'ack',to:m.from,from:me});emitL('peerJoined',{id,ip:'onglet'});}
     else if(m.k==='ack'&&m.to===me&&joinWait){hostId=m.from;joinWait.ok();joinWait=null;}
     else if(m.k==='msg'&&m.to===me){
       let from=hosting?peers.get(m.from):0;if(from===undefined)return;
-      let obj;try{obj=JSON.parse(m.data);}catch(err){return;}emit('message',{from,msg:obj});}
+      let obj;try{obj=JSON.parse(m.data);}catch(err){return;}emitL('message',{from,msg:obj});}
     else if(m.k==='bye'&&m.to===me){
-      if(hosting){const id=peers.get(m.from);if(id!==undefined){peers.delete(m.from);emit('peerLeft',{id});}}
-      else if(m.from===hostId){hostId=null;emit('peerLeft',{id:0});}}
+      if(hosting){const id=peers.get(m.from);if(id!==undefined){peers.delete(m.from);emitL('peerLeft',{id});}}
+      else if(m.from===hostId){hostId=null;emitL('peerLeft',{id:0});}}
   };
   const idOf=n=>{for(const[k,v]of peers)if(v===n)return k;return null;};
   impl={
@@ -60,8 +62,66 @@ if(isNative){
   addEventListener('pagehide',()=>impl.close());
 }
 
+/* ---------- en ligne : serveur relais (WebSocket), même interface que le LAN ----------
+   join(ip,port) : port = code de la partie. L'hôte se reconnecte seul après une coupure (clé de partie). */
+const lanImpl=impl;
+const emitO=(t,a)=>{if(G.Net&&G.Net.mode==='online')emit(t,a);};
+function makeOnline(){
+  let ws=null,url='',name='',room=null,role=null,key=null,peer=null,wantOpen=false,retryT=null,ready=null,pend=null,myId=null;
+  const send=o=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true;}return false;};
+  let readyOk=null;
+  const waitReady=()=>{if(myId!==null)return Promise.resolve();if(ready)return ready;
+    ready=new Promise((ok,ko)=>{const t=setTimeout(()=>{ready=null;readyOk=null;ko(new Error('Serveur injoignable'));},6000);readyOk=()=>{clearTimeout(t);ready=null;readyOk=null;ok();};});
+    open();return ready;};
+  function open(){
+    if(ws&&ws.readyState<=1)return;clearTimeout(retryT);
+    try{ws=new WebSocket(url);}catch(e){emitO('status',{ok:false,err:'Adresse du serveur invalide'});return;}
+    ws.onopen=()=>{send({t:'hi',name,v:PROTO});if(room&&role==='host')send({t:'rehost',code:room,key});};
+    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(err){return;}handle(m);};
+    ws.onclose=()=>{const had=myId!==null;ws=null;myId=null;ready=null;
+      if(had)emitO('status',{ok:false});
+      if(room){if(role==='host'&&peer!==null)emitO('peerLeft',{id:peer});else if(role==='client')emitO('peerLeft',{id:0});}
+      if(wantOpen)retryT=setTimeout(open,2000);};
+  }
+  function handle(m){
+    if(m.t==='you'){myId=m.id;emitO('status',{ok:true,id:m.id});if(readyOk)readyOk();}
+    else if(m.t==='list')emitO('lobby',{you:m.you,players:m.players});
+    else if(m.t==='invite')emitO('invite',{id:m.from,name:m.name,v:m.v});
+    else if(m.t==='declined')emitO('declined',{name:m.name});
+    else if(m.t==='cancelled')emitO('cancelled',{id:m.from});
+    else if(m.t==='room'){room=m.code;role=m.role;if(m.key)key=m.key;emitO('room',{code:m.code,role:m.role,peer:m.peer,back:!!m.back});if(pend){pend.ok({ip:'en ligne',port:m.code,code:m.code});pend=null;}}
+    else if(m.t==='peer'){peer=m.id;emitO('peerJoined',{id:m.id,ip:'en ligne',name:m.name});}
+    else if(m.t==='gone'){if(m.code&&m.code!==room)return; // concerne une ancienne partie
+      if(role==='host'){if(m.id===peer)peer=null;emitO('peerLeft',{id:m.id});}else{emitO('peerLeft',{id:0});}}
+    else if(m.t==='msg'){let obj;try{obj=JSON.parse(m.d);}catch(e){return;}emitO('message',{from:role==='host'?m.from:0,msg:obj});}
+    else if(m.t==='err'){if(pend){pend.ko(new Error(m.msg));pend=null;}emitO('status',{ok:!!ws,err:m.msg});}
+  }
+  const request=obj=>waitReady().then(()=>new Promise((ok,ko)=>{pend={ok,ko};send(obj);setTimeout(()=>{if(pend){pend=null;ko(new Error('Pas de réponse du serveur'));}},6000);}));
+  return {
+    connect(u,n){url=u;name=n;wantOpen=true;return waitReady();},
+    disconnect(){wantOpen=false;room=null;role=null;clearTimeout(retryT);if(ws)ws.close();ws=null;},
+    connected:()=>myId!==null,
+    setName(n){name=n;send({t:'name',name:n});},
+    invite:id=>send({t:'invite',to:id}),
+    answer:(id,ok)=>send({t:'answer',to:id,ok}),
+    cancel:id=>send({t:'cancel',to:id}),
+    // interface commune avec le LAN
+    host:()=>request({t:'create'}),
+    discover:async()=>{},stopDiscover:async()=>{},
+    join:(ip,code)=>request({t:'join',code:String(code)}),
+    sendRaw:(data,to)=>{send(to===undefined?{t:'msg',d:data}:{t:'msg',d:data,to});},
+    kick:id=>send({t:'kick',id}),
+    close:async()=>{if(room)send({t:'leave'});room=null;role=null;peer=null;},
+    info:async()=>({ip:'en ligne',hosting:role==='host',code:room})
+  };
+}
+const online=makeOnline();
+
 G.Net={
-  PROTO,isNative,
+  PROTO,isNative,online,
+  get mode(){return impl===online?'online':'lan';},
+  useOnline(){impl=online;},
+  useLan(){impl=lanImpl;},
   on(type,fn){handlers[type].push(fn);return()=>{const a=handlers[type],i=a.indexOf(fn);if(i>=0)a.splice(i,1);};},
   host:name=>impl.host(name),
   discover:cb=>impl.discover(cb),

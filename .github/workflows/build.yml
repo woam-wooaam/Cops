@@ -30,12 +30,12 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/pw
-          key: pw-1.49.1
+          key: pw-1.49.1-ws8
 
       - name: Navigateur de test
         run: |
-          [ -d "$RUNNER_TEMP/pw/node_modules/playwright" ] || \
-            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.49.1
+          [ -d "$RUNNER_TEMP/pw/node_modules/ws" ] || \
+            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.49.1 ws@8
 
       - name: Tests du jeu (solo sur chaque carte, relief, file de sortie, écran partagé, Missions, LAN)
         env:

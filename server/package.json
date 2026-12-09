@@ -1,0 +1,16 @@
+{
+  "name": "cops-relais",
+  "version": "1.0.0",
+  "description": "Serveur relais pour jouer à Cops en ligne (réseau mobile)",
+  "main": "relay.js",
+  "private": true,
+  "scripts": {
+    "start": "node relay.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
