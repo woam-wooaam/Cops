@@ -1488,8 +1488,8 @@ const Assault=G.Assault={
         m=Math.max(m,near?Math.min(1,0.5+near*0.2):0.35);if(p.hp<p.maxHp*0.35)m=1;}
       if(alertT[myTeam]>9||clock-hqHurtT[myTeam]<6)m=Math.max(m,0.8);G.musicMood(m);}
     refreshBuy();G.musicTick();
-    if(role==='client'&&clock-lastSnapAt>4&&lastSnapAt>0)netLost(); // plus d'état reçu de l'hôte
-    if(role==='host'&&clock-lastRx>4)netLost();                       // plus de nouvelles de l'invité
+    if(role==='client'&&clock-lastSnapAt>6&&lastSnapAt>0)netLost(); // plus d'état reçu de l'hôte (6 s : tolère les ralentissements)
+    if(role==='host'&&clock-lastRx>6)netLost();                       // plus de nouvelles de l'invité
   }
 };
 })();

@@ -109,7 +109,7 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     await c.evaluate(()=>{const p=G.Assault.debug.pilots[1];p.pos.set(32,0,-65);p.vel.set(0,0,0);});
     // onglet hôte en arrière-plan (images ralenties par le navigateur) : on fait avancer sa simulation à la main
     let hl=null;
-    for(let k=0;k<80;k++){hl=await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);const L=G.Assault.debug.city.lifts[0];return [+L.h.toFixed(1),L.target];});
+    for(let k=0;k<80;k++){hl=await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);const L=G.Assault.debug.city.lifts[0];return [+L.h.toFixed(1),L.target,!!G.Assault.debug.netWait];});
       await c.waitForTimeout(150);if(await c.evaluate(()=>(G.Assault.debug.pilots[1].gy||0)>2))break;}
     const lan=await c.evaluate(()=>({map:G.Assault.map.id,state:G.Assault.state,gy:+(G.Assault.debug.pilots[1].gy||0).toFixed(1),z:+G.Assault.debug.pilots[1].pos.z.toFixed(1)}));
     const hostSees=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
