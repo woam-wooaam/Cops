@@ -346,7 +346,7 @@ html,body{letter-spacing:.3px}
       <button class="mode net" id="btnOnline"><b>EN LIGNE</b><span>Par internet, 4G ou wifi.</span></button>
     </div></div>
   </div>
-  <div class="foot"><button class="opt" id="btnTuto">🎓 DIDACTICIEL</button><button class="opt" id="btnGuide">📖 COMMANDES ET RÈGLES</button><button class="opt" id="btnShare">📲 PARTAGER</button><button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button></div>
+  <div class="foot"><button class="opt" id="btnName"></button><button class="opt" id="btnTuto">🎓 DIDACTICIEL</button><button class="opt" id="btnGuide">📖 COMMANDES ET RÈGLES</button><button class="opt" id="btnShare">📲 PARTAGER</button><button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button></div>
   <div class="hi" id="hiTxt"></div>
   <div class="ver" id="verTxt"></div>
 </div></div>
@@ -469,6 +469,12 @@ html,body{letter-spacing:.3px}
     </div>
   </section>
   </div>
+</div></div>
+<div class="ov" id="nameOv" style="display:none"><div class="panel" style="max-width:420px">
+  <div class="h2">TON PSEUDO</div>
+  <div class="note">Affiché en LAN, en ligne et à la fin des parties (16 caractères max).</div>
+  <div class="row"><input class="txt" id="nameIn" maxlength="16" autocomplete="off" style="font-size:18px;text-align:center;width:min(260px,70vw)"></div>
+  <div class="row"><button class="go" id="btnNameOk">VALIDER</button><button class="go alt" id="btnNameBack">◀ ANNULER</button></div>
 </div></div>
 <div class="ov" id="shareOv" style="display:none"><div class="panel">
   <div class="h2">PARTAGER LE JEU</div>

@@ -33,7 +33,7 @@ G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('shareOv').style.display='none';$('guideOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';fitMenu();
+  $('lanOv').style.display='none';$('shareOv').style.display='none';$('guideOv').style.display='none';$('nameOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';fitMenu();
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };
@@ -44,6 +44,12 @@ document.querySelectorAll('#gdTabs .gdTab').forEach(b=>b.addEventListener('click
 G.guideTab=d=>{const L=[...document.querySelectorAll('#gdTabs .gdTab')],i=L.findIndex(b=>b.classList.contains('sel'));gdTab(L[(i+d+L.length)%L.length].dataset.t);};
 G.btn('btnGuide',()=>{$('menu').style.display='none';$('guideOv').style.display='flex';gdTab('cmd');});
 G.btn('btnGuideBack',()=>{$('guideOv').style.display='none';G.toMenu();});
+// pseudo
+const nameOk=()=>{G.setName($('nameIn').value);$('nameIn').blur();$('nameOv').style.display='none';G.toMenu();};
+G.btn('btnName',()=>{$('menu').style.display='none';$('nameOv').style.display='flex';$('nameIn').value=G.store.get('cops_name','Pilote');setTimeout(()=>{try{$('nameIn').focus();$('nameIn').select();}catch(e){}},60);});
+G.btn('btnNameOk',nameOk);
+G.btn('btnNameBack',()=>{$('nameIn').blur();$('nameOv').style.display='none';G.toMenu();});
+$('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();nameOk();}});
 const APK_URL='https://github.com/woam-wooaam/Cops/releases/latest/download/cops.apk';
 G.btn('btnShare',()=>{$('menu').style.display='none';$('shareOv').style.display='flex';$('shareUrl').textContent=APK_URL;});
 G.btn('btnShareBack',()=>{$('shareOv').style.display='none';G.toMenu();});

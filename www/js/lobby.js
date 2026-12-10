@@ -5,8 +5,13 @@ const {$}=G;
 const PORT=47800;
 const L={mode:null,opp:null,hostName:'',rooms:new Map(),listT:null,joinTimer:null};
 const pseudo=$('pseudo');
-pseudo.value=G.store.get('cops_name','')||('Pilote-'+Math.floor(100+Math.random()*900));
-pseudo.addEventListener('change',()=>{pseudo.value=pseudo.value.trim().slice(0,16)||'Pilote';G.store.set('cops_name',pseudo.value);});
+if(!G.store.get('cops_name',''))G.store.set('cops_name','Pilote-'+Math.floor(100+Math.random()*900));
+pseudo.value=G.store.get('cops_name','Pilote');
+/* pseudo : modifiable depuis le menu principal (bouton 👤) ou l'écran LAN ; prévient le serveur en ligne */
+G.setName=n=>{n=String(n||'').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,16)||'Pilote';G.store.set('cops_name',n);pseudo.value=n;
+  const b=$('btnName');if(b)b.textContent='👤 '+n;try{if(G.Net.online.connected())G.Net.online.setName(n);}catch(e){}return n;};
+pseudo.addEventListener('change',()=>G.setName(pseudo.value));
+G.setName(pseudo.value);
 const myName=()=>(pseudo.value.trim().slice(0,16)||'Pilote');
 function show(id){['lanHome','lanHost','lanJoin','lanOnline'].forEach(s=>$(s).style.display=s===id?'block':'none');}
 function err(t){$('lanErr').textContent=t||'';}

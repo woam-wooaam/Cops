@@ -144,6 +144,10 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const svEnd=await pg.evaluate(()=>{const r={state:G.Assault.state,title:G.$('endTitle').textContent};G.Assault.stop();G.toMenu();return r;});
     ok(sv.flip===false&&sv.w1===1&&sv.gang>=1&&sv.lives===3&&sv.back&&sv.w2===2&&svEnd.state==='end'&&svEnd.title==='FIN DE LA SURVIE','Survie à deux (gang, vies, retour, vagues, fin)',{sv,svEnd});
 
+    await pg.click('#btnName');await pg.fill('#nameIn','Max<Orage>');await pg.click('#btnNameOk');
+    const nm=await pg.evaluate(()=>({s:G.store.get('cops_name'),b:G.$('btnName').textContent,l:G.$('pseudo').value,menu:G.$('menu').style.display}));
+    ok(nm.s==='MaxOrage'&&nm.b==='👤 MaxOrage'&&nm.l==='MaxOrage'&&nm.menu==='flex','pseudo modifiable depuis le menu',nm);
+
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
       const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
