@@ -154,7 +154,7 @@ body.split #btnPause{right:auto;left:calc(50% - 48px);top:auto;bottom:calc(8px +
 .duoGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media (max-width:700px){.duoGrid{grid-template-columns:1fr}.ldK{width:auto}}
 .logo{font-family:'Lilita One',sans-serif;font-weight:900;font-size:clamp(34px,8vw,64px);line-height:1;color:#fff;letter-spacing:2px;text-shadow:0 0 8px #2a8cff,0 0 24px #2a8cff,4px 4px 0 #ff2bd6}
 .sub{font-family:'Lilita One',sans-serif;font-size:clamp(12px,2.4vw,15px);color:#ffe060;margin:8px 0 14px;text-shadow:0 0 6px #ff8a00}
-.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 auto 12px;max-width:760px}
+.modes{display:grid;grid-template-columns:2fr 3fr;gap:16px;margin:0 auto 8px;max-width:900px}.gc{display:grid;gap:8px}.g2 .gc{grid-template-columns:1fr 1fr}.g3 .gc{grid-template-columns:1fr 1fr 1fr}.gt{font:400 13px 'Lilita One',sans-serif;color:#fff;letter-spacing:1px;text-align:left;margin:0 0 5px 4px;opacity:.85}.foot{display:flex;justify-content:center;flex-wrap:wrap}.grp{display:flex;flex-direction:column}.grp .gc{flex:1}.gc .mode{display:flex;flex-direction:column;justify-content:flex-start}
 .mode{border:2px solid #9fd8ff;background:rgba(10,20,50,.7);color:#fff;padding:12px;min-height:96px;text-align:left;cursor:pointer;box-shadow:0 0 12px rgba(60,160,255,.35)}
 .mode b{display:block;font:900 18px 'Lilita One',sans-serif;color:#ffe060;margin-bottom:4px}
 .mode span{font-size:13px;color:#cfe6ff;line-height:1.35}
@@ -190,7 +190,7 @@ input.txt:focus{outline:2px solid #ffe060}
 #lanErr{color:#ff8a9a;font-size:14px;min-height:18px}
 #hostStatus,#joinStatus{font-size:16px;line-height:1.6;margin:12px 0;color:#cfe6ff}
 @media (max-height:440px){.logo{font-size:40px}.sub{margin:4px 0 8px}.mode{min-height:80px;padding:8px}.go{padding:9px 20px;font-size:16px}}
-@media (max-width:760px){.modes{grid-template-columns:1fr 1fr}}@media (max-width:600px){.modes,.diffs{grid-template-columns:1fr}}
+@media (max-width:760px){.modes{grid-template-columns:1fr}}@media (max-width:600px){.diffs{grid-template-columns:1fr}.g3 .gc,.g2 .gc{grid-template-columns:1fr}}
 
 /* ===== style cartoon (police ronde, contours épais, boutons en relief) ===== */
 @font-face{font-family:'Lilita One';src:url(fonts/lilita-one.woff2) format('woff2');font-display:block}
@@ -225,7 +225,7 @@ html,body{letter-spacing:.3px}
 .logo{color:#ffd23a!important;text-shadow:var(--ol),0 6px 0 var(--ink),0 10px 18px rgba(0,0,0,.4)!important;letter-spacing:1px}
 .sub{color:#fff!important;text-shadow:var(--ol)!important}
 .mode{border:4px solid var(--ink)!important;border-radius:18px!important;background:linear-gradient(#5aa8ff,#2a62d0)!important;box-shadow:0 6px 0 var(--ink),inset 0 4px 0 rgba(255,255,255,.3)!important;transition:transform .1s}
-.mode.solo{background:linear-gradient(#ffb85a,#f07a20)!important}.mode.lan{background:linear-gradient(#ff7a9a,#e03a60)!important}
+.mode.solo{background:linear-gradient(#ffb85a,#f07a20)!important}.mode.duo{background:linear-gradient(#c49aff,#8a4ae0)!important}.mode.net{background:linear-gradient(#5ee0a8,#1fa070)!important}.mode.lan{background:linear-gradient(#ff7a9a,#e03a60)!important}
 .mode:active{transform:translateY(4px)}
 .mode b{color:#fff!important;text-shadow:var(--ol)}.mode span{color:#f0f6ff!important;text-shadow:0 1px 0 var(--ink)}
 .go{border:4px solid var(--ink)!important;border-radius:16px!important;background:linear-gradient(#ffe070,#ffb020)!important;color:var(--ink)!important;box-shadow:0 6px 0 var(--ink)!important}
@@ -301,12 +301,17 @@ html,body{letter-spacing:.3px}
   <div class="sub">UNITÉ X-9 · SECTEUR LOS ANGELES · 2098</div>
   <div id="updBanner"><span id="updTxt"></span><button id="btnUpd">INSTALLER</button></div>
   <div class="modes">
-    <button class="mode" id="btnMissions"><b>MISSIONS</b><span>Solo : détruis les 4 générateurs du gang puis la méga-unité Goliath.</span></button>
-    <button class="mode solo" id="btnSolo"><b>ASSAUT SOLO</b><span>1 contre 1 face au robot Capitaine Orage.</span></button>
-    <button class="mode lan" id="btnLan"><b>ASSAUT LAN</b><span>1 contre 1 en wifi contre un ami.</span></button>
-    <button class="mode lan" id="btnOnline"><b>EN LIGNE</b><span>1 contre 1 par internet (4G ou wifi).</span></button>
-    <button class="mode duo" id="btnSplit"><b>À DEUX</b><span>1 contre 1 sur le même écran (tablette ou manettes).</span></button>
+    <div class="grp g2"><div class="gt">SOLO</div><div class="gc">
+      <button class="mode" id="btnMissions"><b>MISSIONS</b><span>Détruis les 4 générateurs du gang puis le Goliath.</span></button>
+      <button class="mode solo" id="btnSolo"><b>ASSAUT</b><span>1 contre 1 face au robot Capitaine Orage.</span></button>
+    </div></div>
+    <div class="grp g3"><div class="gt">MULTIJOUEUR · 1 CONTRE 1</div><div class="gc">
+      <button class="mode duo" id="btnSplit"><b>À DEUX</b><span>Même écran : tablette ou 2 manettes.</span></button>
+      <button class="mode lan" id="btnLan"><b>LAN</b><span>Wifi, même réseau qu'un ami.</span></button>
+      <button class="mode net" id="btnOnline"><b>EN LIGNE</b><span>Par internet, 4G ou wifi.</span></button>
+    </div></div>
   </div>
+  <div class="foot"><button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button></div>
   <details class="help"><summary>Commandes et règles</summary>
     <p><b>Pouce gauche</b> : déplacer · <b>pouce droit</b> : viser et tirer (visée assistée).</p>
     <p><b>MISSILES</b> (robot) : salve à tête chercheuse · <b>TURBO</b> (hovercar) : charge qui écrase les unités. La hovercar va 2× plus vite mais encaisse plus.</p>
@@ -317,7 +322,6 @@ html,body{letter-spacing:.3px}
     <p><b>Manette</b> : dans les menus, croix ou stick gauche pour choisir, A valider, B retour, Start reprendre. En jeu : sticks pour bouger et viser (ou gâchette droite), A spécial, B transformer, X mine, Y onglet améliorations, croix pour acheter, LB/RB voie, Start pause.</p>
     <p><b>Clavier</b> : ZQSD / flèches, souris pour viser, Espace spécial, F mine, Maj ou E transformer, Échap pause.</p>
   </details>
-  <button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button>
   <div class="hi" id="hiTxt"></div>
   <div class="ver" id="verTxt"></div>
 </div></div>
