@@ -1380,6 +1380,7 @@ function smoothRemote(p,dt){
   p.pos.x+=(n.x-p.pos.x)*k;p.pos.z+=(n.z-p.pos.z)*k;p.vel.x=n.vx;p.vel.z=n.vz;p.speed=Math.hypot(n.vx,n.vz);
   p.aimA=angLerp(p.aimA,n.a,dt*15);p.legA=angLerp(p.legA,n.l,dt*15);p.carA=angLerp(p.carA,n.c,dt*15);
   if(p.mode!==n.m){p.mode=n.m;p.transT=0.6;}
+  if(role==='client')p.transT-=dt; // sinon l'animation de transformation reste figée (robot à 40 %)
   p.gy=city.groundAt(p.pos.x,p.pos.z);
 }
 /* ascenseurs : montent/descendent quand un robot ou une unité au sol s'y arrête ; appelés depuis l'autre niveau ; redescendent à vide */

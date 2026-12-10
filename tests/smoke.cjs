@@ -169,6 +169,11 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const lan=await c.evaluate(()=>({map:G.Assault.map.id,state:G.Assault.state,gy:+(G.Assault.debug.pilots[1].gy||0).toFixed(1),z:+G.Assault.debug.pilots[1].pos.z.toFixed(1)}));
     const hostSees=await h.evaluate(()=>+G.Assault.debug.pilots[1].pos.x.toFixed(0));
     ok(lan.map==='collines'&&lan.state==='play'&&lan.gy>2&&hostSees===32,'Assaut LAN (carte, positions, ascenseur synchronisé)',{lan,hostSees,hl});
+    // l'invité voit le robot bleu de l'hôte à taille normale après une transformation aller-retour
+    await h.evaluate(()=>{const p=G.Assault.debug.pilots[0];p.transT=0;p.transform(G.Assault.debug.fx);for(let i=0;i<60;i++)G.Assault.update(1/60);p.transT=0;p.transform(G.Assault.debug.fx);for(let i=0;i<60;i++)G.Assault.update(1/60);});
+    await c.waitForTimeout(1500);
+    const sc=await c.evaluate(()=>{const p=G.Assault.debug.pilots[0];return {m:p.mode,s:+p.r.mech.scale.x.toFixed(2)};});
+    ok(sc.m==='mech'&&sc.s===1,'LAN : robot adverse à taille normale après transformation',sc);
 
     // coupure LAN : pause des deux côtés puis reconnexion automatique de l'invité (même partie)
     await c.evaluate(()=>G.Assault.debug.netLost()); // l'invité perd la connexion (ferme son lien -> l'hôte le voit partir)
