@@ -148,6 +148,10 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const nm=await pg.evaluate(()=>({s:G.store.get('cops_name'),b:G.$('btnName').textContent,l:G.$('pseudo').value,menu:G.$('menu').style.display}));
     ok(nm.s==='MaxOrage'&&nm.b==='👤 MaxOrage'&&nm.l==='MaxOrage'&&nm.menu==='flex','pseudo modifiable depuis le menu',nm);
 
+    await pg.click('#verTxt');await pg.waitForFunction(()=>!/Recherche/.test(G.$('verTxt').textContent)&&G.$('verTxt').textContent!=='Version navigateur',null,{timeout:10000}).catch(()=>{});
+    const vt=await pg.evaluate(()=>G.$('verTxt').textContent);
+    ok(/Dernière version : 1\.0\.\d+|Impossible de vérifier/.test(vt),'appui sur Version : recherche de mise à jour',vt);
+
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
       const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
