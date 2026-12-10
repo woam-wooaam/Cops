@@ -132,7 +132,7 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       await new Promise(r=>setTimeout(r,800));
       for(const q of[h,c])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.lobbyReset&&G.lobbyReset();G.closeOverlays&&G.closeOverlays();});
       await h.evaluate(()=>{document.getElementById('pseudo').value='Hote';});await c.evaluate(()=>{document.getElementById('pseudo').value='Invite';});
-      for(const q of[h,c])await q.evaluate(rp=>{G.store.set('cops_server','ws://127.0.0.1:'+rp);G.Lobby.openOnline();},RP);
+      for(const q of[h,c])await q.evaluate(rp=>{G.Lobby.srv='ws://127.0.0.1:'+rp;G.Lobby.openOnline();},RP);
       stage='1';await h.waitForFunction(()=>[...document.querySelectorAll('#onPlayers .room:not(.off)')].some(b=>b.textContent.includes('Invite')),null,{timeout:8000});
       await h.evaluate(()=>[...document.querySelectorAll('#onPlayers .room:not(.off)')].find(b=>b.textContent.includes('Invite')).click());
       stage='2';await c.waitForSelector('#onYes',{timeout:8000});await c.evaluate(()=>document.getElementById('onYes').dispatchEvent(new Event('pointerdown')));

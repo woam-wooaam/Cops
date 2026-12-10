@@ -113,25 +113,24 @@ function title(t){const h=$('lanOv').querySelector('.h2');if(h)h.textContent=t;}
 function goHome(){if(online())show('lanOnline');else{show('lanHome');startDiscovery();}}
 function onErr(t){$('onErr').textContent=t||'';}
 function onStatus(t){$('onStatus').textContent=t||'';}
-const normUrl=u=>{u=u.trim();if(!u)return '';if(/^https?:\/\//i.test(u))u=u.replace(/^http/i,'ws');if(!/^wss?:\/\//i.test(u))u='wss://'+u;return u;};
+// Serveur relais intégré au jeu, jamais affiché (server/README.md). Les tests le remplacent par un relais local.
+G.Lobby.srv='wss://cops-woam.duckdns.org:30443';
 G.Lobby.openOnline=function(){
   G.Net.useOnline();title('ASSAUT EN LIGNE');stopDiscovery();
   $('menu').style.display='none';$('lanOv').style.display='flex';show('lanOnline');onErr('');$('onInvite').innerHTML='';
-  $('lanMode').textContent='Par internet (4G ou wifi), via ton serveur relais.';
-  $('srvUrl').value=G.store.get('cops_server','');$('onPlayers').innerHTML='';$('hostIp').textContent='';$('btnLaunch').classList.add('off');
-  if($('srvUrl').value)connectSrv();else onStatus('Entre l\'adresse de ton serveur, puis CONNEXION.');
+  $('lanMode').textContent='Par internet (4G ou wifi).';
+  $('onPlayers').innerHTML='';$('hostIp').textContent='';$('btnLaunch').classList.add('off');
+  connectSrv();
 };
 function connectSrv(){
-  const url=normUrl($('srvUrl').value);if(!url){onErr('Adresse du serveur manquante.');return;}
-  $('srvUrl').value=url;G.store.set('cops_server',url);onErr('');onStatus('Connexion au serveur…');
-  G.Net.online.connect(url,myName()).then(()=>onStatus(`Connecté en tant que ${myName()}.`)).catch(e=>{onStatus('');onErr(e.message||String(e));});
+  onErr('');onStatus('Connexion au serveur…');
+  G.Net.online.connect(G.Lobby.srv,myName()).then(()=>onStatus(`Connecté en tant que ${myName()}.`)).catch(e=>{onStatus('');onErr(e.message||String(e));});
 }
-G.btn('btnSrv',()=>{G.Net.online.disconnect();connectSrv();});
 G.btn('btnOnBack',()=>{leaveLobby();G.Net.online.disconnect();G.Net.useLan();G.Lobby.close();G.toMenu();});
 G.btn('btnOnCreate',()=>{onErr('');G.Net.host(myName()).catch(e=>onErr(e.message||String(e)));});
 G.btn('btnOnJoin',()=>{const c=$('onCode').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){onErr('Le code fait 4 lettres.');return;}onErr('');G.Net.join('online',c).catch(e=>onErr(e.message||String(e)));});
 G.Net.on('status',st=>{if(!online()||$('lanOv').style.display==='none')return;
-  if(st.err)onErr(st.err);else if(st.ok)onStatus(`Connecté en tant que ${myName()}.`);else onStatus('Serveur injoignable — nouvelle tentative…');});
+  if(st.err)onErr(st.err);else if(st.ok){onErr('');onStatus(`Connecté en tant que ${myName()}.`);}else onStatus('Serveur injoignable — nouvelle tentative…');});
 G.Net.on('lobby',({you,players})=>{
   const list=players.filter(p=>p.id!==you),el=$('onPlayers');
   if(!list.length){el.innerHTML='<div class="empty">Personne d\'autre en ligne pour l\'instant.</div>';return;}

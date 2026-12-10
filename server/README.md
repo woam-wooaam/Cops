@@ -3,7 +3,9 @@
 En 4G, deux téléphones ne peuvent pas se joindre directement : ce petit serveur les met en relation et
 fait passer leurs messages. Il ne calcule rien du jeu (l'hôte fait tout, comme en LAN) et consomme très peu.
 
-Dans le jeu : menu **EN LIGNE** → adresse du serveur → **CONNEXION**. Ensuite, au choix :
+Dans le jeu : menu **EN LIGNE**, le jeu se connecte seul au serveur intégré. Son adresse n'est jamais
+affichée : c'est `G.Lobby.srv` dans `www/js/lobby.js` (actuellement `wss://cops-woam.duckdns.org:30443`).
+Changer de serveur = modifier cette ligne puis publier un nouvel APK. Ensuite, au choix :
 - **Joueurs connectés** : touche un joueur libre pour le **DÉFIER** ; il accepte ou refuse.
 - **Code de partie** : **CRÉER UN CODE** (4 lettres) et donne-le à ton ami, qui le tape puis **REJOINDRE**.
 
@@ -37,7 +39,7 @@ docker compose up -d --build
 docker compose logs -f relay caddy       # Ctrl+C pour quitter
 ```
 
-Test : `https://TON-DOMAINE/` affiche « Cops relais OK ». Dans le jeu : `TON-DOMAINE`.
+Test : `https://TON-DOMAINE/` affiche « Cops relais OK ». Adresse à mettre dans `G.Lobby.srv` : `wss://TON-DOMAINE`.
 
 Le certificat HTTPS est obtenu par **défi DNS DuckDNS** (module `caddy-dns/duckdns`, voir `Dockerfile.caddy`) :
 aucun port n'a besoin d'être ouvert pour l'obtenir ou le renouveler. On peut donc prendre d'autres ports
@@ -49,7 +51,7 @@ HTTP_PORT=30080
 HTTPS_PORT=30443
 ```
 
-Test : `https://TON-DOMAINE:30443/`. Dans le jeu : `TON-DOMAINE:30443` (le jeu garde le port).
+Test : `https://TON-DOMAINE:30443/`. Adresse à mettre dans `G.Lobby.srv` : `wss://TON-DOMAINE:30443`.
 
 Sans redirection de port (adresse qui change à chaque redémarrage) :
 
@@ -106,12 +108,12 @@ L'application Android exige une connexion sécurisée (**wss://**). Deux méthod
    sudo systemctl reload caddy
    ```
 
-4. Dans le jeu, adresse du serveur : `cops-woam.duckdns.org` (le jeu ajoute `wss://` tout seul).
+4. Adresse à mettre dans `G.Lobby.srv` (`www/js/lobby.js`) : `wss://cops-woam.duckdns.org`.
 
 ### B. Cloudflare Tunnel (aucune redirection de port)
 
 Pratique pour tester : `cloudflared tunnel --url http://localhost:8787` affiche une adresse
-`https://xxxx.trycloudflare.com` à taper dans le jeu. Cette adresse change à chaque redémarrage ;
+`https://xxxx.trycloudflare.com` (à mettre en `wss://` dans `G.Lobby.srv`). Cette adresse change à chaque redémarrage ;
 pour une adresse fixe, il faut un nom de domaine géré par Cloudflare (tunnel nommé).
 
 ## Fonctionnement et limites
