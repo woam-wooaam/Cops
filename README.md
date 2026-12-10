@@ -1,5 +1,8 @@
 # Cops — Patrol-X 2098
 
+<p align="center"><a href="https://github.com/woam-wooaam/Cops/releases/latest/download/cops.apk"><img src="www/img/qr-apk.svg" width="180" alt="QR code : télécharger la dernière version"></a><br><b>Scanne pour installer la dernière version (Android)</b></p>
+
+
 Jeu de robot policier en 3D au style cartoon (aplats, contours, ombres portées), inspiré de Future Cop: L.A.P.D. (PS1), pour Android.
 
 - **Missions** (solo) : détruire les 4 générateurs du gang puis la méga-unité Goliath.

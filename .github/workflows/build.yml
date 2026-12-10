@@ -108,5 +108,6 @@ jobs:
         run: |
           MSG=$(git log -1 --pretty=%B)
           printf "Version 1.0.%s\n\n%s\n" "$VERSION_CODE" "$MSG" > notes.md
-          gh release create "build-${VERSION_CODE}" "cops-${VERSION_CODE}.apk" \
+          cp "cops-${VERSION_CODE}.apk" cops.apk   # nom fixe : lien .../releases/latest/download/cops.apk (QR code)
+          gh release create "build-${VERSION_CODE}" "cops-${VERSION_CODE}.apk" cops.apk \
             --title "Cops 1.0.${VERSION_CODE}" --notes-file notes.md --latest

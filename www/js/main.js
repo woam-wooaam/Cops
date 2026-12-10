@@ -27,7 +27,7 @@ G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('survOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
+  $('lanOv').style.display='none';$('survOv').style.display='none';$('shareOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };
@@ -36,6 +36,12 @@ G.btn('btnSurv',()=>{$('menu').style.display='none';$('survOv').style.display='f
 G.btn('btnSurvSolo',()=>{$('survOv').style.display='none';G.Missions.start({mode:'surv',coop:false});});
 G.btn('btnSurvDuo',()=>{$('survOv').style.display='none';G.Missions.start({mode:'surv',coop:true});});
 G.btn('btnSurvBack',()=>{$('survOv').style.display='none';G.toMenu();});
+const APK_URL='https://github.com/woam-wooaam/Cops/releases/latest/download/cops.apk';
+G.btn('btnShare',()=>{$('menu').style.display='none';$('shareOv').style.display='flex';$('shareUrl').textContent=APK_URL;});
+G.btn('btnShareBack',()=>{$('shareOv').style.display='none';G.toMenu();});
+G.btn('btnShareCopy',()=>{const done=()=>{$('btnShareCopy').textContent='LIEN COPIÉ ✓';setTimeout(()=>$('btnShareCopy').textContent='COPIER LE LIEN',2000);};
+  if(navigator.share){navigator.share({title:'Cops — Patrol-X 2098',url:APK_URL}).catch(()=>{});return;}
+  try{navigator.clipboard.writeText(APK_URL).then(done,()=>{});}catch(e){}});
 G.btn('btnLan',()=>G.Lobby.open());G.btn('btnOnline',()=>G.Lobby.openOnline());
 $('optGfx').textContent='GRAPHISMES : '+(G.hi?'DÉTAILLÉS':'SIMPLES');$('optGfx').classList.toggle('on',G.hi);
 $('optGfx').addEventListener('click',()=>{G.store.set('cops_gfx',G.hi?'lo':'hi');location.reload();});

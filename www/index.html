@@ -328,7 +328,7 @@ html,body{letter-spacing:.3px}
       <button class="mode net" id="btnOnline"><b>EN LIGNE</b><span>Par internet, 4G ou wifi.</span></button>
     </div></div>
   </div>
-  <div class="foot"><button class="opt" id="btnTuto">🎓 DIDACTICIEL</button><button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button></div>
+  <div class="foot"><button class="opt" id="btnTuto">🎓 DIDACTICIEL</button><button class="opt" id="btnShare">📲 PARTAGER</button><button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button></div>
   <details class="help"><summary>Commandes et règles</summary>
     <p><b>Pouce gauche</b> : déplacer · <b>pouce droit</b> : viser et tirer (visée assistée).</p>
     <p><b>MISSILES</b> (robot) : salve à tête chercheuse · <b>TURBO</b> (hovercar) : charge qui écrase les unités. La hovercar va 2× plus vite mais encaisse plus.</p>
@@ -389,6 +389,12 @@ html,body{letter-spacing:.3px}
     <button class="mode lan" data-d="difficile" id="dDiff"><b>DIFFICILE</b><span>Précis, agressif, plus riche.</span></button>
   </div>
   <div class="row"><button class="go alt" id="btnSoloBack">◀ MENU</button></div>
+</div></div>
+<div class="ov" id="shareOv" style="display:none"><div class="panel">
+  <div class="h2">PARTAGER LE JEU</div>
+  <img src="img/qr-apk.svg" alt="QR code de téléchargement" style="width:min(220px,42vh);height:auto;display:block;margin:6px auto;border-radius:10px;border:4px solid #fff;image-rendering:pixelated">
+  <div class="note">Scanne avec l'appareil photo d'un téléphone Android : la dernière version du jeu se télécharge.<br>Autorise ensuite l'installation depuis cette source.<br><small id="shareUrl" style="word-break:break-all;opacity:.8"></small></div>
+  <div class="row"><button class="go" id="btnShareCopy">COPIER LE LIEN</button><button class="go alt" id="btnShareBack">◀ MENU</button></div>
 </div></div>
 <div class="ov" id="survOv" style="display:none"><div class="panel">
   <div class="h2">SURVIE</div>
