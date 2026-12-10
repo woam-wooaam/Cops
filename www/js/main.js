@@ -27,15 +27,11 @@ G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('survOv').style.display='none';$('shareOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
+  $('lanOv').style.display='none';$('shareOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };
 G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
-G.btn('btnSurv',()=>{$('menu').style.display='none';$('survOv').style.display='flex';$('survRec').textContent=`Records : seul vague ${+G.store.get('cops_surv_solo',0)||0} · à deux vague ${+G.store.get('cops_surv_duo',0)||0}`;});
-G.btn('btnSurvSolo',()=>{$('survOv').style.display='none';G.Missions.start({mode:'surv',coop:false});});
-G.btn('btnSurvDuo',()=>{$('survOv').style.display='none';G.Missions.start({mode:'surv',coop:true});});
-G.btn('btnSurvBack',()=>{$('survOv').style.display='none';G.toMenu();});
 const APK_URL='https://github.com/woam-wooaam/Cops/releases/latest/download/cops.apk';
 G.btn('btnShare',()=>{$('menu').style.display='none';$('shareOv').style.display='flex';$('shareUrl').textContent=APK_URL;});
 G.btn('btnShareBack',()=>{$('shareOv').style.display='none';G.toMenu();});

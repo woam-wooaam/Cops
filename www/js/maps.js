@@ -461,7 +461,7 @@ G.optToggle=function(id,onChange){
   b.addEventListener('click',()=>{G.store.set('cops_upg',get()?'0':'1');document.querySelectorAll('.opt').forEach(x=>x.dispatchEvent(new Event('sync')));if(onChange)onChange(get());});
   b.addEventListener('sync',sync);sync();return get;
 };
-G.GAMES=[{id:'assault',name:'ASSAUT',desc:'Détruis le QG adverse.'},{id:'koth',name:'ROI DE LA COLLINE',desc:'Tiens la zone mobile : 100 points.'},{id:'race',name:'COURSE',desc:'4 tours en hovercar, mines permises.'}];
+G.GAMES=[{id:'assault',name:'ASSAUT',desc:'Détruis le QG adverse.'},{id:'koth',name:'ROI DE LA COLLINE',desc:'Tiens la zone mobile : 100 points.'},{id:'race',name:'COURSE',desc:'4 tours en hovercar, mines permises.'},{id:'surv',name:'SURVIE',desc:'En équipe contre des vagues du gang.'}];
 G.gamePicker=function(boxId,key,onChange){
   const box=$(boxId);const cur=()=>G.GAMES.some(g=>g.id===G.store.get(key,'assault'))?G.store.get(key,'assault'):'assault';
   box.innerHTML=G.GAMES.map(g=>`<button class="mapb gameb" data-g="${g.id}"><b>${g.name}</b>${g.desc}</button>`).join('');

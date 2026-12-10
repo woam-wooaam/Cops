@@ -131,13 +131,18 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     await pg.waitForTimeout(2800);await pg.evaluate(()=>{G.Assault.stop();G.toMenu();});
     ok(md.hills>=3&&md.k0>=4&&md.botHill<16&&md.kEnd==='end'&&md.car&&md.cd&&md.botProg>=1&&md.rEnd==='end','modes Roi de la colline et Course',md);
 
-    const sv=await pg.evaluate(()=>{const M=G.Missions,r={};M.start({mode:'surv',coop:true});const D=M.debug;
-      for(let i=0;i<60*5;i++)D.step(1/60);r.w1=D.wave;r.q=D.waveQ.length+D.enemies.filter(e=>!e.dead).length;
-      for(let i=0;i<60*8;i++)D.step(1/60);r.en=D.enemies.filter(e=>!e.dead).length;
-      D.enemies.forEach(e=>{e.dead=true;});D.waveQ.length=0;for(let i=0;i<60*7.5;i++)D.step(1/60);r.w2=D.wave;
-      const [a,b]=D.pilots;a.inv=b.inv=0;D.damagePlayer(999,a);r.l1=D.lives;for(let i=0;i<60*6.5;i++)D.step(1/60);r.back=a.alive;
-      G.renderer.render(M.scene,G.camera);M.render();r.split=G.split;M.stop();r.split2=G.split;return r;});
-    ok(sv.w1===1&&sv.q>=4&&sv.en>=1&&sv.w2===2&&sv.l1===3&&sv.back&&sv.split&&!sv.split2,'Survie à deux (vagues, vies, retour, écran partagé)',sv);
+    const sv=await pg.evaluate(()=>{const A=G.Assault,r={};A.start('local','J1','J2',null,'secteur',[null,null],{upg:true,game:'surv',weather:'clear'});const D=A.debug,P=D.pilots;
+      r.flip=G.camFlip;for(let i=0;i<60*5;i++)D.step(1/60);r.w1=D.surv.wave;for(let i=0;i<60*3;i++)D.step(1/60);
+      const g=D.units.filter(u=>u.team===2&&!u.dead);r.gang=g.length;
+      // le gang abat J1 : une vie consommée, retour près de J2
+      P[0].inv=0;D.hurt(P[0],999,2);r.lives=D.surv.lives;for(let i=0;i<60*6.5;i++)D.step(1/60);r.back=P[0].alive&&Math.hypot(P[0].pos.x-P[1].pos.x,P[0].pos.z-P[1].pos.z)<40;
+      // vague nettoyée -> suivante
+      D.units.forEach(u=>{if(u.team===2)u.dead=true;});D.surv.q.length=0;for(let i=0;i<60*8;i++)D.step(1/60);r.w2=D.surv.wave;
+      // plus de vies : fin de partie
+      D.surv.lives=0;P[0].inv=P[1].inv=0;D.hurt(P[0],999,2);D.hurt(P[1],999,2);return r;});
+    await pg.waitForTimeout(3200);
+    const svEnd=await pg.evaluate(()=>{const r={state:G.Assault.state,title:G.$('endTitle').textContent};G.Assault.stop();G.toMenu();return r;});
+    ok(sv.flip===false&&sv.w1===1&&sv.gang>=1&&sv.lives===3&&sv.back&&sv.w2===2&&svEnd.state==='end'&&svEnd.title==='FIN DE LA SURVIE','Survie à deux (gang, vies, retour, vagues, fin)',{sv,svEnd});
 
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);

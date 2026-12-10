@@ -3,12 +3,7 @@
 (function(){
 const {$,R,TAU,M,box,basic,part,angLerp,angDiff}=G;
 const CELL=30,HALF=120;
-let scene,city,fx,pilot,pilot2,reticle,pointer,miniBg;
-/* Survie : vagues croissantes, boss Goliath toutes les 5 vagues ; seul ou à deux sur le même écran (coop) */
-let mode='mission',coop=false,wave=0,waveQ=[],spawnT=0,breakT=0,lives=0,survBest=0;
-const cam2=new THREE.PerspectiveCamera(48,1,4,240),camT2=new THREE.Vector3();
-const pls=()=>coop?[pilot,pilot2]:[pilot];
-function nearPilot(x,z){let b=null,bd=1e9;for(const p of pls())if(p.alive){const d=Math.hypot(p.pos.x-x,p.pos.z-z);if(d<bd){bd=d;b=p;}}return b;}
+let scene,city,fx,pilot,reticle,pointer,miniBg;
 const enemies=[],bullets=[],pickups=[];
 let score=0,gensLeft=4,bossSpawned=false,boss=null,gameTime=0,waveT=0,winT=0,kills=0,gameId=0,state='off',deathT=0;
 const GEN_CELLS=[[-3,-3],[2,-3],[-4,1],[2,1]];
@@ -41,7 +36,7 @@ function build(){
   }
   {const sp={lamps:[],cars:[],palms:[]};const cr=[-120,-90,-60,-30,0,30,60,90,120];for(let k=-3;k<=3;k++){G.roadSpots(sp,k*CELL,-114,114,true,5,10,cr);G.roadSpots(sp,k*CELL,-114,114,false,5,10,cr);}G.decorate(scene,city,sp);G.skyline(scene,HALF,HALF,1);}
   fx=G.createFx(scene);G.shadowify(scene);G.applyOrder(scene);
-  pilot=new G.Pilot(scene,0);pilot2=new G.Pilot(scene,1);pilot2.r.group.visible=false;
+  pilot=new G.Pilot(scene,0);
   reticle=new THREE.Mesh(new THREE.RingGeometry(1.8,2.3,4),M.yellow);reticle.rotation.x=-Math.PI/2;reticle.visible=false;scene.add(reticle);
   pointer=new THREE.Mesh(new THREE.ConeGeometry(0.7,2,4),M.yellow);pointer.rotation.order='YXZ';scene.add(pointer);
   miniBg=document.createElement('canvas');miniBg.width=miniBg.height=120;
@@ -109,7 +104,7 @@ const world={
   fire:(p,x,y,z,vx,vz,dmg)=>{spawnBullet(x,y,z,vx,vz,{kind:'p',friendly:true,dmg,life:0.6,rad:0.3});fx.spawn(x,y,z,0,0,0,0.9,0xffe060,0.06,false);if(p.gunSide>0)G.sfx.shot();},
   onRam:e=>{damageEnemy(e,e.type==='boss'?60:45);G.shake=Math.max(G.shake,0.7);fx.sparks(e.pos.x,2,e.pos.z,0xffe060);}
 };
-function special(pilot){
+function special(){
   if(!pilot.alive)return;
   if(pilot.mode==='car'){pilot.boost();return;}
   if(pilot.missCd>0)return;pilot.missCd=5;G.sfx.missile();
@@ -118,14 +113,11 @@ function special(pilot){
   for(let i=0;i<4;i++){const a=pilot.aimA+(i-1.5)*0.55,sp=22;
     spawnBullet(pilot.pos.x+Math.sin(a)*1.2,5,pilot.pos.z+Math.cos(a)*1.2,Math.sin(a)*sp,Math.cos(a)*sp,{kind:'m',friendly:true,dmg:45,splash:6,life:3,target:cand.length?cand[i%cand.length]:null});}
 }
-function damagePlayer(d,pilot){
-  pilot=pilot||nearPilot(0,0)||pilot;if(!pilot||!pilot.alive||pilot.inv>0)return;
-  pilot.hp-=d*(pilot.mode==='car'?1.25:1);G.sfx.hit();if(!coop||pilot===pilot)G.flashDamage();G.shake=Math.max(G.shake,0.4);
-  if(pilot.hp<=0){pilot.hp=0;pilot.alive=false;reticle.visible=false;fx.explode(pilot.pos.x,2,pilot.pos.z,3.2);
-    if(mode==='surv'){if(lives>0){lives--;pilot.respT=6;G.message(coop?`J${pilot===pilot2?2:1} DÉTRUIT — RETOUR DANS 6 s (${lives} VIE${lives>1?'S':''})`:`DÉTRUIT — RETOUR DANS 6 s (${lives} VIE${lives>1?'S':''})`,3);}
-      else{pilot.respT=-1;G.message(coop?`J${pilot===pilot2?2:1} HORS COMBAT`:'UNITÉ X-9 DÉTRUITE',3);}
-      if(pls().every(q=>!q.alive&&!(q.respT>0)))deathT=2.5;}
-    else{deathT=2.5;G.message('UNITÉ X-9 DÉTRUITE',3);}}
+function damagePlayer(d){
+  if(!pilot.alive||pilot.inv>0)return;
+  pilot.hp-=d*(pilot.mode==='car'?1.25:1);G.sfx.hit();G.flashDamage();G.shake=Math.max(G.shake,0.4);
+  if(pilot.hp<=0){pilot.hp=0;pilot.alive=false;deathT=2.5;reticle.visible=false;
+    fx.explode(pilot.pos.x,2,pilot.pos.z,3.2);G.message('UNITÉ X-9 DÉTRUITE',3);}
 }
 function damageEnemy(e,d){
   if(e.dead||e.dropT>0)return;e.hp-=d;e.active=true;
@@ -141,39 +133,19 @@ function killEnemy(e){
     if(gensLeft>0){G.message(`GÉNÉRATEUR DÉTRUIT — ${gensLeft} RESTANT${gensLeft>1?'S':''}`,3);spawnWave(3+(4-gensLeft),1);}
     else{G.message('ALERTE : MÉGA-UNITÉ EN APPROCHE',3.5,'#ff9ad8');G.sfx.alarm();const gid=gameId;setTimeout(()=>{if(gid===gameId&&state==='play')spawnBoss();},2500);}
     addPickup(e.pos.x+4,e.pos.z);}
-  else if(e.type==='boss'){if(mode==='surv'){G.message('GOLIATH NEUTRALISÉ !',3,'#ffe060');G.shake=1.4;const m=e.mesh;setTimeout(()=>scene.remove(m),1500);boss=null;addPickup(e.pos.x+5,e.pos.z);addPickup(e.pos.x-5,e.pos.z);}else{winT=3.2;G.message('GOLIATH NEUTRALISÉ !',4,'#ffe060');}}
+  else if(e.type==='boss'){winT=3.2;G.message('GOLIATH NEUTRALISÉ !',4,'#ffe060');}
   else if(Math.random()<(e.type==='tank'?0.3:0.13))addPickup(e.pos.x,e.pos.z);
 }
-function spawnBoss(){bossSpawned=true;boss=spawnEnemy('boss',0,0);if(mode==='surv'){boss.hp=boss.maxHp=1500+wave*120;}if(Math.hypot(pilot.pos.x,pilot.pos.z)<20)boss.pos.x=pilot.pos.x>0?-20:20;}
+function spawnBoss(){bossSpawned=true;boss=spawnEnemy('boss',0,0);if(Math.hypot(pilot.pos.x,pilot.pos.z)<20)boss.pos.x=pilot.pos.x>0?-20:20;}
 function spawnWave(nD,nT){
   if(enemies.filter(e=>!e.dead).length>34)return;
   for(let i=0;i<nD+nT;i++){let p=null;for(let k=0;k<40;k++){const c=roadPos(),d=Math.hypot(c.x-pilot.pos.x,c.z-pilot.pos.z);if(d>35&&d<65){p=c;break;}}
     if(p)spawnEnemy(i<nD?'drone':'tank',p.x,p.z,{active:true});}
 }
-function spawnFar(type,hpK){let p=null;const ref=nearPilot(0,0)||pilot;
-  for(let k=0;k<40;k++){const c=roadPos();if(pls().every(q=>Math.hypot(c.x-q.pos.x,c.z-q.pos.z)>40)&&Math.hypot(c.x-ref.pos.x,c.z-ref.pos.z)<85){p=c;break;}}
-  if(!p)p=roadPos();const e=spawnEnemy(type,p.x,p.z,{active:true});e.hp=e.maxHp=Math.round(e.hp*hpK);return e;}
-function nextWave(){
-  wave++;const n=wave,boss5=n%5===0;waveQ=[];
-  const nd=3+n,nt=Math.floor(n/2)+(n>2?1:0),nr=Math.floor(n/3);
-  for(let i=0;i<nd;i++)waveQ.push('drone');for(let i=0;i<nt;i++)waveQ.push('tank');for(let i=0;i<nr;i++)waveQ.push('turret');
-  waveQ.sort(()=>Math.random()-0.5);if(boss5)waveQ.unshift('boss');
-  spawnT=0.5;G.message(boss5?`VAGUE ${n} — ALERTE GOLIATH !`:`VAGUE ${n}`,3,boss5?'#ff9ad8':'#ffe060');G.say(`Vague ${n}`);if(boss5)G.sfx.alarm();
-}
-function updateSurv(dt){
-  for(const q of pls())if(!q.alive&&q.respT>0){q.respT-=dt;if(q.respT<=0){const o=pls().find(x=>x!==q&&x.alive)||{pos:{x:0,z:0}};q.reset(o.pos.x+R(-4,4),o.pos.z+R(-4,4),Math.PI);q.inv=2;G.message(coop?`J${q===pilot2?2:1} DE RETOUR`:'DE RETOUR AU COMBAT',1.6,'#7dff8a');}}
-  if(breakT>0){breakT-=dt;if(breakT<=0)nextWave();return;}
-  if(waveQ.length){spawnT-=dt;if(spawnT<=0){spawnT=0.7;const t=waveQ.shift();if(t==='boss')spawnBoss();else spawnFar(t,1+wave*0.07);}return;}
-  if(wave>0&&!enemies.some(e=>!e.dead)){score+=500*wave;breakT=6;
-    for(const q of pls())if(q.alive)q.hp=Math.min(q.maxHp,q.hp+25);
-    if(wave%3===0&&lives<5){lives++;G.message(`VAGUE ${wave} TERMINÉE · +1 VIE`,3,'#7dff8a');}else G.message(`VAGUE ${wave} TERMINÉE`,3,'#7dff8a');
-    for(const q of pls())if(!q.alive&&q.respT<0&&lives>0){lives--;q.respT=0.5;}
-    G.sfx.capture();for(let k=0;k<2;k++){const p=roadPos();addPickup(p.x,p.z);}}
-}
 function updateEnemies(dt){
+  const P=pilot.pos,alive=pilot.alive;
   for(const e of enemies){
     if(e.dead)continue;e.t+=dt;
-    const tp=nearPilot(e.pos.x,e.pos.z)||pilot,P=tp.pos,alive=tp.alive;
     const dx=P.x-e.pos.x,dz=P.z-e.pos.z,dist=Math.hypot(dx,dz);
     if(!e.active&&dist<58&&alive)e.active=true;
     if(e.flash>0){e.flash-=dt;if(e.flash<=0)G.setFlash(e.mesh,false);}
@@ -181,7 +153,7 @@ function updateEnemies(dt){
       e.y=6+Math.sin(e.t*3)*0.5;e.ring.rotation.z+=dt*4;e.shadow.position.y=-e.y+0.06;
       if(e.active&&dist<90){e.orb+=dt*0.7;const tx=P.x+Math.cos(e.orb)*e.orbR,tz=P.z+Math.sin(e.orb)*e.orbR,mx=tx-e.pos.x,mz=tz-e.pos.z,ml=Math.hypot(mx,mz)||1,sp=Math.min(14,ml*2);
         e.pos.x+=mx/ml*sp*dt;e.pos.z+=mz/ml*sp*dt;city.collide(e.pos,e.r);e.mesh.rotation.y=Math.atan2(dx,dz);
-        e.cd-=dt;if(e.cd<=0&&dist<38&&alive){e.cd=R(1.3,2.1);enemyShoot(e.pos.x,e.pos.z,4,dx+tp.vel.x*0.25,dz+tp.vel.z*0.25,30,6,'e');}}
+        e.cd-=dt;if(e.cd<=0&&dist<38&&alive){e.cd=R(1.3,2.1);enemyShoot(e.pos.x,e.pos.z,4,dx+pilot.vel.x*0.25,dz+pilot.vel.z*0.25,30,6,'e');}}
     }else if(e.type==='tank'){
       if(e.active&&alive){let want=Math.atan2(dx,dz);if(e.stuckT>0){e.stuckT-=dt;want=e.altDir;}
         e.head=angLerp(e.head,want,dt*1.6);
@@ -234,7 +206,7 @@ function updateBullets(dt){
     if(b.life<=0)hit=true;
     else if(city.inBuilding(b.x,b.z,b.y)){hit=true;fx.sparks(b.x,b.y,b.z,b.friendly?0xffe060:0xff2bd6);}
     else if(b.friendly){for(const e of enemies){if(e.dead||e.dropT>0)continue;if(Math.hypot(e.pos.x-b.x,e.pos.z-b.z)<e.r+b.rad){hit=true;if(!b.splash){damageEnemy(e,b.dmg);fx.sparks(b.x,b.y,b.z,0xffffff);}break;}}}
-    else{for(const q of pls())if(q.alive&&Math.hypot(q.pos.x-b.x,q.pos.z-b.z)<q.radius-0.1+b.rad){hit=true;damagePlayer(b.dmg,q);fx.sparks(b.x,b.y,b.z,0xff3040);break;}}
+    else if(pilot.alive&&Math.hypot(pilot.pos.x-b.x,pilot.pos.z-b.z)<pilot.radius-0.1+b.rad){hit=true;damagePlayer(b.dmg);fx.sparks(b.x,b.y,b.z,0xff3040);}
     if(hit){
       if(b.splash){fx.explode(b.x,b.y,b.z,1.2);for(const e of enemies){if(e.dead)continue;const d=Math.hypot(e.pos.x-b.x,e.pos.z-b.z);if(d<b.splash+e.r)damageEnemy(e,b.dmg*(1-Math.min(0.7,d/(b.splash+e.r+2))));}}
       scene.remove(b.mesh);bullets[i]=bullets[bullets.length-1];bullets.pop();continue;}
@@ -243,15 +215,14 @@ function updateBullets(dt){
 }
 function updatePickups(dt){
   for(let i=pickups.length-1;i>=0;i--){const p=pickups[i];p.t+=dt;p.g.rotation.y+=dt*2.5;p.g.position.y=1.6+Math.sin(p.t*3)*0.3;
-    const q=pls().find(q=>q.alive&&Math.hypot(q.pos.x-p.x,q.pos.z-p.z)<2.8&&q.hp<q.maxHp);if(q){
-      q.hp=Math.min(q.maxHp,q.hp+30);G.sfx.pick();G.message('+30 BLINDAGE',1.2,'#7dffb0');
+    if(pilot.alive&&Math.hypot(pilot.pos.x-p.x,pilot.pos.z-p.z)<2.8&&pilot.hp<pilot.maxHp){
+      pilot.hp=Math.min(pilot.maxHp,pilot.hp+30);G.sfx.pick();G.message('+30 BLINDAGE',1.2,'#7dffb0');
       for(let k=0;k<10;k++)fx.spawn(p.x,1.5,p.z,R(-5,5),R(3,8),R(-5,5),0.4,0x4dff7a,0.5,true);
       scene.remove(p.g);scene.remove(p.s);pickups.splice(i,1);}}
 }
 function updatePointer(){
   let tgt=null,bd=1e9;
-  const live=enemies.filter(e=>!e.dead&&!(e.dropT>0)),few=mode==='surv'&&live.length<=4&&!waveQ.length;
-  for(const e of live){if(!few&&e.type!=='gen'&&e.type!=='boss')continue;const d=Math.hypot(e.pos.x-pilot.pos.x,e.pos.z-pilot.pos.z);if(d<bd){bd=d;tgt=e;}}
+  for(const e of enemies){if(e.dead||(e.type!=='gen'&&e.type!=='boss'))continue;const d=Math.hypot(e.pos.x-pilot.pos.x,e.pos.z-pilot.pos.z);if(d<bd){bd=d;tgt=e;}}
   if(!tgt||bd<16||!pilot.alive){pointer.visible=false;return;}
   pointer.visible=true;const a=Math.atan2(tgt.pos.x-pilot.pos.x,tgt.pos.z-pilot.pos.z);
   pointer.position.set(pilot.pos.x+Math.sin(a)*7.5,0.6+Math.sin(gameTime*6)*0.2,pilot.pos.z+Math.cos(a)*7.5);pointer.rotation.set(Math.PI/2,a,0);
@@ -285,81 +256,52 @@ function populate(){
 function end(win){
   if(state!=='play')return;state='end';G.music(false);G.playing=false;
   if(win)score+=Math.max(0,Math.round(3000-gameTime*5))+Math.round(pilot.hp)*20;
-  let best=+G.store.get('patrolx_best',0)||0;const rec=mode==='mission'&&score>best;if(rec){best=score;G.store.set('patrolx_best',best);}
+  let best=+G.store.get('patrolx_best',0)||0;const rec=score>best;if(rec){best=score;G.store.set('patrolx_best',best);}
   const m=Math.floor(gameTime/60),s=String(Math.floor(gameTime%60)).padStart(2,'0');
-  if(mode==='surv'){const k='cops_surv_'+(coop?'duo':'solo'),b=+G.store.get(k,0)||0,rec=wave>b;if(rec)G.store.set(k,wave);
-    G.showEnd('FIN DE LA SURVIE',rec,`Vague atteinte : <b>${wave}</b>${rec?' — <b style="color:#ffe060">NOUVEAU RECORD</b>':` (record : ${b})`}<br>Score : <b>${String(score).padStart(7,'0')}</b><br>Ennemis abattus : <b>${kills}</b><br>Temps : <b>${m}:${s}</b>`,
-      [{label:'↻ REJOUER',fn:()=>Missions.start({mode:'surv',coop})},{label:'MENU',fn:()=>G.toMenu(),alt:true}]);return;}
   G.showEnd(win?'MISSION ACCOMPLIE':'MISSION ÉCHOUÉE',win,
     `Score : <b>${String(score).padStart(7,'0')}</b>${rec?' — <b style="color:#ffe060">NOUVEAU RECORD</b>':''}<br>Ennemis abattus : <b>${kills}</b><br>Générateurs : <b>${4-gensLeft} / 4</b><br>Temps : <b>${m}:${s}</b>`,
     [{label:'↻ REJOUER',fn:()=>Missions.start()},{label:'MENU',fn:()=>G.toMenu(),alt:true}]);
 }
 
-const CH=[];
-(function buildCoopHud(){
-  const root=document.createElement('div');root.id='coopHud';root.style.cssText='display:none;position:fixed;inset:0;z-index:7;pointer-events:none';document.body.appendChild(root);
-  for(const i of[0,1]){const d=document.createElement('div');d.className='sp sp'+i;
-    d.innerHTML=`<div class="spName" style="color:${i?'#ff7a8a':'#4fa8ff'}">J${i+1}</div><div class="bar" style="width:160px"><i class="cHp"></i></div><div class="spBtns"><button class="act spS" data-pad="A">MISSILES</button><button class="act spM" data-pad="B">TRANS-<br>FORMER</button></div>`;
-    root.appendChild(d);const q=c=>d.querySelector(c),on=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.initAudio();fn();});
-    const h={hp:q('.cHp'),s:q('.spS'),m:q('.spM'),n:q('.spName')};on(h.s,()=>G.act('special',i));on(h.m,()=>G.act('transform',i));CH.push(h);}
-})();
-function setCoopUi(on){$('coopHud').style.display=on?'block':'none';document.body.classList.toggle('split',on);$('hud').classList.toggle('split',on);G.split=on;if(on)['btnSpecial','btnMode'].forEach(id=>$(id).style.display='none');}
 const Missions=G.Missions={
   get scene(){return scene;},
   prepare(){if(!scene)build();},
-  start(o){
+  start(){
     if(!scene)build();
-    mode=o&&o.mode==='surv'?'surv':'mission';coop=mode==='surv'&&!!(o&&o.coop);
     gameId++;clearWorld();
-    pilot.reset(0,90,Math.PI);reticle.visible=false;pilot2.r.group.visible=coop;pilot2.alive=coop;
-    score=0;gensLeft=4;bossSpawned=false;boss=null;gameTime=0;waveT=0;winT=0;kills=0;deathT=0;wave=0;waveQ=[];breakT=0;lives=coop?4:2;
-    if(mode==='surv'){pilot.reset(coop?-4:0,12,Math.PI);if(coop)pilot2.reset(4,12,Math.PI);pilot.respT=pilot2.respT=0;G.camT.set(0,0,12);camT2.set(4,0,12);for(let k=0;k<3;k++){const p=roadPos();addPickup(p.x,p.z);}breakT=4;}
-    else{G.camT.set(0,0,90);populate();}
-    G.active=Missions;state='play';G.playing=true;G.showGame(true);setCoopUi(coop);G.setTheme('missions');G.musicMood(0.65);G.music(true);
-    G.message(mode==='surv'?(coop?'SURVIE À DEUX : TENEZ LE PLUS LONGTEMPS POSSIBLE':'SURVIE : TIENS LE PLUS LONGTEMPS POSSIBLE'):'MISSION : DÉTRUIS LES 4 GÉNÉRATEURS',3.5);
+    pilot.reset(0,90,Math.PI);reticle.visible=false;
+    score=0;gensLeft=4;bossSpawned=false;boss=null;gameTime=0;waveT=0;winT=0;kills=0;deathT=0;
+    G.camT.set(0,0,90);populate();
+    G.active=Missions;state='play';G.playing=true;G.showGame(true);G.setTheme('missions');G.musicMood(0.65);G.music(true);
+    G.message('MISSION : DÉTRUIS LES 4 GÉNÉRATEURS',3.5);
   },
-  stop(){state='off';G.playing=false;G.music(false);if(scene)clearWorld();setCoopUi(false);G.renderer.setScissorTest(false);},
-  action(a,who){
+  stop(){state='off';G.playing=false;G.music(false);if(scene)clearWorld();},
+  action(a){
     if(a==='pause'||a==='hidden'){if(state==='play')G.pause(true);return;}
     if(state!=='play')return;
-    const p=coop&&who===1?pilot2:pilot;if(!p.alive)return;
-    if(a==='special')special(p);else if(a==='transform')p.transform(fx);
+    if(a==='special')special();else if(a==='transform')pilot.transform(fx);
   },
-  render(){
-    const R2=G.renderer;if(!coop){R2.render(scene,G.camera);return;}
-    const w=innerWidth,h=innerHeight;
-    [G.camera,cam2].forEach((c,i)=>{c.aspect=(w/2)/h;c.fov=58;c.updateProjectionMatrix();G.view(i*w/2,0,w/2,h);
-      for(const e of enemies)if(e.bar)e.bar.quaternion.copy(c.quaternion);R2.render(scene,c);});
-    G.viewReset();
-  },
-  get debug(){return {get wave(){return wave;},get lives(){return lives;},get enemies(){return enemies;},pilots:pls(),step:dt=>Missions.update(dt),get waveQ(){return waveQ;},set breakT(v){breakT=v;},damagePlayer};},
   update(dt){
     if(state==='end'){fx.update(dt);return;}
     if(state!=='play')return;
     gameTime+=dt;
-    if(coop){if(pilot.alive)pilot.control(dt,G.readPlayer(0,false),world);if(pilot2.alive)pilot2.control(dt,G.readPlayer(1,false),world);}
-    else{const inp=G.readInput(pilot.pos.x,pilot.pos.z);if(pilot.alive)pilot.control(dt,inp,world);}
-    if(mode==='surv')updateSurv(dt);
-    if(deathT>0){deathT-=dt;if(deathT<=0){end(false);return;}}
-    else if(mode==='mission'&&!pilot.alive){deathT=2.5;}
-    for(const q of pls())q.pose(dt,fx,gameTime);
+    const inp=G.readInput(pilot.pos.x,pilot.pos.z);
+    if(pilot.alive)pilot.control(dt,inp,world);
+    else{deathT-=dt;if(deathT<=0){end(false);return;}}
+    pilot.pose(dt,fx,gameTime);
     if(pilot.lock&&pilot.alive){reticle.visible=true;const L=pilot.lock;reticle.position.set(L.pos.x,L.type==='drone'?L.y:0.15,L.pos.z);reticle.rotation.z+=dt*4;const s=L.r/1.6;reticle.scale.set(s,s,1);}else reticle.visible=false;
     updateEnemies(dt);if(state!=='play')return;
     updateBullets(dt);updatePickups(dt);fx.update(dt);
     G.listener.x=pilot.pos.x;G.listener.z=pilot.pos.z;
-    const look=p=>{const car=p.mode==='car';return [p.pos.x+(car?p.vel.x*0.3:Math.sin(p.aimA)*3),p.pos.z+(car?p.vel.z*0.3:Math.cos(p.aimA)*3)];};
-    if(coop){city.occlusion(0,0,[{x:pilot.pos.x,z:pilot.pos.z,flip:false},{x:pilot2.pos.x,z:pilot2.pos.z,flip:false}]);
-      const off={y:G.camOff.y+6,z:G.camOff.z+4};G.shake*=Math.exp(-6*dt);const a=look(pilot),b=look(pilot2);
-      G.follow(G.camera,G.camT,a[0],a[1],dt,gameTime<0.05,false,off);G.follow(cam2,camT2,b[0],b[1],dt,gameTime<0.05,false,off);
-      CH.forEach((h,i)=>{const q=i?pilot2:pilot,nt=`J${i+1} · VAGUE ${wave} · ${enemies.filter(e=>!e.dead).length+waveQ.length} ENNEMIS · ${lives} VIES`;if(h.n.textContent!==nt)h.n.textContent=nt;h.hp.style.width=(Math.max(0,q.hp)/q.maxHp*100).toFixed(0)+'%';const t=q.alive?(q.mode==='car'?'TURBO':'MISSILES'):q.respT>0?`${Math.ceil(q.respT)} s`:'K.O.';if(h.s.textContent!==t)h.s.textContent=t;
-        h.s.style.setProperty('--p',(q.mode==='car'?1-Math.max(0,q.boostCd)/3:1-Math.max(0,q.missCd)/5).toFixed(2));});}
-    else{city.occlusion(pilot.pos.x,pilot.pos.z);const a=look(pilot);G.followCam(a[0],a[1],dt,gameTime<0.05);}
+    city.occlusion(pilot.pos.x,pilot.pos.z);
+    const car=pilot.mode==='car';
+    G.followCam(pilot.pos.x+(car?pilot.vel.x*0.3:Math.sin(pilot.aimA)*3),pilot.pos.z+(car?pilot.vel.z*0.3:Math.cos(pilot.aimA)*3),dt,gameTime<0.05);
     updatePointer();
-    const obj=mode==='surv'?`VAGUE ${wave}${breakT>0&&wave?' TERMINÉE':''} · ENNEMIS ${enemies.filter(e=>!e.dead).length+waveQ.length} · VIES ${lives}`:bossSpawned?(boss&&!boss.dead?'OBJECTIF : DÉTRUIRE GOLIATH':'SECTEUR SÉCURISÉ'):`GÉNÉRATEURS : ${4-gensLeft} / 4 DÉTRUITS`;
+    const obj=bossSpawned?(boss&&!boss.dead?'OBJECTIF : DÉTRUIRE GOLIATH':'SECTEUR SÉCURISÉ'):`GÉNÉRATEURS : ${4-gensLeft} / 4 DÉTRUITS`;
     G.hudPilot(pilot,String(score).padStart(7,'0'),obj);
     if(boss&&!boss.dead&&!(boss.dropT>0)){G.hud.bossWrap.style.display='block';G.hud.bossLbl.textContent='MÉGA-UNITÉ « GOLIATH »';G.hud.bossFill.style.width=(boss.hp/boss.maxHp*100)+'%';}else G.hud.bossWrap.style.display='none';
     drawMini();G.musicTick();
-    if(mode==='mission'){waveT+=dt;if(waveT>28&&pilot.alive){waveT=0;spawnWave(2,0);}}
+    waveT+=dt;if(waveT>28&&pilot.alive){waveT=0;spawnWave(2,0);}
   }
 };
 })();

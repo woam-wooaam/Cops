@@ -8,8 +8,8 @@ Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` 
 
 ## Carte du code (objet global `G`)
 - `www/js/core.js` : `G.loadModels` (robot + chars découpés caisse/tourelle : `TANK_T` petit, `HEAVY_T` gros = dread ; `prepCar` = forme voiture du robot), renderer, matériaux, ville, effets, robot (`G.buildRobot`, classe pilote), `G.perfTick`
-- `www/js/assault.js` : Assaut (solo / écran partagé / LAN / en ligne) ; variantes `opts.game` = `assault`|`koth`|`race` (`VAR`) ; médailles, super (`sup`), largages (`drop`), carte vivante (`live` : barils, accélérateurs, téléporteurs, météo) ; `G.Assault.debug` pour les tests
-- `www/js/missions.js` : Missions + Survie (`start({mode:'surv',coop})`, coop écran partagé) · `maps.js` : cartes (secteur, port, collines), `G.mapPicker`, `G.gamePicker`
+- `www/js/assault.js` : Assaut (solo / écran partagé / LAN / en ligne) ; variantes `opts.game` = `assault`|`koth`|`race`|`surv` (`VAR` ; survie = joueurs alliés contre le gang, équipe 2) ; médailles, super (`sup`), largages (`drop`), carte vivante (`live` : barils, accélérateurs, téléporteurs, météo) ; `G.Assault.debug` pour les tests
+- `www/js/missions.js` : mode Missions · `maps.js` : cartes (secteur, port, collines), `G.mapPicker`, `G.gamePicker`
 - `www/js/main.js` : menu + boucle `frame()` · `padui.js` : navigation manette
 - `www/js/tutorial.js` : didacticiel `G.Tutorial` (étapes + conditions) ; Assaut solo Secteur 7 avec `opts.tuto` : bot figé jusqu'à `G.Assault.release()`
 - `www/js/net.js` + `lobby.js` : LAN (plugin natif `LanPlugin.java`, BroadcastChannel en navigateur) et EN LIGNE (WebSocket vers `server/relay.js`, adresse intégrée et non affichée `G.Lobby.srv`, même interface G.Net ; `G.Net.useOnline()/useLan()`)
