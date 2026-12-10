@@ -11,6 +11,7 @@ Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` 
 - `www/js/assault.js` : mode Assaut (solo / écran partagé / LAN), `G.Assault.debug` pour les tests
 - `www/js/missions.js` : mode Missions · `maps.js` : cartes (secteur, port, collines)
 - `www/js/main.js` : menu + boucle `frame()` · `padui.js` : navigation manette
+- `www/js/tutorial.js` : didacticiel `G.Tutorial` (étapes + conditions) ; Assaut solo Secteur 7 avec `opts.tuto` : bot figé jusqu'à `G.Assault.release()`
 - `www/js/net.js` + `lobby.js` : LAN (plugin natif `LanPlugin.java`, BroadcastChannel en navigateur) et EN LIGNE (WebSocket vers `server/relay.js`, adresse intégrée et non affichée `G.Lobby.srv`, même interface G.Net ; `G.Net.useOnline()/useLan()`)
 - `server/relay.js` : serveur relais Node (Raspberry Pi) : présence + défi, codes de partie, relais, reconnexion ; guide `server/README.md`
 - `www/js/updater.js` + `UpdaterPlugin.java` : mise à jour via GitHub Releases

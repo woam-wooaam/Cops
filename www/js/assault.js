@@ -17,6 +17,7 @@ const MAXU=8,SNAP=1/15,SEND=1/20,AMMO_M=4,AMMO_H=3,MAX_MINES=6;
 const sgn=t=>t===0?1:-1;
 const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
 
+let tutoHold=false; // didacticiel : le bot reste immobile tant que le joueur apprend
 let MAP=G.Maps.secteur,COST=MAP.costs,frameN=0,moodT=0;
 const gdd=()=>MAP.rules==='gdd';
 const caches={};
@@ -1332,7 +1333,7 @@ const Assault=G.Assault={
     UPG=true; // améliorations toujours activestabs=['units','units'];
     for(const t of[0,1])for(const k of Object.keys(BUP))setBaseUp(t,k,0);
     turrets.forEach(t=>{if(t.base)t.maxHp=200;else if(t.link!==undefined){t.maxHp=80;t.boost=false;}t.hp=t.maxHp;});
-    points=gdd()?[30,30]:[40,40];nextUnitId=1;nextMineId=1;events=[];snapT=sendT=incomeT=incomeT2=0;spawnSeq=[0,0];respawnT=[0,0];alertT=[0,0];clock=0;winner=-1;lastSnapAt=0;lastRx=0;netWait=null;sid=(opts&&opts.sid)||0;$('netWait').style.display='none';hqHurtT=[-99,-99];outHurtT=[];
+    points=gdd()?[30,30]:[40,40];nextUnitId=1;nextMineId=1;events=[];snapT=sendT=incomeT=incomeT2=0;spawnSeq=[0,0];respawnT=[0,0];alertT=[0,0];clock=0;winner=-1;lastSnapAt=0;lastRx=0;netWait=null;sid=(opts&&opts.sid)||0;tutoHold=!!(opts&&opts.tuto);$('netWait').style.display='none';hqHurtT=[-99,-99];outHurtT=[];
     pilots[0].reset(0,MAP.spawnZ,Math.PI);pilots[1].reset(0,-MAP.spawnZ,0);pilots[0].net=pilots[1].net=null;
     if(r==='solo')loads[1]={pri:['mg','flame','zap'][(Math.random()*3)|0],sec:['missile','mortar','torp'][(Math.random()*3)|0]};
     pilots.forEach((p,i)=>{const L=loads[i]||{pri:'mg',sec:'missile'};p.pri=L.pri;p.sec=L.sec;p.missMax=(G.SEC[p.sec]||G.SEC.missile).cd;p.ammoM=AMMO_M;p.ammoH=AMMO_H;p.refT=0;p.heatOn=false;});
@@ -1352,9 +1353,11 @@ const Assault=G.Assault={
     setupBuyPanel();
     $('btnHeavy').style.display=gdd()&&!split()?'flex':'none';$('hqBars').style.display=gdd()?'block':'none';
     G.message(split()?`${MAP.name} — J1 BLEU contre J2 ROUGE`:`${MAP.name} — ÉQUIPE ${TEAM[myTeam].name}`,3,split()?'#fff':TEAM[myTeam].css);
-    if(r==='solo'){setTimeout(()=>{if(state==='play')G.message(`CAPITAINE ORAGE · ${diff.name}`,2.5,TEAM[1].css);},2600);G.say('Capitaine Orage entre en scène.');}else G.say('Assaut de secteur. Bonne chance.');
+    if(r==='solo'&&tutoHold){setTimeout(()=>{if(state==='play')G.message('DIDACTICIEL',2.5,'#ffe060');},2600);G.say('Didacticiel. Suis les consignes.');}
+    else if(r==='solo'){setTimeout(()=>{if(state==='play')G.message(`CAPITAINE ORAGE · ${diff.name}`,2.5,TEAM[1].css);},2600);G.say('Capitaine Orage entre en scène.');}else G.say('Assaut de secteur. Bonne chance.');
   },
   setPeer(id){peerId=id;},
+  release(){tutoHold=false;},get tutoHold(){return tutoHold;},
   get debug(){return {netLost,get netWait(){return netWait;},fx,fireSecondary,up,setBaseUp,setOutLvl,setOutpost,city,merged:caches[MAP.id]&&caches[MAP.id].merged,stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
   stop(){state='off';netWait=null;$('netWait').style.display='none';[$('upgInfo'),...SP.map(h=>h.upg)].forEach(el=>{el._h=null;el.style.display='none';});G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
     $('ptsWrap').style.display='none';$('hud').classList.remove('split');document.body.classList.remove('split');$('splitHud').style.display='none';G.renderer.setScissorTest(false);},
@@ -1405,7 +1408,7 @@ const Assault=G.Assault={
     if(role==='host'||role==='client')smoothRemote(other,dt);
     if(host){
       const p1=pilots[1];
-      if(role==='solo')botUpdate(dt);
+      if(role==='solo'&&!tutoHold)botUpdate(dt);
       else if(role==='host'){p1.inv-=dt;p1.missCd-=dt;p1.transT-=dt;p1.shieldT-=dt;p1.powerT-=dt;if(p1.alive)p1.gun(dt,hostWorld1);}
       if(role==='host'&&p1.alive&&p1.boostT>0)for(const s of solidsFor(1)){if(s.rammable&&!s.dead&&s.rammed!=='r'+p1.boostId&&Math.hypot(s.pos.x-p1.pos.x,s.pos.z-p1.pos.z)<s.r+p1.radius+0.4){s.rammed='r'+p1.boostId;hurt(s,45,1);}}
       for(const t of[0,1]){const p=pilots[t];

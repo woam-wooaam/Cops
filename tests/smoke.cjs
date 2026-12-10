@@ -94,6 +94,16 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       for(let i=0;i<60*20;i++)D.step(1/60);G.Assault.render();const st=G.Assault.state;G.Assault.stop();return st;});
     ok(s==='play','écran partagé',s);
 
+    const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
+      G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
+      const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
+      D().pilots[0].pos.x+=15;await w(1100);r.s1=G.Tutorial.step;
+      r.botHeld=Math.hypot(D().pilots[1].pos.x-bx,D().pilots[1].pos.z-bz)<0.5;
+      for(let i=0;i<7;i++)G.Tutorial.skip();r.s8=G.Tutorial.step;
+      const o=D().outposts[0];D().setOutpost(o,0,o.maxHp||100);await w(1100);r.last=G.Tutorial.step;r.released=!G.Assault.tutoHold;r.done=G.store.get('cops_tuto');
+      G.toMenu();await w(300);r.hidden=G.$('tuto').style.display;return r;});
+    ok(tu.s0===0&&tu.box==='block'&&tu.map==='secteur'&&tu.s1===1&&tu.botHeld&&tu.s8===8&&tu.last===9&&tu.released&&tu.done==='1'&&tu.hidden==='none','didacticiel',tu);
+
     const mi=await pg.evaluate(()=>{G.Missions.start();for(let i=0;i<60*20;i++)G.Missions.update(1/60);G.renderer.render(G.Missions.scene,G.camera);const r=!!G.Missions.scene;G.Missions.stop();return r;});
     ok(mi,'Missions');
 
