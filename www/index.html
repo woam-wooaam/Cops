@@ -57,8 +57,8 @@ body.perf #perfHud{display:block}
 #hud.split #hudL,#hud.split #hudR,#hud.split #objTxt{display:none}
 body.split #btnPause{right:auto;left:calc(50% - 48px);top:auto;bottom:calc(8px + env(safe-area-inset-bottom))}body.split #btnMute{right:auto;left:calc(50% + 4px);top:auto;bottom:calc(8px + env(safe-area-inset-bottom))}#hud.split #hudC{top:calc(4px + env(safe-area-inset-top));width:min(46vw,380px)}#hud.split #msg{font-size:15px;margin-top:96px}
 #splitHud{display:none;position:fixed;inset:0;z-index:7;pointer-events:none}
-#splitHud .sp{position:absolute;top:0;bottom:0;width:50%;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
-#splitHud .sp0{left:0;padding-left:calc(8px + env(safe-area-inset-left));border-right:2px solid rgba(159,216,255,.5)}#splitHud .sp1{right:0;padding-right:calc(8px + env(safe-area-inset-right))}
+#splitHud .sp,#coopHud .sp{position:absolute;top:0;bottom:0;width:50%;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+#splitHud .sp0,#coopHud .sp0{left:0;padding-left:calc(8px + env(safe-area-inset-left));border-right:2px solid rgba(159,216,255,.5)}#splitHud .sp1,#coopHud .sp1{right:0;padding-right:calc(8px + env(safe-area-inset-right))}
 .spTop{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
 .spName{font:900 12px 'Lilita One',sans-serif}.spBars .bar{width:110px;height:9px}.spBars .bar.heat{height:6px;width:80px;display:none}
 .spPts{font-size:12px;color:#ffe060}.spPts b{color:#fff;font-size:15px}
@@ -170,7 +170,7 @@ body.split #tuto{display:none!important}
 .duoGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media (max-width:700px){.duoGrid{grid-template-columns:1fr}.ldK{width:auto}}
 .logo{font-family:'Lilita One',sans-serif;font-weight:900;font-size:clamp(34px,8vw,64px);line-height:1;color:#fff;letter-spacing:2px;text-shadow:0 0 8px #2a8cff,0 0 24px #2a8cff,4px 4px 0 #ff2bd6}
 .sub{font-family:'Lilita One',sans-serif;font-size:clamp(12px,2.4vw,15px);color:#ffe060;margin:8px 0 14px;text-shadow:0 0 6px #ff8a00}
-.modes{display:grid;grid-template-columns:2fr 3fr;gap:16px;margin:0 auto 8px;max-width:900px}.gc{display:grid;gap:8px}.g2 .gc{grid-template-columns:1fr 1fr}.g3 .gc{grid-template-columns:1fr 1fr 1fr}.gt{font:400 13px 'Lilita One',sans-serif;color:#fff;letter-spacing:1px;text-align:left;margin:0 0 5px 4px;opacity:.85}.foot{display:flex;justify-content:center;flex-wrap:wrap}.grp{display:flex;flex-direction:column}.grp .gc{flex:1}.gc .mode{display:flex;flex-direction:column;justify-content:flex-start}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0 auto 8px;max-width:900px}.gc{display:grid;gap:8px}.g2 .gc{grid-template-columns:1fr 1fr 1fr}.g3 .gc{grid-template-columns:1fr 1fr 1fr}.gt{font:400 13px 'Lilita One',sans-serif;color:#fff;letter-spacing:1px;text-align:left;margin:0 0 5px 4px;opacity:.85}.foot{display:flex;justify-content:center;flex-wrap:wrap}.grp{display:flex;flex-direction:column}.grp .gc{flex:1}.gc .mode{display:flex;flex-direction:column;justify-content:flex-start}
 .mode{border:2px solid #9fd8ff;background:rgba(10,20,50,.7);color:#fff;padding:12px;min-height:96px;text-align:left;cursor:pointer;box-shadow:0 0 12px rgba(60,160,255,.35)}
 .mode b{display:block;font:900 18px 'Lilita One',sans-serif;color:#ffe060;margin-bottom:4px}
 .mode span{font-size:13px;color:#cfe6ff;line-height:1.35}
@@ -241,7 +241,7 @@ html,body{letter-spacing:.3px}
 .logo{color:#ffd23a!important;text-shadow:var(--ol),0 6px 0 var(--ink),0 10px 18px rgba(0,0,0,.4)!important;letter-spacing:1px}
 .sub{color:#fff!important;text-shadow:var(--ol)!important}
 .mode{border:4px solid var(--ink)!important;border-radius:18px!important;background:linear-gradient(#5aa8ff,#2a62d0)!important;box-shadow:0 6px 0 var(--ink),inset 0 4px 0 rgba(255,255,255,.3)!important;transition:transform .1s}
-.mode.solo{background:linear-gradient(#ffb85a,#f07a20)!important}.mode.duo{background:linear-gradient(#c49aff,#8a4ae0)!important}.mode.net{background:linear-gradient(#5ee0a8,#1fa070)!important}.mode.lan{background:linear-gradient(#ff7a9a,#e03a60)!important}
+.mode.solo{background:linear-gradient(#ffb85a,#f07a20)!important}.mode.duo{background:linear-gradient(#c49aff,#8a4ae0)!important}.mode.net{background:linear-gradient(#5ee0a8,#1fa070)!important}.mode.surv{background:linear-gradient(#ff8a9a,#c8324a)!important}.mode.lan{background:linear-gradient(#ff7a9a,#e03a60)!important}
 .mode:active{transform:translateY(4px)}
 .mode b{color:#fff!important;text-shadow:var(--ol)}.mode span{color:#f0f6ff!important;text-shadow:0 1px 0 var(--ink)}
 .go{border:4px solid var(--ink)!important;border-radius:16px!important;background:linear-gradient(#ffe070,#ffb020)!important;color:var(--ink)!important;box-shadow:0 6px 0 var(--ink)!important}
@@ -317,9 +317,10 @@ html,body{letter-spacing:.3px}
   <div class="sub">UNITÉ X-9 · SECTEUR LOS ANGELES · 2098</div>
   <div id="updBanner"><span id="updTxt"></span><button id="btnUpd">INSTALLER</button></div>
   <div class="modes">
-    <div class="grp g2"><div class="gt">SOLO</div><div class="gc">
+    <div class="grp g2"><div class="gt">SOLO · COOP</div><div class="gc">
       <button class="mode" id="btnMissions"><b>MISSIONS</b><span>Détruis les 4 générateurs du gang puis le Goliath.</span></button>
       <button class="mode solo" id="btnSolo"><b>ASSAUT</b><span>1 contre 1 face au robot Capitaine Orage.</span></button>
+      <button class="mode surv" id="btnSurv"><b>SURVIE</b><span>Vagues sans fin. Seul ou à deux.</span></button>
     </div></div>
     <div class="grp g3"><div class="gt">MULTIJOUEUR · 1 CONTRE 1</div><div class="gc">
       <button class="mode duo" id="btnSplit"><b>À DEUX</b><span>Même écran : tablette ou 2 manettes.</span></button>
@@ -388,6 +389,15 @@ html,body{letter-spacing:.3px}
     <button class="mode lan" data-d="difficile" id="dDiff"><b>DIFFICILE</b><span>Précis, agressif, plus riche.</span></button>
   </div>
   <div class="row"><button class="go alt" id="btnSoloBack">◀ MENU</button></div>
+</div></div>
+<div class="ov" id="survOv" style="display:none"><div class="panel">
+  <div class="h2">SURVIE</div>
+  <div class="note">Des vagues d'ennemis de plus en plus fortes, un boss Goliath toutes les 5 vagues. Une vie bonus toutes les 3 vagues.<br><span id="survRec"></span></div>
+  <div class="diffs">
+    <button class="mode" id="btnSurvSolo"><b>SEUL</b><span>2 vies de réserve.</span></button>
+    <button class="mode duo" id="btnSurvDuo"><b>À DEUX</b><span>Même écran, 2 manettes ou tablette. 4 vies partagées.</span></button>
+  </div>
+  <div class="row"><button class="go alt" id="btnSurvBack">◀ MENU</button></div>
 </div></div>
 <div class="ov" id="splitOv" style="display:none"><div class="panel">
   <div class="h2">À DEUX SUR LE MÊME ÉCRAN</div>

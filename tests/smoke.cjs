@@ -131,6 +131,14 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     await pg.waitForTimeout(2800);await pg.evaluate(()=>{G.Assault.stop();G.toMenu();});
     ok(md.hills>=3&&md.k0>=4&&md.botHill<16&&md.kEnd==='end'&&md.car&&md.cd&&md.botProg>=1&&md.rEnd==='end','modes Roi de la colline et Course',md);
 
+    const sv=await pg.evaluate(()=>{const M=G.Missions,r={};M.start({mode:'surv',coop:true});const D=M.debug;
+      for(let i=0;i<60*5;i++)D.step(1/60);r.w1=D.wave;r.q=D.waveQ.length+D.enemies.filter(e=>!e.dead).length;
+      for(let i=0;i<60*8;i++)D.step(1/60);r.en=D.enemies.filter(e=>!e.dead).length;
+      D.enemies.forEach(e=>{e.dead=true;});D.waveQ.length=0;for(let i=0;i<60*7.5;i++)D.step(1/60);r.w2=D.wave;
+      const [a,b]=D.pilots;a.inv=b.inv=0;D.damagePlayer(999,a);r.l1=D.lives;for(let i=0;i<60*6.5;i++)D.step(1/60);r.back=a.alive;
+      G.renderer.render(M.scene,G.camera);M.render();r.split=G.split;M.stop();r.split2=G.split;return r;});
+    ok(sv.w1===1&&sv.q>=4&&sv.en>=1&&sv.w2===2&&sv.l1===3&&sv.back&&sv.split&&!sv.split2,'Survie à deux (vagues, vies, retour, écran partagé)',sv);
+
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
       const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
