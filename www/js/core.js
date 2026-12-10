@@ -718,11 +718,12 @@ addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
   const rep=keys[e.code];keys[e.code]=true;G.initAudio();if(rep)return;
   if(G.split){ // J1 : ZQSD + F tir, G spécial, H transformer, T mine · J2 : flèches + L tir, K spécial, J transformer, I mine
-    const m={KeyG:['special',0],KeyH:['transform',0],KeyT:['heavy',0],KeyY:['tab',0],KeyK:['special',1],KeyJ:['transform',1],KeyI:['heavy',1],KeyO:['tab',1]}[e.code];
+    const m={KeyG:['special',0],KeyH:['transform',0],KeyT:['heavy',0],KeyY:['tab',0],KeyK:['special',1],KeyJ:['transform',1],KeyI:['heavy',1],KeyO:['tab',1],KeyV:['super',0],KeyU:['super',1]}[e.code];
     if(m)act(m[0],m[1]);if(e.code==='Escape'||e.code==='KeyP')act('pause');if(e.code.startsWith('Arrow'))e.preventDefault();return;}
   if(e.code==='Space'){act('special');e.preventDefault();}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyE')act('transform');
   if(e.code==='KeyF'||e.code==='KeyR')act('heavy');
+  if(e.code==='KeyC'||e.code==='KeyX')act('super');
   if(e.code==='KeyU')act('tab');
   if(e.code==='Escape'||e.code==='KeyP')act('pause');
 });
@@ -731,6 +732,7 @@ G.btn=function(id,fn){$(id).addEventListener('pointerdown',e=>{e.preventDefault(
 G.btn('btnSpecial',()=>act('special'));
 G.btn('btnMode',()=>act('transform'));
 G.btn('btnHeavy',()=>act('heavy'));
+G.btn('btnSuper',()=>act('super'));
 G.btn('btnPause',()=>act('pause'));
 G.btn('btnMute',()=>{A.muted=!A.muted;if(A.master)A.master.gain.value=A.muted?0:0.9;G.store.set('cops_muted',A.muted?'1':'0');$('btnMute').style.opacity=A.muted?0.4:1;});
 $('btnMute').style.opacity=A.muted?0.4:1;
@@ -747,7 +749,7 @@ G.pollPads=function(){
   if(G.padUI&&G.padUI.active()){for(let i=0;i<2;i++){const p=pad(i);if(p)padPrev[i]=p.buttons.map(x=>x.pressed);}return;}
   for(let i=0;i<2;i++){const p=pad(i);if(!p)continue;const who=G.split?i:0;if(!G.split&&i>0)break;
     const b=p.buttons.map(x=>x.pressed),prev=padPrev[i];
-    const map={0:'special',1:'transform',2:'heavy',3:'tab',9:'pause',12:'buy:tank',15:'buy:gun',13:'buy:dread',14:'buy:fort',4:'lane:-1',5:'lane:1'};
+    const map={0:'special',1:'transform',2:'heavy',3:'tab',6:'super',9:'pause',12:'buy:tank',15:'buy:gun',13:'buy:dread',14:'buy:fort',4:'lane:-1',5:'lane:1'};
     for(const k in map)if(b[k]&&!prev[k])act(map[k],who);
     padPrev[i]=b;}
 };

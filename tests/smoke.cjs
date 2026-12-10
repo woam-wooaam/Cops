@@ -94,6 +94,22 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       for(let i=0;i<60*20;i++)D.step(1/60);G.Assault.render();const st=G.Assault.state;G.Assault.stop();return st;});
     ok(s==='play','écran partagé',s);
 
+    const fun=await pg.evaluate(()=>{const A=G.Assault;A.start('solo','J1','Bot','facile','secteur',[null,null],{upg:true});const D=A.debug,P=D.pilots,r={};
+      // super laser : jauge pleine, cible devant
+      D.sup[0]=100;const e=P[1];e.inv=0;e.pos.set(P[0].pos.x,0,P[0].pos.z-12);P[0].aimA=Math.PI;const hp0=e.hp;A.action('super');r.laser=hp0-e.hp;r.supAfter=D.sup[0];
+      e.pos.set(0,0,-118);
+      // largage : apparaît, tombe, ramassé
+      D.dropT=0;D.step(1/60);r.drop=!!D.drop;for(let i=0;i<60*3.2;i++)D.step(1/60);r.landed=D.drop&&D.drop.t===0;
+      if(D.drop){D.drop.type='dmg';P[0].pos.set(D.drop.x,0,D.drop.z);D.step(1/60);}r.dmgT=P[0].dmgT>0;r.dropGone=!D.drop;
+      // médaille : double élimination
+      // ralenti final : QG détruit
+      const h=D.hqs[1];D.hurt(h,99999,0);r.state=A.state;r.titleEarly=G.$('endTitle').textContent;G.$('endTitle').textContent='';
+      return r;});
+    ok(fun.laser>=100&&fun.supAfter<100&&fun.drop&&fun.landed&&fun.dmgT&&fun.dropGone&&fun.state==='end','super attaque, largage, fin au ralenti',fun);
+    await pg.waitForTimeout(2900);
+    const endShown=await pg.evaluate(()=>{const r=G.$('endTitle').textContent;G.Assault.stop();G.toMenu();return r;});
+    ok(endShown==='VICTOIRE','écran de fin après le ralenti',endShown);
+
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
       const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
