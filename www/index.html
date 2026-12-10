@@ -111,6 +111,26 @@ body.split #tuto{display:none!important}
 #medal.pop{animation:medal 1.7s ease-out forwards}
 @keyframes medal{0%{transform:translate(-50%,-50%) scale(2.4);opacity:0}12%{transform:translate(-50%,-50%) scale(.92);opacity:1}20%{transform:translate(-50%,-50%) scale(1.06)}80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
 @media (max-height:440px){#medal{font-size:34px}}
+#guideOv{align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px}
+.gdPanel{width:min(1100px,100%);max-height:calc(100vh - 20px);display:flex;flex-direction:column;background:linear-gradient(#2a1a5a,#1c1240);border:4px solid #1a1030;border-radius:22px;box-shadow:0 8px 0 #1a1030,0 0 40px rgba(120,80,255,.35);padding:12px 14px;box-sizing:border-box;color:#fff}
+.gdHead{display:flex;align-items:center;justify-content:space-between;gap:10px}.gdHead .h2{margin:0}.gdHead .go{padding:6px 14px;font-size:13px}
+.gdTabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.gdTab{flex:1;min-width:110px;border:3px solid #1a1030;border-radius:12px;background:linear-gradient(#3a2a78,#2a1c5c);color:#cfc6ff;font:400 13px 'Lilita One',sans-serif;padding:7px 6px;cursor:pointer;box-shadow:0 3px 0 #1a1030}
+.gdTab.sel{background:linear-gradient(#ffe48a,#f0b020);color:#1a1030}
+.gdBody{overflow:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;flex:1}
+.gdGrid{display:grid;gap:10px}.gdGrid.g2{grid-template-columns:1fr 1fr}.gdGrid.g3{grid-template-columns:repeat(3,1fr)}.gdGrid.g4{grid-template-columns:repeat(4,1fr)}
+.gdCard{background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.12);border-radius:14px;padding:10px;text-align:left;font-size:13px;line-height:1.4;color:#dcd6ff}
+.gdCard h3{margin:0 0 6px;font:400 17px 'Lilita One',sans-serif;color:#ffe060;text-shadow:0 2px 0 #1a1030;letter-spacing:.5px}
+.gdCard p{margin:0}.gdCard b{color:#fff}
+.gdCard.img{display:flex;gap:10px;align-items:center}.gdCard.img img{width:45%;max-width:240px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:3px solid #1a1030;flex:none}
+.gdCard.unit img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:3px solid #1a1030;display:block;margin-bottom:8px}
+.cost{float:right;font-size:13px;background:#ffe060;color:#1a1030;border-radius:8px;padding:1px 7px;text-shadow:none}
+.keys{list-style:none;margin:0;padding:0}.keys li{margin:5px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.keys li.sub{display:block;margin-top:9px;font-size:12px;opacity:.9}
+kbd{display:inline-block;min-width:22px;text-align:center;font:400 12px 'Lilita One',sans-serif;color:#1a1030;background:linear-gradient(#fff,#d8d4ee);border:2px solid #1a1030;border-bottom-width:4px;border-radius:7px;padding:1px 6px}
+kbd.pa{background:#6fdc6f}kbd.pb{background:#ff7070}kbd.px{background:#6aa8ff}kbd.py{background:#ffd84a}
+.gdNote{margin:10px 2px 0;font-size:12px;color:#b8b0e8;text-align:center}
+@media (max-width:900px){.gdGrid.g4{grid-template-columns:1fr 1fr}.gdGrid.g3{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.gdGrid.g2,.gdGrid.g3{grid-template-columns:1fr}.gdTab{min-width:30%}}
 #buyPanel{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));display:none;gap:6px;align-items:stretch;background:rgba(6,4,20,.78);border:2px solid #ffe060;padding:6px;box-shadow:0 0 14px rgba(255,200,60,.5);max-width:calc(100vw - 300px)}
 #buyPanel.show{display:flex}
 #buyPanel .bt{min-width:64px;min-height:48px;border:2px solid #9fd8ff;background:rgba(20,40,80,.6);color:#fff;font:700 10px 'Lilita One',sans-serif;padding:4px 6px;line-height:1.3}
@@ -181,9 +201,6 @@ body.split #tuto{display:none!important}
 .maps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px auto;max-width:640px}.maps.games .mapb{border-color:#ffe060}.maps.games .mapb.sel{background:linear-gradient(#ffe48a,#f0b020);color:#1a1030}
 .mapb{flex:1 1 220px;max-width:300px;border:2px solid #556;background:rgba(10,20,50,.6);color:#cfe6ff;padding:8px 10px;min-height:52px;text-align:left;font:13px 'Lilita One',sans-serif;cursor:pointer}
 .mapb b{display:block;font:900 14px 'Lilita One',sans-serif;color:#fff}.mapb.sel{border-color:#ffe060;box-shadow:0 0 12px rgba(255,200,60,.5)}.mapb.sel b{color:#ffe060}
-details.help{font-size:13px;color:#9fd8ff;max-width:520px;margin:0 auto;text-align:left}
-details.help summary{cursor:pointer;text-align:center;padding:6px}
-details.help p{margin:4px 0;color:#cfe6ff}
 .hi,.ver{margin-top:8px;font-size:13px;color:#9fd8ff}
 .ver{color:#6f88aa}
 #updBanner{display:none;align-items:center;justify-content:center;gap:10px;margin:0 auto 12px;max-width:520px;border:2px solid #7dffb0;background:rgba(10,40,20,.8);padding:8px 10px;font-size:14px;color:#cfffe0;flex-wrap:wrap}
@@ -327,17 +344,7 @@ html,body{letter-spacing:.3px}
       <button class="mode net" id="btnOnline"><b>EN LIGNE</b><span>Par internet, 4G ou wifi.</span></button>
     </div></div>
   </div>
-  <div class="foot"><button class="opt" id="btnTuto">🎓 DIDACTICIEL</button><button class="opt" id="btnShare">📲 PARTAGER</button><button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button></div>
-  <details class="help"><summary>Commandes et règles</summary>
-    <p><b>Pouce gauche</b> : déplacer · <b>pouce droit</b> : viser et tirer (visée assistée).</p>
-    <p><b>MISSILES</b> (robot) : salve à tête chercheuse · <b>TURBO</b> (hovercar) : charge qui écrase les unités. La hovercar va 2× plus vite mais encaisse plus.</p>
-    <p><b>Assaut</b> (solo contre le robot ou en wifi) : détruis une tourelle neutre ou ennemie pour la capturer. Les points servent à acheter des unités dans ta base ou un avant-poste. Les tanks suivent la voie choisie (G, C, D). Le premier tank qui entre dans la base adverse gagne la partie.</p>
-    <p><b>Port de San Pedro</b> (règles du descriptif) : reste dans la zone d'un avant-poste pour le capturer (sans ennemi dedans). Chaque avant-poste rapporte +1 point/s, active ses tourelles, soigne et recharge tes munitions. Les tanks qui entrent dans la base adverse frappent le QG ; quand les tourelles de base tombent, le bouclier du QG disparaît et tu peux le détruire toi-même. Ton arme surchauffe ; missiles et mines sont limités. La hovercar peut traverser le canal.</p>
-    <p><b>Améliorations</b> (option) : dans ta base, onglet AMÉLIORER du panneau d'achat : tourelles blindées, atelier (unités +20 % de blindage par niveau), maintenance, bouclier du QG (Port). Dans un avant-poste : niveau 2 (plus solide), puis Relais (revenu), Usine (unités −30 %) ou Bastion (soin, capture adverse plus lente). Un avant-poste capturé perd ses améliorations.</p>
-    <p><b>Bonus</b> : réparation (vert), bouclier anti-émeute (cyan), surpuissance (orange), munitions (jaune) apparaissent sur la carte. Un seul Dreadnought et une seule Forteresse par équipe à la fois ; les hélicos gardent la base.</p>
-    <p><b>Manette</b> : dans les menus, croix ou stick gauche pour choisir, A valider, B retour, Start reprendre. En jeu : sticks pour bouger et viser (ou gâchette droite), A spécial, B transformer, X mine, Y onglet améliorations, croix pour acheter, LB/RB voie, Start pause.</p>
-    <p><b>Clavier</b> : ZQSD / flèches, souris pour viser, Espace spécial, F mine, Maj ou E transformer, Échap pause.</p>
-  </details>
+  <div class="foot"><button class="opt" id="btnTuto">🎓 DIDACTICIEL</button><button class="opt" id="btnGuide">📖 COMMANDES ET RÈGLES</button><button class="opt" id="btnShare">📲 PARTAGER</button><button class="opt" id="optGfx"></button><button class="opt" id="optFps"></button></div>
   <div class="hi" id="hiTxt"></div>
   <div class="ver" id="verTxt"></div>
 </div></div>
@@ -388,6 +395,78 @@ html,body{letter-spacing:.3px}
     <button class="mode lan" data-d="difficile" id="dDiff"><b>DIFFICILE</b><span>Précis, agressif, plus riche.</span></button>
   </div>
   <div class="row"><button class="go alt" id="btnSoloBack">◀ MENU</button></div>
+</div></div>
+<div class="ov" id="guideOv" style="display:none"><div class="gdPanel">
+  <div class="gdHead"><div class="h2">COMMANDES ET RÈGLES</div><button class="go alt" id="btnGuideBack">✕ FERMER</button></div>
+  <div class="gdTabs" id="gdTabs">
+    <button class="gdTab sel" data-t="cmd">🎮 COMMANDES</button><button class="gdTab" data-t="bot">🤖 TON ROBOT</button><button class="gdTab" data-t="modes">🏁 MODES</button>
+    <button class="gdTab" data-t="units">🛡️ UNITÉS</button><button class="gdTab" data-t="map">🗺️ CARTE</button><button class="gdTab" data-t="upg">⚙️ BASE</button>
+  </div>
+  <div class="gdBody padScroll" id="gdBody">
+  <section data-t="cmd">
+    <div class="gdGrid g3">
+      <div class="gdCard"><h3>📱 ÉCRAN TACTILE</h3><ul class="keys">
+        <li><kbd>Pouce gauche</kbd>se déplacer</li><li><kbd>Pouce droit</kbd>viser et tirer (visée assistée)</li>
+        <li><kbd>MISSILES</kbd>salve (robot) · turbo (hovercar)</li><li><kbd>TRANSFORMER</kbd>robot ⇄ hovercar</li>
+        <li><kbd>MINE</kbd>pose une mine</li><li><kbd>SUPER</kbd>quand la jauge brille</li><li><kbd>Panneau du bas</kbd>acheter dans ta base</li></ul></div>
+      <div class="gdCard"><h3>🎮 MANETTE</h3><ul class="keys">
+        <li><kbd>Stick G</kbd>se déplacer</li><li><kbd>Stick D</kbd>viser (tir auto) · <kbd>RT</kbd> tirer</li>
+        <li><kbd class="pa">A</kbd>missiles / turbo</li><li><kbd class="pb">B</kbd>transformer</li><li><kbd class="px">X</kbd>mine · <kbd>LT</kbd> super</li>
+        <li><kbd>Croix</kbd>acheter : ▲ tank ◀ forteresse ▼ dread ▶ hélico</li><li><kbd class="py">Y</kbd>onglet améliorer · <kbd>LB</kbd><kbd>RB</kbd> voie</li><li><kbd>Start</kbd>pause · <kbd>Select</kbd> passer (didacticiel)</li></ul></div>
+      <div class="gdCard"><h3>⌨️ CLAVIER</h3><ul class="keys">
+        <li><kbd>Z Q S D</kbd>/ flèches : se déplacer</li><li><kbd>Souris</kbd>viser · <kbd>Clic</kbd> tirer</li>
+        <li><kbd>Espace</kbd>missiles / turbo</li><li><kbd>Maj</kbd>ou <kbd>E</kbd> transformer</li><li><kbd>F</kbd>mine · <kbd>C</kbd> super</li><li><kbd>Échap</kbd>pause</li>
+        <li class="sub"><b>À deux au clavier</b><br>J1 : ZQSD, F tir, G spécial, H transformer, T mine, V super<br>J2 : flèches, L tir, K spécial, J transformer, I mine, U super</li></ul></div>
+    </div>
+  </section>
+  <section data-t="bot" hidden>
+    <div class="gdGrid g2">
+      <div class="gdCard img"><img loading="lazy" src="img/guide/robot.jpg" alt=""><div><h3>MODE ROBOT</h3><p>Solide et polyvalent. Son canon <b>surchauffe</b> : relâche la détente quand la barre rougit. <b>MISSILES</b> : salve à tête chercheuse (munitions limitées).</p></div></div>
+      <div class="gdCard img"><img loading="lazy" src="img/guide/car.jpg" alt=""><div><h3>MODE HOVERCAR</h3><p><b>2× plus rapide</b> mais plus fragile. <b>TURBO</b> : une charge qui <b>écrase</b> les unités au sol. Traverse le canal du Port.</p></div></div>
+      <div class="gdCard img"><img loading="lazy" src="img/guide/super.jpg" alt=""><div><h3>SUPER ATTAQUE</h3><p>La jauge se remplit en infligeant des dégâts (+15 par pilote abattu). Robot : <b>frappe laser</b> en ligne droite. Hovercar : <b>onde de choc</b> autour de toi.</p></div></div>
+      <div class="gdCard img"><img loading="lazy" src="img/guide/barrel.jpg" alt=""><div><h3>MINES ET MUNITIONS</h3><p>Missiles et mines sont limités ; ils se rechargent dans ta base et tes avant-postes. Une mine explose au passage d'un ennemi.</p></div></div>
+    </div>
+  </section>
+  <section data-t="modes" hidden>
+    <div class="gdGrid g2">
+      <div class="gdCard img"><img loading="lazy" src="img/guide/mode_assault.jpg" alt=""><div><h3>ASSAUT</h3><p>Capture les avant-postes, achète des unités, fais tomber les tourelles de la base adverse : son <b>bouclier</b> disparaît. Détruis son <b>QG</b> pour gagner.</p></div></div>
+      <div class="gdCard img"><img loading="lazy" src="img/guide/mode_koth.jpg" alt=""><div><h3>ROI DE LA COLLINE</h3><p>Une seule zone, qui se <b>déplace toutes les 45 s</b>. Seul dans la zone, ton équipe marque 1 à 2 points/s. Premier à <b>100</b>.</p></div></div>
+      <div class="gdCard img"><img loading="lazy" src="img/guide/mode_race.jpg" alt=""><div><h3>COURSE</h3><p><b>4 tours</b> en hovercar. Passe les arches dans l'ordre (la flèche jaune montre la suivante). Turbo, tirs et mines permis.</p></div></div>
+      <div class="gdCard img"><img loading="lazy" src="img/guide/mode_surv.jpg" alt=""><div><h3>SURVIE</h3><p>Seul ou <b>en équipe</b> contre les vagues du gang. Un <b>Goliath</b> toutes les 5 vagues, une vie bonus toutes les 3. Tiens le plus longtemps possible.</p></div></div>
+    </div>
+    <p class="gdNote">Les modes se choisissent avant la partie : contre le Capitaine Orage (ASSAUT), À DEUX, en LAN ou EN LIGNE. <b>MISSIONS</b> : campagne solo, détruis les 4 générateurs puis le Goliath.</p>
+  </section>
+  <section data-t="units" hidden>
+    <div class="gdGrid g4">
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_tank.jpg" alt=""><h3>HOVERTANK <span class="cost">15</span></h3><p>Rapide et bon marché. Suit sa voie jusqu'à la base ennemie.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_dread.jpg" alt=""><h3>DREADNOUGHT <span class="cost">50</span></h3><p>Forteresse lente, deux canons. Un seul à la fois par équipe.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_gun.jpg" alt=""><h3>HÉLICO <span class="cost">20</span></h3><p>Garde ta base et abat les tanks qui approchent.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_fort.jpg" alt=""><h3>FORTERESSE <span class="cost">50</span></h3><p>Dirigeable blindé, longue portée. Un seul à la fois.</p></div>
+    </div>
+    <p class="gdNote">Achète dans ta base ou un avant-poste (panneau du bas). Choisis la voie : gauche, centre ou droite. 8 unités maximum.</p>
+  </section>
+  <section data-t="map" hidden>
+    <div class="gdGrid g3">
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/outpost.jpg" alt=""><h3>AVANT-POSTE</h3><p>Reste dans sa zone, sans ennemi, pour le capturer : <b>+1 point/s</b>, soins, munitions et tourelles.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/drop.jpg" alt=""><h3>LARGAGE</h3><p>Toutes les 60 à 90 s au centre : bouclier, dégâts ×2, munitions illimitées ou <b>frappe orbitale</b>.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/barrel.jpg" alt=""><h3>BARIL EXPLOSIF</h3><p>Tire dessus ou fonce dedans au turbo : explosion en chaîne sur les ennemis proches.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/pad.jpg" alt=""><h3>ACCÉLÉRATEUR</h3><p>En hovercar : turbo gratuit et petit saut.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/portal.jpg" alt=""><h3>TÉLÉPORTEUR</h3><p>Deux paires relient les voies extérieures : raccourci vers le flanc adverse.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/night.jpg" alt=""><h3>MÉTÉO</h3><p>Chaque partie peut se jouer de <b>nuit</b> ou sous la <b>tempête</b>.</p></div>
+    </div>
+  </section>
+  <section data-t="upg" hidden>
+    <div class="gdGrid g2">
+      <div class="gdCard img"><img loading="lazy" src="img/guide/hq.jpg" alt=""><div><h3>QG ET BASE</h3><p>Tes tanks qui entrent dans la base adverse frappent le QG. Quand ses <b>tourelles de base</b> tombent, son bouclier disparaît et tu peux le détruire toi-même.</p></div></div>
+      <div class="gdCard"><h3>⚙️ AMÉLIORATIONS</h3><ul class="keys">
+        <li><kbd>Base</kbd>onglet AMÉLIORER du panneau d'achat</li>
+        <li><kbd>Tourelles</kbd>tourelles de base blindées</li><li><kbd>Atelier</kbd>unités +20 % de blindage par niveau</li>
+        <li><kbd>Maintenance</kbd>réparation plus rapide</li><li><kbd>Bouclier QG</kbd>le QG encaisse moins</li>
+        <li><kbd>Avant-poste</kbd>niveau 2, puis Relais (revenu), Usine (unités −30 %) ou Bastion (soin)</li></ul>
+        <p class="gdNote">Un avant-poste capturé par l'ennemi perd ses améliorations.</p></div>
+    </div>
+  </section>
+  </div>
 </div></div>
 <div class="ov" id="shareOv" style="display:none"><div class="panel">
   <div class="h2">PARTAGER LE JEU</div>

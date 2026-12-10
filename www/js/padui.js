@@ -3,9 +3,9 @@
    La surbrillance n'apparaît qu'après une action à la manette ; un toucher d'écran la masque. */
 (function(){
 const $=G.$;
-const OVS=['endOv','netWait','pauseOv','lanOv','soloOv','shareOv','splitOv','menu'];
+const OVS=['endOv','netWait','pauseOv','lanOv','soloOv','shareOv','guideOv','splitOv','menu'];
 const SEL='button,input,summary,.room,.mapb,.ldb';
-const BACK=['btnResume','btnSoloBack','btnShareBack','btnSplitBack','btnJoinCancel','btnHostCancel','btnLanBack'];
+const BACK=['btnResume','btnSoloBack','btnShareBack','btnGuideBack','btnSplitBack','btnJoinCancel','btnHostCancel','btnLanBack'];
 let cur=null,lastOv=null,mode=false,prev=[[],[]],held=null,repT=0;
 
 // style.display (inline) d'abord : évite getComputedStyle à chaque image quand une manette est branchée (Shield)
@@ -76,6 +76,7 @@ function loop(now){
     if(any&&!mode){mode=true;if(cur&&items(ov).includes(cur))cur.classList.add('gpf');else pickDefault(ov);prev[i]=b;held=dir;repT=0.38;dir=null;return;}
     if(edge(0)){if(!cur)pickDefault(ov);else activate();}
     if(edge(1))back();
+    if(ov.id==='guideOv'&&G.guideTab){if(edge(4))G.guideTab(-1);if(edge(5))G.guideTab(1);const sy=p.axes[3]||0;if(Math.abs(sy)>0.2)$('gdBody').scrollTop+=sy*dt*700;}
     if(edge(9)){if(ov.id==='pauseOv'){const r=$('btnResume');if(r){setCur(r);activate();}}else activate();}
     prev[i]=b;
   });

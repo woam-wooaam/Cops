@@ -27,11 +27,17 @@ G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('shareOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
+  $('lanOv').style.display='none';$('shareOv').style.display='none';$('guideOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };
 G.btn('btnMissions',()=>{$('menu').style.display='none';G.Missions.start();});
+// page Commandes et règles : onglets (LB/RB à la manette)
+const gdTab=k=>{document.querySelectorAll('#gdTabs .gdTab').forEach(b=>b.classList.toggle('sel',b.dataset.t===k));document.querySelectorAll('#gdBody section').forEach(s=>s.hidden=s.dataset.t!==k);$('gdBody').scrollTop=0;};
+document.querySelectorAll('#gdTabs .gdTab').forEach(b=>b.addEventListener('click',()=>gdTab(b.dataset.t)));
+G.guideTab=d=>{const L=[...document.querySelectorAll('#gdTabs .gdTab')],i=L.findIndex(b=>b.classList.contains('sel'));gdTab(L[(i+d+L.length)%L.length].dataset.t);};
+G.btn('btnGuide',()=>{$('menu').style.display='none';$('guideOv').style.display='flex';gdTab('cmd');});
+G.btn('btnGuideBack',()=>{$('guideOv').style.display='none';G.toMenu();});
 const APK_URL='https://github.com/woam-wooaam/Cops/releases/latest/download/cops.apk';
 G.btn('btnShare',()=>{$('menu').style.display='none';$('shareOv').style.display='flex';$('shareUrl').textContent=APK_URL;});
 G.btn('btnShareBack',()=>{$('shareOv').style.display='none';G.toMenu();});
