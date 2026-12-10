@@ -118,6 +118,19 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       A.stop();return r;});
     ok(lv.n[0]===4&&lv.n[1]>=2&&lv.n[2]===6&&lv.w==='storm'&&lv.barrel>20&&lv.kDead&&lv.tp<=4&&lv.pad,'carte vivante (baril, téléporteur, accélérateur, tempête)',lv);
 
+    const md=await pg.evaluate(()=>{const A=G.Assault,r={};
+      A.start('solo','J1','Bot','normal','secteur',[null,null],{upg:true,game:'koth'});let D=A.debug,P=D.pilots;
+      r.hills=D.hillList().length;const H=D.hillList()[D.hill.i];P[1].pos.set(0,0,-118);P[0].pos.set(H.x,0,H.z);for(let i=0;i<60*5;i++){P[0].pos.set(H.x,0,H.z);P[1].pos.set(0,0,-60);D.step(1/60);}r.k0=Math.round(D.hill.sc[0]);
+      for(let i=0;i<60*28;i++)D.step(1/60);r.botHill=Math.round(Math.hypot(P[1].pos.x-H.x,P[1].pos.z-H.z));r.bs=D.bot.state;r.bg=D.bot.goal;r.bp=[Math.round(P[1].pos.x),Math.round(P[1].pos.z)];r.H=H;
+      D.hill.sc[0]=99.99;P[0].pos.set(H.x,0,H.z);P[1].pos.set(0,0,-118);D.step(1/60);P[1].pos.set(0,0,-118);D.step(1/60);r.kEnd=A.state;A.stop();
+      A.start('solo','J1','Bot','normal','port',[null,null],{upg:true,game:'race'});D=A.debug;P=D.pilots;
+      for(let i=0;i<60*4.2;i++)D.step(1/60);r.car=P[0].mode==='car'&&P[1].mode==='car';r.cd=D.race.t<=0;
+      for(let i=0;i<60*15;i++)D.step(1/60);r.botProg=D.race.prog[1];
+      const T=D.track(),N=T.length;for(let k=0;k<4*N+2&&A.state==='play';k++){const c=T[(D.race.prog[0]+1)%N];P[0].pos.set(c.x,0,c.z);D.step(1/60);}
+      r.rEnd=A.state;r.prog=D.race.prog[0];return r;});
+    await pg.waitForTimeout(2800);await pg.evaluate(()=>{G.Assault.stop();G.toMenu();});
+    ok(md.hills>=3&&md.k0>=4&&md.botHill<16&&md.kEnd==='end'&&md.car&&md.cd&&md.botProg>=1&&md.rEnd==='end','modes Roi de la colline et Course',md);
+
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
       const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
