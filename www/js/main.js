@@ -23,11 +23,17 @@ G.showEnd=function(title,win,html,buttons){
   buttons.forEach(b=>{const e=document.createElement('button');e.className='go'+(b.alt?' alt':'');e.textContent=b.label;e.addEventListener('click',()=>{$('endOv').style.display='none';b.fn();});box.appendChild(e);});
   $('endOv').style.display='flex';
 };
+/* menu principal sans défilement : le panneau est réduit pour tenir dans l'écran (petits téléphones) */
+function fitMenu(){const ov=$('menu'),p=ov&&ov.querySelector('.panel');if(!p||ov.style.display==='none')return;
+  p.style.transform='';const cs=getComputedStyle(ov),aw=ov.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=ov.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const s=Math.min(1,aw/p.offsetWidth,ah/p.offsetHeight);if(s<1)p.style.transform=`scale(${s.toFixed(3)})`;}
+G.fitMenu=fitMenu;addEventListener('resize',()=>requestAnimationFrame(fitMenu));addEventListener('orientationchange',()=>setTimeout(fitMenu,250));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitMenu);setTimeout(fitMenu,0);setTimeout(fitMenu,800);
 G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('shareOv').style.display='none';$('guideOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';
+  $('lanOv').style.display='none';$('shareOv').style.display='none';$('guideOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';fitMenu();
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };

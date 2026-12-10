@@ -131,6 +131,8 @@ kbd.pa{background:#6fdc6f}kbd.pb{background:#ff7070}kbd.px{background:#6aa8ff}kb
 .gdNote{margin:10px 2px 0;font-size:12px;color:#b8b0e8;text-align:center}
 @media (max-width:900px){.gdGrid.g4{grid-template-columns:1fr 1fr}.gdGrid.g3{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.gdGrid.g2,.gdGrid.g3{grid-template-columns:1fr}.gdTab{min-width:30%}}
+#menu{overflow:hidden!important;align-items:center;justify-content:center}#menu>.panel{margin:0;flex:none;transform-origin:center center}
+@media (max-height:430px){#menu .logoSvg{height:64px}#menu .sub{margin:2px 0 4px;font-size:12px}#menu .mode{min-height:0;padding:6px 8px}#menu .mode span{font-size:11px;line-height:1.25}#menu .gt{margin-bottom:3px}#menu .foot .opt{margin-top:4px;padding:5px 9px}}
 #buyPanel{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));display:none;gap:6px;align-items:stretch;background:rgba(6,4,20,.78);border:2px solid #ffe060;padding:6px;box-shadow:0 0 14px rgba(255,200,60,.5);max-width:calc(100vw - 300px)}
 #buyPanel.show{display:flex}
 #buyPanel .bt{min-width:64px;min-height:48px;border:2px solid #9fd8ff;background:rgba(20,40,80,.6);color:#fff;font:700 10px 'Lilita One',sans-serif;padding:4px 6px;line-height:1.3}
@@ -223,7 +225,7 @@ input.txt:focus{outline:2px solid #ffe060}
 #lanErr{color:#ff8a9a;font-size:14px;min-height:18px}
 #hostStatus,#joinStatus{font-size:16px;line-height:1.6;margin:12px 0;color:#cfe6ff}
 @media (max-height:440px){.logo{font-size:40px}.sub{margin:4px 0 8px}.mode{min-height:80px;padding:8px}.go{padding:9px 20px;font-size:16px}}
-@media (max-width:760px){.modes{grid-template-columns:1fr}}@media (max-width:600px){.diffs{grid-template-columns:1fr}.g3 .gc,.g2 .gc{grid-template-columns:1fr}}
+@media (max-width:760px) and (orientation:portrait){.modes{grid-template-columns:1fr}}@media (max-width:600px){.diffs{grid-template-columns:1fr}.g3 .gc,.g2 .gc{grid-template-columns:1fr}}
 
 /* ===== style cartoon (police ronde, contours épais, boutons en relief) ===== */
 @font-face{font-family:'Lilita One';src:url(fonts/lilita-one.woff2) format('woff2');font-display:block}
