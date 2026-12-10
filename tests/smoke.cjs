@@ -110,6 +110,14 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const endShown=await pg.evaluate(()=>{const r=G.$('endTitle').textContent;G.Assault.stop();G.toMenu();return r;});
     ok(endShown==='VICTOIRE','écran de fin après le ralenti',endShown);
 
+    const lv=await pg.evaluate(()=>{const A=G.Assault;A.start('solo','J1','Bot','facile','secteur',[null,null],{upg:true,weather:'storm'});const D=A.debug,P=D.pilots,L=D.live,r={n:[L.portals.length,L.pads.length,L.barrels.length],w:D.weather};
+      for(let i=0;i<200;i++)D.step(1/60);
+      const k=L.barrels[0],e=P[1];e.inv=0;e.pos.set(k.pos.x+3,0,k.pos.z);const h=e.hp;D.hurt(k,99,0,'p');r.barrel=h-e.hp;r.kDead=!k.alive;
+      const o=L.portals[0],d=L.portals[o.to];P[0].tpCd=0;P[0].pos.set(o.x,0,o.z);D.step(1/60);r.tp=Math.round(Math.hypot(P[0].pos.x-d.x,P[0].pos.z-d.z));
+      const pd=L.pads[0];P[0].mode='car';P[0].boostCd=0;P[0].padCd=0;P[0].pos.set(pd.x,0,pd.z);D.step(1/60);r.pad=P[0].boostT>0;
+      A.stop();return r;});
+    ok(lv.n[0]===4&&lv.n[1]>=2&&lv.n[2]===6&&lv.w==='storm'&&lv.barrel>20&&lv.kDead&&lv.tp<=4&&lv.pad,'carte vivante (baril, téléporteur, accélérateur, tempête)',lv);
+
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
       const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
