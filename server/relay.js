@@ -2,12 +2,12 @@
 /*
  * Serveur relais « Cops en ligne » — à faire tourner sur un Raspberry Pi (ou tout serveur Node.js >= 18).
  *
- * Rôle : mettre deux joueurs en relation et faire passer leurs messages. Toute la partie est calculée
+ * Rôle : mettre 2 à 4 joueurs en relation et faire passer leurs messages. Toute la partie est calculée
  * par l'hôte (comme en LAN) : le serveur ne connaît rien du jeu.
  *
  *  - Présence : liste des joueurs connectés, invitation (« défi ») acceptée ou refusée.
- *  - Code de partie : l'hôte crée une partie (code à 4 lettres), l'invité tape le code.
- *  - Relais : chaque message d'un joueur est transmis à l'autre joueur de sa partie.
+ *  - Code de partie : l'hôte crée une partie (code à 4 lettres), les invités tapent le code.
+ *  - Relais : un message de l'hôte va à un invité ou à tous ; un message d'invité va à l'hôte.
  *  - Coupure : une partie reste ouverte 90 s sans joueur ; l'hôte revient avec sa clé, l'invité avec le code.
  *
  * Lancement : `npm install` puis `node relay.js` (port 8787 par défaut, variable PORT pour changer).
@@ -21,10 +21,11 @@ const MAX_MSG = 64 * 1024;        // taille max d'un message (octets)
 const MAX_RATE = 240;             // messages max par seconde et par joueur
 const ROOM_TTL = 90 * 1000;       // durée de vie d'une partie sans aucun joueur connecté
 const MAX_PLAYERS = 500;
+const MAX_ROOM = 4;               // joueurs max par partie, hôte compris
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sans I ni O (confusion avec 1 et 0)
 
 const players = new Map(); // id -> joueur {id, ws, name, v, room, role, peerId, invites:Set}
-const rooms = new Map();   // code -> {code, key, host, client, nextPeer, emptySince}
+const rooms = new Map();   // code -> {code, key, host, max, clients:Map(peerId -> joueur), nextPeer, emptySince}
 let nextId = 1;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -51,23 +52,24 @@ function broadcastList() { // regroupe les changements rapprochés
 }
 
 /* ---------- parties ---------- */
-function makeRoom(host) {
-  const room = { code: newCode(), key: crypto.randomBytes(9).toString('base64url'), host, client: null, nextPeer: 1, emptySince: 0 };
+// max : joueurs acceptés ; les anciennes versions du jeu ne l'envoient pas et restent à 2
+function makeRoom(host, max) {
+  const room = { code: newCode(), key: crypto.randomBytes(9).toString('base64url'), host, max: Math.max(2, Math.min(MAX_ROOM, +max || 2)), clients: new Map(), nextPeer: 1, emptySince: 0 };
   rooms.set(room.code, room);
   host.room = room; host.role = 'host';
   log('partie', room.code, 'créée par', host.name);
   return room;
 }
 function attachClient(room, p) {
-  if (room.client && room.client !== p) dropClient(room, false);
-  room.client = p; room.emptySince = 0;
-  p.room = room; p.role = 'client'; p.peerId = room.nextPeer++;
+  if (room.clients.get(p.peerId) === p) room.clients.delete(p.peerId); // déjà là : nouvel identifiant
+  room.emptySince = 0;
+  p.room = room; p.role = 'client'; p.peerId = room.nextPeer++; room.clients.set(p.peerId, p);
   send(p, { t: 'room', code: room.code, role: 'client', peer: room.host ? room.host.name : '' });
   if (room.host) send(room.host, { t: 'peer', id: p.peerId, name: p.name });
 }
-function dropClient(room, notify) {
-  const c = room.client; if (!c) return;
-  room.client = null;
+function dropClient(room, c, notify) {
+  if (!c || room.clients.get(c.peerId) !== c) return;
+  room.clients.delete(c.peerId);
   if (notify && room.host) send(room.host, { t: 'gone', id: c.peerId, code: room.code });
   if (c.room === room) { c.room = null; c.role = null; }
 }
@@ -75,13 +77,15 @@ function leaveRoom(p, explicit) {
   const room = p.room; if (!room) return;
   if (p.role === 'host') {
     room.host = null;
-    if (explicit) { // l'hôte ferme sa partie : l'invité est prévenu, la partie disparaît
-      if (room.client) { send(room.client, { t: 'gone', id: 0, code: room.code }); room.client.room = null; room.client.role = null; }
+    for (const c of room.clients.values()) send(c, { t: 'gone', id: 0, code: room.code });
+    if (explicit) { // l'hôte ferme sa partie : les invités sont prévenus, la partie disparaît
+      for (const c of room.clients.values()) { c.room = null; c.role = null; }
+      room.clients.clear();
       rooms.delete(room.code); log('partie', room.code, 'fermée');
-    } else if (room.client) send(room.client, { t: 'gone', id: 0, code: room.code });
-  } else if (room.client === p) dropClient(room, true);
+    }
+  } else dropClient(room, p, true);
   p.room = null; p.role = null;
-  if (!room.host && !room.client && !room.emptySince) room.emptySince = Date.now();
+  if (!room.host && !room.clients.size && !room.emptySince) room.emptySince = Date.now();
   broadcastList();
 }
 
@@ -104,7 +108,7 @@ function handle(p, m) {
       q.invites.delete(p.id);
       if (!m.ok) return send(q, { t: 'declined', name: p.name });
       if (q.room || p.room) return send(p, { t: 'err', msg: 'Ce joueur est déjà en partie.' });
-      const room = makeRoom(q);
+      const room = makeRoom(q, q.v >= 8 ? MAX_ROOM : 2); // d'autres joueurs peuvent rejoindre avec le code
       send(q, { t: 'room', code: room.code, role: 'host', key: room.key, peer: p.name });
       attachClient(room, p);
       broadcastList();
@@ -114,7 +118,7 @@ function handle(p, m) {
 
     case 'create': { // partie avec code
       if (p.room) leaveRoom(p, true);
-      const room = makeRoom(p);
+      const room = makeRoom(p, m.max);
       send(p, { t: 'room', code: room.code, role: 'host', key: room.key, peer: '' });
       broadcastList();
       break;
@@ -122,7 +126,8 @@ function handle(p, m) {
     case 'join': {
       const room = rooms.get(String(m.code || '').toUpperCase().trim());
       if (!room) return send(p, { t: 'err', msg: 'Code inconnu ou partie terminée.' });
-      if (room.client && room.client !== p && room.client.ws.readyState === 1) return send(p, { t: 'err', msg: 'Cette partie est complète.' });
+      for (const c of [...room.clients.values()]) if (c !== p && c.ws.readyState !== 1) dropClient(room, c, true); // connexions mortes
+      if (p.room !== room && room.clients.size >= room.max - 1) return send(p, { t: 'err', msg: 'Cette partie est complète.' });
       if (p.room && p.room !== room) leaveRoom(p, true);
       attachClient(room, p);
       broadcastList();
@@ -133,18 +138,18 @@ function handle(p, m) {
       if (!room || room.key !== m.key) return send(p, { t: 'err', msg: 'Partie expirée.' });
       if (room.host && room.host !== p) { room.host.room = null; room.host.role = null; }
       room.host = p; room.emptySince = 0; p.room = room; p.role = 'host';
-      send(p, { t: 'room', code: room.code, role: 'host', key: room.key, peer: room.client ? room.client.name : '', back: true });
-      if (room.client) { send(p, { t: 'peer', id: room.client.peerId, name: room.client.name }); }
+      send(p, { t: 'room', code: room.code, role: 'host', key: room.key, peer: '', back: true });
+      for (const c of room.clients.values()) send(p, { t: 'peer', id: c.peerId, name: c.name });
       broadcastList();
       break;
     }
     case 'leave': leaveRoom(p, p.role === 'host'); break;
-    case 'kick': if (p.role === 'host' && p.room.client && p.room.client.peerId === +m.id) { send(p.room.client, { t: 'gone', id: 0, code: p.room.code }); dropClient(p.room, false); } break;
+    case 'kick': if (p.role === 'host') { const c = p.room.clients.get(+m.id); if (c) { send(c, { t: 'gone', id: 0, code: p.room.code }); dropClient(p.room, c, false); } } break;
 
-    case 'msg': { // relais vers l'autre joueur de la partie
+    case 'msg': { // relais : hôte -> un invité (to) ou tous, invité -> hôte
       const room = p.room; if (!room || typeof m.d !== 'string') return;
-      if (p.role === 'host') { if (room.client && (m.to === undefined || m.to === null || +m.to === room.client.peerId)) send(room.client, { t: 'msg', d: m.d }); }
-      else if (room.client === p) send(room.host, { t: 'msg', from: p.peerId, d: m.d });
+      if (p.role === 'host') { const all = m.to === undefined || m.to === null; for (const c of room.clients.values()) if (all || +m.to === c.peerId) send(c, { t: 'msg', d: m.d }); }
+      else if (room.clients.get(p.peerId) === p) send(room.host, { t: 'msg', from: p.peerId, d: m.d });
       break;
     }
   }

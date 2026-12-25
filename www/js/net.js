@@ -2,7 +2,7 @@
 /* Réseau local. Dans l'application : plugin natif « Lan » (TCP + annonces UDP).
    Dans un navigateur : simulation entre onglets via BroadcastChannel (pour les tests). */
 (function(){
-const PROTO=7;
+const PROTO=8,MAXP=4; // joueurs max par partie
 const isNative=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 const handlers={message:[],peerJoined:[],peerLeft:[],lobby:[],invite:[],declined:[],cancelled:[],room:[],status:[]};
 function emit(type,arg){for(const fn of handlers[type])try{fn(arg);}catch(e){console.error(e);}}
@@ -67,7 +67,7 @@ if(isNative){
 const lanImpl=impl;
 const emitO=(t,a)=>{if(G.Net&&G.Net.mode==='online')emit(t,a);};
 function makeOnline(){
-  let ws=null,url='',name='',room=null,role=null,key=null,peer=null,wantOpen=false,retryT=null,ready=null,pend=null,myId=null;
+  let ws=null,url='',name='',room=null,role=null,key=null,peers=new Set(),wantOpen=false,retryT=null,ready=null,pend=null,myId=null;
   const send=o=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true;}return false;};
   let readyOk=null;
   const waitReady=()=>{if(myId!==null)return Promise.resolve();if(ready)return ready;
@@ -80,7 +80,7 @@ function makeOnline(){
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(err){return;}handle(m);};
     ws.onclose=()=>{const had=myId!==null;ws=null;myId=null;ready=null;
       if(had)emitO('status',{ok:false});
-      if(room){if(role==='host'&&peer!==null)emitO('peerLeft',{id:peer});else if(role==='client')emitO('peerLeft',{id:0});}
+      if(room){if(role==='host'){for(const id of[...peers])emitO('peerLeft',{id});peers.clear();}else if(role==='client')emitO('peerLeft',{id:0});}
       if(wantOpen)retryT=setTimeout(open,2000);};
   }
   function handle(m){
@@ -90,9 +90,9 @@ function makeOnline(){
     else if(m.t==='declined')emitO('declined',{name:m.name});
     else if(m.t==='cancelled')emitO('cancelled',{id:m.from});
     else if(m.t==='room'){room=m.code;role=m.role;if(m.key)key=m.key;emitO('room',{code:m.code,role:m.role,peer:m.peer,back:!!m.back});if(pend){pend.ok({ip:'en ligne',port:m.code,code:m.code});pend=null;}}
-    else if(m.t==='peer'){peer=m.id;emitO('peerJoined',{id:m.id,ip:'en ligne',name:m.name});}
+    else if(m.t==='peer'){peers.add(m.id);emitO('peerJoined',{id:m.id,ip:'en ligne',name:m.name});}
     else if(m.t==='gone'){if(m.code&&m.code!==room)return; // concerne une ancienne partie
-      if(role==='host'){if(m.id===peer)peer=null;emitO('peerLeft',{id:m.id});}else{emitO('peerLeft',{id:0});}}
+      if(role==='host'){peers.delete(m.id);emitO('peerLeft',{id:m.id});}else{emitO('peerLeft',{id:0});}}
     else if(m.t==='msg'){let obj;try{obj=JSON.parse(m.d);}catch(e){return;}emitO('message',{from:role==='host'?m.from:0,msg:obj});}
     else if(m.t==='err'){if(pend){pend.ko(new Error(m.msg));pend=null;}emitO('status',{ok:!!ws,err:m.msg});}
   }
@@ -106,19 +106,19 @@ function makeOnline(){
     answer:(id,ok)=>send({t:'answer',to:id,ok}),
     cancel:id=>send({t:'cancel',to:id}),
     // interface commune avec le LAN
-    host:()=>request({t:'create'}),
+    host:()=>request({t:'create',max:MAXP}),
     discover:async()=>{},stopDiscover:async()=>{},
     join:(ip,code)=>request({t:'join',code:String(code)}),
     sendRaw:(data,to)=>{send(to===undefined?{t:'msg',d:data}:{t:'msg',d:data,to});},
     kick:id=>send({t:'kick',id}),
-    close:async()=>{if(room)send({t:'leave'});room=null;role=null;peer=null;},
+    close:async()=>{if(room)send({t:'leave'});room=null;role=null;peers.clear();},
     info:async()=>({ip:'en ligne',hosting:role==='host',code:room})
   };
 }
 const online=makeOnline();
 
 G.Net={
-  PROTO,isNative,online,
+  PROTO,MAXP,isNative,online,
   get mode(){return impl===online?'online':'lan';},
   useOnline(){impl=online;},
   useLan(){impl=lanImpl;},

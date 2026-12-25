@@ -5,6 +5,14 @@
    rules 'gdd'     : règles du descriptif (QG à points de structure, capture par présence, revenu/s, arsenal limité). */
 (function(){
 const {M,box,basic,lam,TEAM}=G;
+/* côté de la carte d'une équipe : s = +1 base au sud (z > 0), -1 au nord ; x = décalage de la base.
+   Cartes à 2 : BLEU au sud, ROUGE au nord. Cartes à 3 ou 4 : map.sides. */
+const SIDE2=[{s:1,x:0},{s:-1,x:0}];
+G.sideOf=(map,t)=>(map.sides||SIDE2)[t]||SIDE2[1];
+G.sidesOf=map=>map.sides||SIDE2;
+/* couleurs du décor par équipe : BLEU, ROUGE, VERT, JAUNE */
+const TC={wall:[0x24365a,0x5a2430,0x1f4a2a,0x5a4618],floor:[0x1a2a44,0x3a1a24,0x163420,0x3c3014],cap:[0x34507a,0x7a3440,0x2f7040,0x8a6c24],
+  hq:[0x3a68c8,0xb83a48,0x3a9a4a,0xc89a2a],deco:[0x3456a0,0x8a3444,0x2e7a3e,0x9a7420],win:[0x9fe0ff,0xffa080,0xc8ff90,0xffe890]};
 const mirrorAll=list=>list.concat(list.map(o=>Object.assign({},o,{x:-o.x,z:-o.z,team:o.team>=0?1-o.team:o.team})));
 
 function roadMaker(scene){
@@ -90,11 +98,11 @@ function borderWalls(scene,XB,ZB){
 const hazard=new THREE.MeshLambertMaterial({map:G.canvasTex(32,8,g=>{for(let i=0;i<8;i++){g.fillStyle=i%2?'#1a1a1a':'#e0b020';g.beginPath();g.moveTo(i*8-8,8);g.lineTo(i*8,0);g.lineTo(i*8+4,0);g.lineTo(i*8-4,8);g.fill();}})});
 /* décor d'un QG : piliers d'angle, étage, radar en dôme, parabole, antenne, héliport */
 function hqDecor(scene,x,z,w,d,h,t){
-  const T=TEAM[t],s=t?-1:1,body=lam(t?0x8a3444:0x3456a0),dark=t?M.eDark:M.dark;
+  const T=TEAM[t],s=z<0?-1:1,body=lam(TC.deco[t]),dark=t?M.eDark:M.dark;
   for(const cx of[-1,1])for(const cz of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,h+1.2,10),body);c.position.set(x+cx*w/2,(h+1.2)/2,z+cz*d/2);scene.add(c);
     const r=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,0.3,10),T.neon);r.position.set(x+cx*w/2,h+1.3,z+cz*d/2);scene.add(r);}
   const top=new THREE.Mesh(G.rbox(w*0.6,2.2,d*0.8,0.35),body);top.position.set(x,h+1.1,z);scene.add(top);
-  const win=new THREE.Mesh(G.rbox(w*0.62,0.5,d*0.82,0.4),basic(t?0xffa080:0x9fe0ff));win.position.set(x,h+1.4,z);scene.add(win);
+  const win=new THREE.Mesh(G.rbox(w*0.62,0.5,d*0.82,0.4),basic(TC.win[t]));win.position.set(x,h+1.4,z);scene.add(win);
   const dome=new THREE.Mesh(new THREE.SphereGeometry(1.8,12,8,0,Math.PI*2,0,Math.PI/2),M.white);dome.position.set(x-w*0.18,h+2.2,z);scene.add(dome);
   const dish=new THREE.Mesh(new THREE.SphereGeometry(1.4,10,6,0,Math.PI*2,0,Math.PI/3),M.gray);dish.rotation.x=s*0.9;dish.position.set(x+w*0.2,h+3,z);scene.add(dish);
   const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,5,5),M.gray);mast.position.set(x+w*0.05,h+4.6,z);scene.add(mast);
@@ -103,21 +111,21 @@ function hqDecor(scene,x,z,w,d,h,t){
 }
 function baseWalls(scene,city,map,rnd){
   const B=map.base;
-  for(const t of[0,1]){
-    const s=t===0?1:-1,T=TEAM[t],wall=lam(t?0x5a2430:0x24365a),floor=lam(t?0x3a1a24:0x1a2a44);
+  G.sidesOf(map).forEach((side,t)=>{
+    const s=side.s,ox=side.x,T=TEAM[t],wall=lam(TC.wall[t]),floor=lam(TC.floor[t]);
     const zc=(B.zn+B.zf)/2,w=B.x1-B.x0+2,d=B.zf-B.zn+2;
-    const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),G.decal(floor,2));f.rotation.x=-Math.PI/2;f.position.set(0,0.03,zc*s);scene.add(f);
+    const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),G.decal(floor,2));f.rotation.x=-Math.PI/2;f.position.set(ox,0.03,zc*s);scene.add(f);
     const zb=B.zf+1,zf=B.zn-1,xs=B.x1+1;
-    for(const[x,z,ww,dd]of[[0,zb,2*xs,2],[-xs,zc,2,d],[xs,zc,2,d],[-(xs+6)/2,zf,xs-6,2],[(xs+6)/2,zf,xs-6,2]]){
+    for(const[lx,z,ww,dd]of[[0,zb,2*xs,2],[-xs,zc,2,d],[xs,zc,2,d],[-(xs+6)/2,zf,xs-6,2],[(xs+6)/2,zf,xs-6,2]]){const x=ox+lx;
       city.add(x,z*s,ww,dd,3.5,rnd,{mat:wall});const n=new THREE.Mesh(box(ww+0.1,0.3,dd+0.1),T.neon);n.position.set(x,3.6,z*s);scene.add(n);
       // poteaux ronds, chaperon biseauté, bande de danger
-      const len=Math.max(ww,dd),along=ww>dd,cap=new THREE.Mesh(box(+(ww+0.5).toFixed(2),0.45,+(dd+0.5).toFixed(2)),lam(t?0x7a3440:0x34507a));cap.position.set(x,3.95,z*s);scene.add(cap);
+      const len=Math.max(ww,dd),along=ww>dd,cap=new THREE.Mesh(box(+(ww+0.5).toFixed(2),0.45,+(dd+0.5).toFixed(2)),lam(TC.cap[t]));cap.position.set(x,3.95,z*s);scene.add(cap);
       for(let k=-len/2;k<=len/2+0.01;k+=4){const px=along?x+k:x,pz=along?z*s:z*s+k;
         const post=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.65,4.6,8),M.gray);post.position.set(px,2.3,pz);scene.add(post);
         const lt=new THREE.Mesh(new THREE.SphereGeometry(0.25,6,4),basic(0xffb040));lt.position.set(px,4.75,pz);scene.add(lt);}
       const hz=new THREE.Mesh(box(ww+0.08,0.5,dd+0.08),hazard);hz.position.set(x,0.6,z*s);scene.add(hz);}
-    const pad=new THREE.Mesh(new THREE.RingGeometry(5,5.6,24),G.decal(T.neon.clone(),3));pad.rotation.x=-Math.PI/2;pad.position.set(0,0.05,map.spawnZ*s);scene.add(pad);
-  }
+    const pad=new THREE.Mesh(new THREE.RingGeometry(5,5.6,24),G.decal(T.neon.clone(),3));pad.rotation.x=-Math.PI/2;pad.position.set(ox,0.05,map.spawnZ*s);scene.add(pad);
+  });
 }
 
 /* ---------- avant-poste complet ----------
@@ -210,7 +218,7 @@ const secteur={
     baseWalls(scene,city,this,brnd);
     {const sp={lamps:[],cars:[],palms:[],noCarZ:80};this.lanes.forEach(x=>G.roadSpots(sp,x,-84,84,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-76,76,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,3);}
     for(const t of[0,1]){const s=t?-1:1;
-      city.add(0,118*s,12,5,7,brnd,{mat:lam(t?0xb83a48:0x3a68c8)}).mesh.geometry=G.rbox(12,7,5,0.22);hqDecor(scene,0,118*s,12,5,7,t);}
+      city.add(0,118*s,12,5,7,brnd,{mat:lam(TC.hq[t])}).mesh.geometry=G.rbox(12,7,5,0.22);hqDecor(scene,0,118*s,12,5,7,t);}
   }
 };
 
@@ -317,7 +325,7 @@ const port={
     {const sp={lamps:[],cars:[],noCarZ:80};this.lanes.forEach(x=>{G.roadSpots(sp,x,-88,-18,true,7,9,this.zs);G.roadSpots(sp,x,18,88,true,7,9,this.zs);});this.zs.forEach(z=>G.roadSpots(sp,z,-84,84,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,this.XB,this.ZB,8);}
     const hq=this.hq;
     for(const t of[0,1]){const s=t?-1:1;
-      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0xb83a48:0x3a68c8)}).mesh.geometry=G.rbox(hq.w,hq.h,hq.d,0.22);hqDecor(scene,hq.x,hq.z*s,hq.w,hq.d,hq.h,t);}
+      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(TC.hq[t])}).mesh.geometry=G.rbox(hq.w,hq.h,hq.d,0.22);hqDecor(scene,hq.x,hq.z*s,hq.w,hq.d,hq.h,t);}
   },
   tick(dt){if(this.water)this.water.offset.x+=dt*0.02;},
   miniExtra(g,mm){g.fillStyle='#123a66';const a=mm(-90,-12),b=mm(90,12);g.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));
@@ -440,12 +448,77 @@ const collines={
     hillsDecor(scene,city,this);
     const hq=this.hq;
     for(const t of[0,1]){const s=t?-1:1;
-      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(t?0xb83a48:0x3a68c8)}).mesh.geometry=G.rbox(hq.w,hq.h,hq.d,0.22);hqDecor(scene,hq.x,hq.z*s,hq.w,hq.d,hq.h,t);}
+      city.add(hq.x,hq.z*s,hq.w,hq.d,hq.h,brnd,{mat:lam(TC.hq[t])}).mesh.geometry=G.rbox(hq.w,hq.h,hq.d,0.22);hqDecor(scene,hq.x,hq.z*s,hq.w,hq.d,hq.h,t);}
   },
   tick(dt){if(this.rotors)for(const r of this.rotors)r.rotation.z+=dt*1.1;}
 };
 
-G.Maps={secteur,port,collines,list:[secteur,port,collines]};
+/* ===================== Cartes à 3 et 4 joueurs : un territoire par joueur, chacun pour soi =====================
+   La carte est choisie selon le nombre de joueurs du salon (G.mapFor). Mêmes règles que Secteur 7.
+   sides : base de chaque équipe ; zones : territoires (rectangles teintés au sol et sur la mini-carte) ;
+   blocks : pâtés de maisons, copiés selon mir ([signe x, signe z]). */
+function frontMap(o){
+  const M0={rules:'gdd',costs:secteur.costs,units:secteur.units,capR:9,
+    get turrets(){return linkTurrets(this.outposts).concat(this.sides.flatMap((q,t)=>[-12,12].map(dx=>({x:q.x+dx,z:(this.base.zn-2)*q.s,base:true,team:t}))));},
+    build(scene,city){
+      const rnd=G.rng(this.seed),brnd=G.rng(this.seed+1),F=this.front,XB=this.XB,ZB=this.ZB;
+      groundPlane(scene,2*XB,2*ZB,0,0,this.ground[0],this.ground[1],8,this.ground[2]);
+      // territoires : sol teinté sous les routes, double ligne lumineuse sur les frontières
+      for(const q of this.zones){const m=new THREE.MeshBasicMaterial({color:TEAM[q.t].hex,transparent:true,opacity:0.2,depthTest:false,depthWrite:false});m.userData.order=0.5;
+        const f=new THREE.Mesh(new THREE.PlaneGeometry(q.x1-q.x0,q.z1-q.z0),m);f.rotation.x=-Math.PI/2;f.position.set((q.x0+q.x1)/2,0.01,(q.z0+q.z1)/2);scene.add(f);
+        const e=1.1,strip=(x,z,w,d)=>{const l=new THREE.Mesh(new THREE.PlaneGeometry(w,d),G.decal(TEAM[q.t].neon.clone(),3));l.rotation.x=-Math.PI/2;l.position.set(x,0.05,z);scene.add(l);},cx=(q.x0+q.x1)/2,cz=(q.z0+q.z1)/2,w=q.x1-q.x0,d=q.z1-q.z0;
+        if(q.x0>-XB)strip(q.x0+e,cz,0.7,d);if(q.x1<XB)strip(q.x1-e,cz,0.7,d);if(q.z0>-ZB)strip(cx,q.z0+e,w,0.7);if(q.z1<ZB)strip(cx,q.z1-e,w,0.7);}
+      const road=roadMaker(scene);
+      this.lanes.forEach(x=>road(x,0,2*F+14,false));this.zs.forEach(z=>road(0,z,2*XB,true));G.crosswalks(scene,city,this.lanes,this.zs,F+7);
+      borderWalls(scene,XB,ZB);
+      for(const c of this.outposts)buildCompound(scene,city,c,road);
+      terrain(scene,city,this.relief,road);
+      const KO=this.outposts.map(c=>c.rect).concat(this.relief.map(t=>[t.x0-1,t.x1+1,t.z0-1,t.z1+1]),this.relief.filter(t=>!t.once).map(t=>[-t.x1-1,-t.x0+1,-t.z1-1,-t.z0+1]));
+      for(const[x0,x1,z0,z1]of this.blocks){
+        const w=x1-x0,d=z1-z0,nx=Math.max(1,Math.round(w/22)),nz=Math.max(1,Math.round(d/20)),cw=(w-(nx-1)*4)/nx,cd=(d-(nz-1)*4)/nz;
+        for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){if(rnd()>0.85)continue;
+          const bw=+(cw*(0.7+rnd()*0.3)).toFixed(1),bd=+(cd*(0.7+rnd()*0.3)).toFixed(1),h=+(8+rnd()*15).toFixed(1),x=x0+i*(cw+4)+cw/2,z=z0+j*(cd+4)+cd/2;
+          for(const[sx,sz]of this.mir)if(!KO.some(k=>hitRect(k,x*sx,z*sz,bw,bd,1)))city.add(x*sx,z*sz,bw,bd,h,brnd);}}
+      baseWalls(scene,city,this,brnd);
+      {const sp={lamps:[],cars:[],palms:[],noCarZ:F-13};this.lanes.forEach(x=>G.roadSpots(sp,x,-(F-9),F-9,true,7,9,this.zs));this.zs.forEach(z=>G.roadSpots(sp,z,-(XB-20),XB-20,false,7,9,this.lanes));G.decorate(scene,city,sp);G.skyline(scene,XB,ZB,this.seed);}
+      const hq=this.hq;
+      this.sides.forEach((q,t)=>{city.add(q.x,hq.z*q.s,hq.w,hq.d,hq.h,brnd,{mat:lam(TC.hq[t])}).mesh.geometry=G.rbox(hq.w,hq.h,hq.d,0.22);hqDecor(scene,q.x,hq.z*q.s,hq.w,hq.d,hq.h,t);});
+    }};
+  return Object.assign(M0,o);
+}
+const HQ3={x:0,w:12,d:5,h:7,hp:1200};
+/* 3 joueurs : BLEU au sud-ouest, ROUGE au nord, VERT au sud-est */
+const trois=frontMap({
+  id:'trois',name:'TROIS FRONTS',desc:'3 joueurs, 3 territoires.',seed:3003,sky:0x9ac4ea,ground:['#a8a6a8','#86848a','beton'],
+  XB:126,ZB:112,lanes:[-95,0,95],zs:[-75,-25,25,75],front:75,hqZ:98,spawnZ:90,gunHomeZ:72,fortZ:62,
+  base:{x0:-17,x1:17,zn:83,zf:105},hq:Object.assign({z:100},HQ3),
+  sides:[{s:1,x:-95},{s:-1,x:0},{s:1,x:95}],
+  zones:[{t:0,x0:-126,x1:0,z0:-25,z1:112},{t:1,x0:-126,x1:126,z0:-112,z1:-25},{t:2,x0:0,x1:126,z0:-25,z1:112}],
+  outposts:[C(-95,50,1,0),C(0,-50,1,0),C(95,50,-1,0)],
+  powerups:[{x:-48,z:0},{x:48,z:0},{x:0,z:0},{x:0,z:50},{x:-95,z:-50},{x:95,z:-50}],
+  relief:[{k:'plat',x0:34,x1:62,z0:-13,z1:13,h:3,once:true},{k:'ramp',x0:62,x1:72,z0:-6,z1:6,ha:3,hb:0,axis:'x',once:true},
+    {k:'plat',x0:-62,x1:-34,z0:-13,z1:13,h:3,once:true},{k:'ramp',x0:-72,x1:-62,z0:-6,z1:6,ha:0,hb:3,axis:'x',once:true}],
+  mir:[[1,1],[-1,1]],
+  blocks:[[8,87,-67,-33],[103,126,-67,-33],[8,87,-17,17],[103,126,-17,17],[8,87,33,67],[103,126,33,67],[21,126,-111,-84],[8,74,84,111],[115,126,84,111]]
+});
+/* 4 joueurs : BLEU au sud-ouest, ROUGE au nord-est, VERT au sud-est, JAUNE au nord-ouest */
+const quatre=frontMap({
+  id:'quatre',name:'QUATRE QUARTIERS',desc:'4 joueurs, 4 territoires.',seed:4004,sky:0x86b8e8,ground:['#aca69c','#8a847c','pave'],
+  XB:104,ZB:130,lanes:[-75,0,75],zs:[-93,-45,0,45,93],front:93,hqZ:116,spawnZ:108,gunHomeZ:90,fortZ:80,
+  base:{x0:-17,x1:17,zn:101,zf:123},hq:Object.assign({z:118},HQ3),
+  sides:[{s:1,x:-75},{s:-1,x:75},{s:1,x:75},{s:-1,x:-75}],
+  zones:[{t:0,x0:-104,x1:0,z0:0,z1:130},{t:1,x0:0,x1:104,z0:-130,z1:0},{t:2,x0:0,x1:104,z0:0,z1:130},{t:3,x0:-104,x1:0,z0:-130,z1:0}],
+  outposts:[C(-75,22.5,1,0),C(75,-22.5,-1,0),C(75,22.5,-1,0),C(-75,-22.5,1,0)],
+  powerups:[{x:0,z:0},{x:32,z:69},{x:-32,z:69},{x:32,z:-69},{x:-32,z:-69},{x:0,z:22},{x:0,z:-22}],
+  relief:[{k:'plat',x0:18,x1:46,z0:57,z1:81,h:3},{k:'ramp',x0:46,x1:56,z0:63,z1:75,ha:3,hb:0,axis:'x'},
+    {k:'plat',x0:-46,x1:-18,z0:57,z1:81,h:3},{k:'ramp',x0:-56,x1:-46,z0:63,z1:75,ha:0,hb:3,axis:'x'}],
+  mir:[[1,1],[-1,1],[1,-1],[-1,-1]],
+  blocks:[[8,67,8,37],[83,104,8,37],[8,16,53,85],[57,67,53,61.5],[57,67,76.5,85],[83,104,53,85],[8,55,102,129],[95,104,102,129]]
+});
+/* carte et règles selon le nombre de joueurs : à 2 la carte choisie, à 3 et 4 la carte divisée en autant de territoires */
+G.mapFor=(n,id)=>n>=4?'quatre':n===3?'trois':(G.Maps.list.some(m=>m.id===id)?id:'secteur');
+
+G.Maps={secteur,port,collines,trois,quatre,list:[secteur,port,collines]};
 const $=G.$;
 G.loadoutPicker=function(boxId,slot,title){
   const box=$(boxId);

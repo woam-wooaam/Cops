@@ -34,7 +34,7 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
   try{
     const pg=await ctx.newPage();watch(pg);
     await pg.goto(URL);await pg.waitForFunction(()=>window.G&&G.Assault&&G.Maps&&G.ready,null,{timeout:15000});
-    ok(!!G_model(await pg.evaluate(()=>!!(G.models.robot&&G.models.robot.mats.length===2))),'modèle 3D du robot chargé');
+    ok(!!G_model(await pg.evaluate(()=>!!(G.models.robot&&G.models.robot.mats.length>=2))),'modèle 3D du robot chargé');
     ok(true,'chargement');
 
     for(const map of['secteur','port','collines']){
@@ -73,6 +73,21 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
         let u=null,ok=false;for(let k=0;k<60*80&&!ok;k++){D.step(1/60);p.pos.set(D.map.XB-5,0,D.map.ZB-5);p.inv=99;if(!u)u=D.units.find(x=>x.type==='dread');if(u){u.hp=1e6;const hq=D.hqs[1];ok=u.dead||G.Assault.state!=='play'||!!(hq&&Math.abs(u.pos.z-hq.pos.z)<18);}} // arrivé au pied du QG : il le percute ou le pilonne
         const r={ok,z:u&&+u.pos.z.toFixed(0)};G.Assault.stop();return r;},map);
       ok(d.ok,'dreadnought jusqu\'au QG adverse : '+map,d);
+    }
+
+    // cartes à territoires (3 et 4 joueurs) : un tank acheté contre chaque adversaire atteint son QG, éliminations, dernier debout
+    for(const[map,n]of[['trois',3],['quatre',4]]){
+      const f=await pg.evaluate(([m,n])=>{const A=G.Assault,r={n:G.mapFor(n,'port'),bad:0,miss:[]};A.setPeers([1,2,3].slice(0,n-1));
+        for(let t=0;t<n;t++)for(let i=0;i<n-1;i++){ // chaque équipe vise chacun de ses adversaires
+          A.start('host','A',null,null,m,[],{upg:true,sid:7,weather:'clear',names:['A','B','C','D'].slice(0,n)});const D=A.debug,P=D.pilots,foe=D.foeOrder(t)[i];
+          D.TE.forEach(q=>D.gone[q]=0);D.turrets.forEach(q=>{q.alive=false;q.respawnT=1e9;});D.points[t]=500;D.step(1/60);D.buy(t,'tank',i);const h0=D.hqs[foe].hp;let ok=false,k=0;
+          for(;k<60*58&&!ok;k++){D.step(1/60);P.forEach(p=>{p.inv=99;});for(const u of D.units){u.hp=1e6;if(!isFinite(u.pos.x))r.bad++;}ok=D.hqs[foe].hp<h0;}
+          if(!ok){const u=D.units[0];r.miss.push([t,foe,u&&[u.pos.x|0,u.pos.z|0]]);}r.stuck=(r.stuck||0)+D.stuckLog.length;A.stop();}
+        A.start('host','A',null,null,m,[],{upg:true,sid:7,weather:'clear'});const D=A.debug;D.points[0]=500;D.step(1/60);D.buy(0,'tank',0);for(let i=0;i<90;i++)D.step(1/60);
+        const foe=D.foeOrder(0)[0];r.aim=D.units[0].foe===foe;D.setOutpost(D.outposts[0],foe,0);D.hurt(D.hqs[foe],1e6,0);D.step(1/60);
+        r.out=D.out[foe]===true&&A.state==='play'&&D.outposts[0].owner===-1&&!D.pilots[foe].alive;r.re=D.units[0]&&D.units[0].foe!==foe;r.pts=D.points[0]>=500;
+        for(let t=1;t<n;t++)if(!D.out[t])D.hurt(D.hqs[t],1e6,0);r.end=A.state;r.rank=D.rank.slice();A.render();A.stop();return r;},[map,n]);
+      ok(f.n===map&&!f.bad&&!f.miss.length&&f.aim&&f.out&&f.re&&f.pts&&f.end==='end'&&f.rank[0]===0&&f.rank.length===n,`carte à ${n} territoires : trajets, éliminations, victoire`,f);
     }
 
     // améliorations : changements visibles sur tourelles, avant-postes et QG
@@ -236,7 +251,25 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       await h.evaluate(()=>document.getElementById('btnLaunch').dispatchEvent(new Event('pointerdown')));
       stage='12';await c.waitForFunction(()=>G.Assault.state==='play',null,{timeout:8000});
       ok(true,'EN LIGNE : partie par code ('+code+')');
-      for(const q of[h,c])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.Net.online.disconnect();G.Net.useLan();});
+      // 3 joueurs : carte divisée en 3 ; un invité coupé ne bloque pas les autres et revient dans sa partie
+      const d=await ctx.newPage();watch(d);await d.goto(URL);await d.waitForFunction(()=>window.G&&G.Lobby&&G.ready,null,{timeout:15000});
+      for(const q of[h,c])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.lobbyReset();G.closeOverlays();});
+      for(const q of[h,c,d])await q.evaluate(rp=>{G.Lobby.srv='ws://127.0.0.1:'+rp;G.Lobby.openOnline();},RP);
+      for(const q of[h,c,d])await q.waitForFunction(()=>G.Net.online.connected(),null,{timeout:8000});
+      stage='13';await h.evaluate(()=>{document.getElementById('hostIp').textContent='';document.getElementById('btnOnCreate').dispatchEvent(new Event('pointerdown'));});
+      const code3=await h.waitForFunction(()=>{const m=document.getElementById('hostIp').textContent.match(/[A-Z]{4}/);return m&&m[0];},null,{timeout:8000}).then(x=>x.jsonValue());
+      for(const q of[c,d]){stage='14';await q.evaluate(cd=>{document.getElementById('onCode').value=cd;document.getElementById('btnOnJoin').dispatchEvent(new Event('pointerdown'));},code3);
+        await q.waitForFunction(()=>/Connecté au salon/.test(document.getElementById('joinStatus').textContent),null,{timeout:8000});}
+      stage='15';await h.waitForFunction(()=>/^3 joueurs/.test(document.getElementById('hostStatus').textContent),null,{timeout:8000});
+      await h.evaluate(()=>document.getElementById('btnLaunch').dispatchEvent(new Event('pointerdown')));
+      stage='16';for(const q of[c,d])await q.waitForFunction(()=>G.Assault.state==='play',null,{timeout:12000});
+      const adv=async n=>{for(let k=0;k<n;k++){await h.evaluate(()=>{for(let i=0;i<9;i++)G.Assault.update(1/60);});await d.waitForTimeout(150);}};
+      await adv(3);await d.evaluate(()=>G.Assault.debug.netLost());
+      stage='17';let back3=false,paused=false;for(let k=0;k<60&&!back3;k++){await adv(1);paused=paused||await h.evaluate(()=>!!G.Assault.debug.netWait);back3=await d.evaluate(()=>!G.Assault.debug.netWait);}
+      await d.evaluate(()=>{const p=G.Assault.debug.pilots[2];p.pos.set(33,0,-25);p.vel.set(0,0,0);});await adv(8);
+      const t3={map:await d.evaluate(()=>G.Assault.map.id),me:[await c.evaluate(()=>G.Assault.debug.myTeam),await d.evaluate(()=>G.Assault.debug.myTeam)],paused,back3,sees:[await h.evaluate(()=>Math.round(G.Assault.debug.pilots[2].pos.x)),await c.evaluate(()=>Math.round(G.Assault.debug.pilots[2].pos.x))]};
+      ok(t3.map==='trois'&&t3.me.join()==='1,2'&&!t3.paused&&t3.back3&&t3.sees.every(x=>Math.abs(x-33)<=1),'EN LIGNE à 3 : carte à 3 territoires, coupure sans pause, retour',t3);
+      for(const q of[h,c,d])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.Net.online.disconnect();G.Net.useLan();});
      }catch(e){const dump=q=>q.evaluate(()=>({last:G.Lobby._last,mode:G.Net.mode,conn:G.Net.online.connected(),scr:['lanHome','lanHost','lanJoin','lanOnline'].filter(i=>document.getElementById(i).style.display==='block').join(),hostIp:document.getElementById('hostIp').textContent,hs:document.getElementById('hostStatus').textContent,js:document.getElementById('joinStatus').textContent,err:document.getElementById('onErr').textContent,st:G.Assault.state})).catch(x=>String(x));
        ok(false,'EN LIGNE (étape '+stage+')',{e:String(e&&e.message||e),h:await dump(h),c:await dump(c)});}
      finally{relay.kill();}}

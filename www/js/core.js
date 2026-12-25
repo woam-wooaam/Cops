@@ -160,7 +160,8 @@ if(G.hi){const pt=canvasTex(128,128,g=>{g.fillStyle='#f2f2f2';g.fillRect(0,0,128
   ['blue','white','dark','gray','eRed','eDark','eGold','rBody','rTrim'].forEach(k=>{M[k].map=pt;M[k].needsUpdate=true;});}
 G.TEAM=[{name:'BLEU',css:'#4fa8ff',hex:0x3a8cff,body:M.blue,trim:M.white,glow:M.cyan,neon:basic(0x3a8cff)},
         {name:'ROUGE',css:'#ff4a5a',hex:0xff3a4a,body:M.rBody,trim:M.rTrim,glow:M.orange,neon:basic(0xff3a4a)},
-        {name:'GANG',css:'#8aff5a',hex:0x5ae03a,body:lam(0x3fb84a),trim:M.white,glow:basic(0xc8ff40),neon:basic(0x5ae03a)}]; // GANG : vagues de la Survie
+        {name:'GANG',css:'#8aff5a',hex:0x5ae03a,body:lam(0x3fb84a),trim:M.white,glow:basic(0xc8ff40),neon:basic(0x5ae03a)}, // GANG : vagues de la Survie ; 3e joueur (VERT) en Assaut à 3 ou 4
+        {name:'JAUNE',css:'#ffd23a',hex:0xffc81e,body:lam(0xe8b020),trim:M.white,glow:basic(0xfff070),neon:basic(0xffc81e)}]; // 4e joueur
 G.part=function(geo,mat,x,y,z,parent){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m;};
 const part=G.part;
 const shadowTex=canvasTex(32,32,g=>{const gr=g.createRadialGradient(16,16,2,16,16,16);gr.addColorStop(0,'rgba(0,0,0,.7)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,32,32);});
@@ -831,7 +832,7 @@ function teamTex(img,red,enc){
         if(red){const d=x.getImageData(0,0,1024,1024),a=d.data;
           for(let i=0;i<a.length;i+=4){const r=a[i]/255,gg=a[i+1]/255,b=a[i+2]/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),l=(mx+mn)/2,dd=mx-mn;if(dd<0.12)continue;
             const sat=dd/(1-Math.abs(2*l-1));if(sat<0.3||l>0.86)continue;let h=mx===r?((gg-b)/dd)%6:mx===gg?(b-r)/dd+2:(r-gg)/dd+4;h*=60;if(h<0)h+=360;
-            let nh=null;if(h>=198&&h<=265)nh=red===2?h-100:(h+140)%360;else if(h>=165&&h<198)nh=red===2?70:28;if(nh===null)continue;
+            let nh=null;if(h>=198&&h<=265)nh=red===3?45+(h-230)*0.25:red===2?h-100:(h+140)%360;else if(h>=165&&h<198)nh=red===3?58:red===2?70:28;if(nh===null)continue;
             const C=(1-Math.abs(2*l-1))*sat,X=C*(1-Math.abs((nh/60)%2-1)),m=l-C/2,k=nh/60|0,rgb=[[C,X,0],[X,C,0],[0,C,X],[0,X,C],[X,0,C],[C,0,X]][k%6];
             a[i]=(rgb[0]+m)*255;a[i+1]=(rgb[1]+m)*255;a[i+2]=(rgb[2]+m)*255;}
           x.putImageData(d,0,0);}
@@ -853,8 +854,10 @@ function prepTank(g,T){
 }
 // matériaux bleu / rouge ; tint : teinte d'équipe + éclaircissement (texture PBR sombre une fois en Lambert)
 function teamMats(map,bright,tint){const mk=red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(map.image,red,map.encoding),side:THREE.DoubleSide});
-  m.color.set(tint?(red===2?0xd8ffcc:red?0xffccc4:0xcce0ff):0xffffff).multiplyScalar(bright);return m;};
-  const a=[mk(false),mk(true)];let g=null;Object.defineProperty(a,2,{get:()=>g||(g=mk(2))});return a;} // gang : créé à la première utilisation
+  m.color.set(tint?(red===3?0xfff0c0:red===2?0xd8ffcc:red?0xffccc4:0xcce0ff):0xffffff).multiplyScalar(bright);return m;};
+  return lazyMats(mk);}
+// vert (gang ou 3e joueur) et jaune (4e joueur) : créés à la première utilisation
+function lazyMats(mk){const a=[mk(false),mk(true)],c={};for(const k of[2,3])Object.defineProperty(a,k,{get:()=>c[k]||(c[k]=mk(k))});return a;}
 /* voiture de police (forme « car » du robot) : une seule pièce, avant vers +x, longueur 1 */
 function prepCar(g){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:src.geometry,mats:teamMats(src.material.map,1.15,false)};}
 G.loadModels=function(done){
@@ -866,7 +869,7 @@ G.loadModels=function(done){
       let src=null;g.scene.traverse(o=>{if(o.isSkinnedMesh&&!src)src=o;});
       const img=src.material.map&&src.material.map.image;
       const mk=red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(img,red,src.material.map.encoding)});m.skinning=true;return m;};
-      G.models.robot={scene:g.scene,mats:[mk(false),mk(true)]};
+      G.models.robot={scene:g.scene,mats:lazyMats(mk)};
     }catch(e){console.warn('modèle robot',e);}
     one();},undefined,one);
   for(const[k,f,T]of[['tank','tank.glb',TANK_T],['heavy','heavy.glb',HEAVY_T]])
@@ -904,7 +907,7 @@ function boneRot(b,base,axis,ang,pq){pq=pq||b.userData.pq;_q.setFromAxisAngle(ax
 /* ---------- robot du joueur : patrouilleur trapu, gros casque à visière, yeux expressifs, bras-canons ---------- */
 G.buildRobot=function(scene,team){
   const T=G.TEAM[team],dark=M.dark,gray=M.gray,white=M.white,body=T.body;
-  const glow=team?basic(0xffb060):basic(0x6ff4ff);
+  const glow=basic([0x6ff4ff,0xffb060,0xc8ff60,0xfff070][team]||0xffb060);
   const group=new THREE.Group();scene.add(group);group.add(G.makeShadow(5));
   const mech=new THREE.Group();group.add(mech);
   const legs=new THREE.Group();mech.add(legs);
@@ -959,7 +962,7 @@ G.buildRobot=function(scene,team){
   const car=new THREE.Group();group.add(car);car.visible=false;let carModel=null;
   const CM=G.models.car;
   if(CM){ // modèle 3D (Tripo) : avant +x -> +z, longueur 4,75 ; gyrophares clignotants posés sur sa rampe
-    carModel=new THREE.Mesh(CM.geo,CM.mats[team?1:0]);carModel.rotation.y=-Math.PI/2;carModel.scale.setScalar(4.75);carModel.position.y=0.35;car.add(carModel);
+    carModel=new THREE.Mesh(CM.geo,CM.mats[team]);carModel.rotation.y=-Math.PI/2;carModel.scale.setScalar(4.75);carModel.position.y=0.35;car.add(carModel);
     sirens.push(rb(0.55,0.22,0.42,0.45,M.red,-0.33,2.2,-0.24,car),rb(0.55,0.22,0.42,0.45,M.bluel,0.33,2.2,-0.24,car));
   }else{
     rb(3.1,1.15,4.7,0.4,body,0,1.3,0,car);

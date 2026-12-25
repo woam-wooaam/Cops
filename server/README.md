@@ -60,7 +60,8 @@ docker compose --profile tunnel up -d --build relay tunnel
 docker compose logs tunnel | grep trycloudflare
 ```
 
-Mise à jour : `git pull && docker compose up -d --build`.
+Mise à jour : `git pull && docker compose up -d --build` (sans Docker : `git pull && sudo systemctl restart cops-relais`).
+**À refaire pour les parties à 3 et 4 joueurs** : un ancien serveur répond « Cette partie est complète » au 3e joueur.
 
 ## 2. Démarrage automatique (systemd)
 

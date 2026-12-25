@@ -11,7 +11,7 @@ Jeu de robot policier en 3D au style cartoon (aplats, contours, ombres portées)
 - **À deux** : 1 contre 1 sur le même écran (écran partagé, joysticks tactiles par moitié, clavier ou 2 manettes).
 - **Armement** au choix (mitrailleuse, lance-flammes, fusil éclair ; missiles, mortier, torpille), **bonus** sur la carte (réparation, bouclier anti-émeute, surpuissance, munitions), un seul Dreadnought et une seule Forteresse par équipe, hélicos défensifs.
 - **Améliorations** (option) : base (tourelles blindées, atelier, maintenance, bouclier du QG) et avant-postes (niveau 2 puis Relais, Usine ou Bastion, perdus à la capture).
-- **Assaut LAN** (1 contre 1 en wifi local) : créer ou rejoindre un salon, capturer les tourelles, acheter des unités (hovertank, dreadnought, gunship, forteresse volante, avant-poste) et faire entrer un tank dans la base adverse.
+- **Assaut LAN** (2 à 4 joueurs en wifi local ; à 3 et 4, carte divisée en autant de territoires, chacun pour soi) : créer ou rejoindre un salon, capturer les tourelles, acheter des unités (hovertank, dreadnought, gunship, forteresse volante, avant-poste) et faire entrer un tank dans la base adverse.
 
 ## Installation et mises à jour
 
