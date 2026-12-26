@@ -94,6 +94,13 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const tpp=await pg.evaluate(()=>{const A=G.Assault,r={};for(const id of['secteur','port','collines','trois','quatre']){A.setPeers([]);A.start('host','A',null,null,id,[],{sid:7,weather:'clear'});const D=A.debug,m=D.map,P=D.live.portals;
       r[id]={n:P.length,bad:P.filter(o=>m.lanes.some(x=>Math.abs(x-o.x)<10)||m.zs.some(z=>Math.abs(z-o.z)<10)||m.outposts.some(q=>Math.hypot(q.x-o.x,q.z-o.z)<18)||!P[o.to]||D.city.inBuilding(o.x,o.z,1)).length,at:P.map(o=>[Math.round(o.x),Math.round(o.z)])};A.stop();}return r;});
     ok(Object.entries(tpp).every(([k,v])=>!v.bad&&v.n===(k==='trois'?3:4)),'téléporteurs hors des routes',tpp);
+    // tourelles d'avant-poste : aucun angle mort dans l'enceinte (fond, coins, derrière le garage), sur toutes les cartes
+    const cov=await pg.evaluate(()=>{const A=G.Assault,r={n:0,safe:[]};for(const id of['secteur','port','collines','trois','quatre']){const duo=!['trois','quatre'].includes(id);A.setPeers([]);A.start(duo?'solo':'host','A',null,'facile',id,[],{sid:7,weather:'clear'});const D=A.debug,p=D.pilots[0];if(duo)D.bot.buyT=1e9;
+      D.outposts.forEach((o,i)=>{D.outposts.forEach((q,j)=>D.setOutpost(q,j===i?1:-1,0));const c=D.map.outposts[i];
+        for(const u of[16,26,34,38])for(const v of[-12,-6,0,6,12]){const q={x:c.X(u),z:c.Z+v};if(D.city.collide(q,1.4)&&Math.hypot(q.x-c.X(u),q.z-c.Z-v)>3)continue;
+          o.capP=0;if(o.owner!==1)D.setOutpost(o,1,0);D.bullets.forEach(b=>{b.life=0;});D.step(1/60);let hit=false;p.alive=true;p.hp=p.maxHp;for(let k=0;k<60*6&&!hit;k++){p.pos.set(q.x,0,q.z);p.vel.set(0,0,0);p.inv=0;p.shieldT=0;for(let t=1;t<D.pilots.length;t++){if(duo)D.pilots[t].alive=false;else D.gone[t]=1e9;}D.step(1/60);hit=p.hp<p.maxHp-0.5||!p.alive;}
+          r.n++;if(!hit)r.safe.push([id,i,u,v]);}});A.stop();}return r;});
+    ok(cov.n>150&&!cov.safe.length,'tourelles : aucun angle mort dans les avant-postes',cov);
     // hélicos de garde : 2 par base, 1 par avant-poste, hors limite d'unités ; missiles à portée limitée
     const gn=await pg.evaluate(()=>{const A=G.Assault,r={};A.start('solo','J1','Bot','facile','secteur',[{pri:'mg',sec:'missile'},null],{upg:true,weather:'clear'});const D=A.debug,p=D.pilots[0],n=()=>D.units.filter(u=>!u.dead&&u.team===0&&u.type==='gun');
       D.pilots[1].alive=false;D.bot.buyT=1e9;D.turrets.forEach(t=>{t.alive=false;t.respawnT=1e9;});const run=s=>{for(let i=0;i<s*60;i++){p.inv=99;D.pilots[1].respawnT=99;D.pilots[1].alive=false;D.step(1/60);}};

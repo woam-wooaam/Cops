@@ -509,7 +509,7 @@ function spawnBullet(b){
 }
 function shoot(x,z,y,dx,dz,speed,dmg,kind,team){
   const l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;
-  spawnBullet({x:x+ux*2,y,z:z+uz*2,vx:ux*speed,vz:uz*speed,kind,team,dmg,life:kind==='shell'?1.4:1.2,send:true});
+  spawnBullet({x:x+ux*2,y,z:z+uz*2,vx:ux*speed,vz:uz*speed,kind,team,dmg,life:kind==='shell'?1.4:1.25,send:true});
 }
 function aimTarget(p,range,cone){
   if(p.lock&&alive(p.lock)&&Math.hypot(p.lock.pos.x-p.pos.x,p.lock.pos.z-p.pos.z)<range)return p.lock;
@@ -868,6 +868,10 @@ function updateUnitsHost(dt){
   }
   for(let i=units.length-1;i>=0;i--)if(units[i].dead)units.splice(i,1);
 }
+/* tourelle liée : un intrus dans l'enceinte de son avant-poste est toujours à portée, même au fond ;
+   s'il est caché derrière le garage, la tourelle lui envoie un obus en cloche */
+function inCompound(t,e){const r=t.link!==undefined&&MAP.outposts[t.link].rect;return !!r&&e.pos.x>r[0]-1&&e.pos.x<r[1]+1&&e.pos.z>r[2]-1&&e.pos.z<r[3]+1;}
+function turretSees(t,e){const dx=e.pos.x-t.pos.x,dz=e.pos.z-t.pos.z,d=Math.hypot(dx,dz);for(let s=2;s<d-0.8;s+=0.8)if(city.inBuilding(t.pos.x+dx*s/d,t.pos.z+dz*s/d,2.2+t.gy))return false;return true;}
 function updateTurretsHost(dt){
   for(const t of turrets){
     if(t.flash>0){t.flash-=dt;if(t.flash<=0)G.setFlash(t.mesh,false);}
@@ -875,10 +879,14 @@ function updateTurretsHost(dt){
     if(!tActive(t))continue;
     const range=t.owner<0?24:(t.base?36:32);
     const foes=t.owner<0?pilots.filter(p=>p.alive).concat(units.filter(u=>!u.dead)):hostileTo(t.owner).filter(e=>e.kind==='p'||e.kind==='u');
-    const tg=nearestIn(foes,t.pos.x,t.pos.z,range);
+    const intr=t.owner<0?[]:foes.filter(e=>inCompound(t,e)),tg=nearestIn(intr.length?intr:foes,t.pos.x,t.pos.z,intr.length?60:range);
     if(!tg)continue;
     t.head=angLerp(t.head,Math.atan2(tg.pos.x-t.pos.x,tg.pos.z-t.pos.z),dt*3.5);
     t.cd-=dt;
+    if(t.cd<=0&&intr.length&&!(tg.kind==='u'&&ST[tg.type].air)&&!turretSees(t,tg)){
+      const dur=0.9;t.burst=0;t.cd=R(1.6,2.2);t.kick=1;
+      spawnBullet({x:t.pos.x,y:3.4+t.gy,z:t.pos.z,vx:(tg.pos.x-t.pos.x)/dur,vz:(tg.pos.z-t.pos.z)/dur,kind:'mo',team:t.owner,dmg:t.boost?20:16,splash:3.5,life:dur,send:true});
+      continue;}
     if(t.cd<=0){if(!(t.burst>0))t.burst=3;t.burst--;t.cd=t.burst>0?0.16:R(2,2.8);
       t.kick=1;shoot(t.pos.x,t.pos.z,2.2+t.gy,Math.sin(t.head),Math.cos(t.head),36,t.base?8:t.boost?8:6,'e',t.owner);}
   }
