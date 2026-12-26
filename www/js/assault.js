@@ -30,6 +30,15 @@ const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
 
 let tutoHold=false;
 /* animation de partie : médailles, ralenti final, super attaque, largages */
+/* compteurs de la partie par équipe (progression et défis) : tenus par l'hôte ou en solo, envoyés aux invités */
+let gs=[{},{},{},{}],awarded=false,liveT=0,cosL=[];
+const stat=(t,k,n)=>{if(t>=0&&t<TE.length&&auth())gs[t][k]=(gs[t][k]||0)+(n===undefined?1:n);};
+const myStats=()=>{if(!split())return gs[myTeam]||{};const o=Object.assign({},gs[0]);for(const k in gs[1])o[k]=(o[k]||0)+gs[1][k];return o;};
+/* bilan de fin : une seule fois par partie */
+function award(){
+  if(awarded)return;awarded=true;const pos=ffa()?rank.indexOf(myTeam)+1:0;
+  G.Prog.finish({mode:VAR,role,diff:diffKey,time:clock,win:VAR!=='surv'&&!split()&&winner===myTeam,rank:pos,n:TE.length},myStats());
+}
 let kc=[0,1,2,3].map(()=>({n:0,t:-9})),streak=each(0),slowT=0,endTok=0,endFocus=null,sup=each(0),drop=null,dropT=45,strikes=[],vfxL=[];
 const DROP={shield:{name:'BOUCLIER',col:0x7fe8ff},dmg:{name:'DÉGÂTS ×2',col:0xff5a3a},orb:{name:'FRAPPE ORBITALE',col:0xffe060},inf:{name:'MUNITIONS ILLIMITÉES',col:0x4dff7a}};
 const DROPK=Object.keys(DROP),SUPK=1/7;
@@ -277,7 +286,7 @@ function doUpgrade(team,k){
   const opts=upgOptions(team)||[],opt=opts.find(o=>o.k===k);
   if(!opt||opt.max){announce('nop',team);return false;}
   if(points[team]<opt.cost){announce('nop',team,'pts');return false;}
-  points[team]-=opt.cost;
+  points[team]-=opt.cost;stat(team,'upg');
   const[kind,key]=k.split(':');
   if(kind==='b'){setBaseUp(team,key,up[team][key]+1);announce('upg',team,`${BUP[key].name} NIVEAU ${up[team][key]}`);}
   else{const o=canBuyAt(team,pilots[team]).o;if(key==='lvl'){setOutLvl(o,2,'');announce('upg',team,'AVANT-POSTE NIVEAU 2');}else{setOutLvl(o,3,key);announce('upg',team,`AVANT-POSTE : ${SPEC[key].name}`);}}
@@ -690,6 +699,7 @@ function hurt(e,d,by,how){
   if(e.kind==='t'){
     if(!tActive(e))return;e.hp-=d;flash(e);showDmg(e,d);
     if(e.hp<=0){
+      if(by!==e.owner)stat(by,'tur');
       if(e.base||gdd()||e.link!==undefined){e.alive=false;e.hp=0;e.respawnT=e.base?(gdd()?60:40)*(1-0.2*up[e.owner].tur):30;if(by>=0)points[by]+=e.base?15:10;boom(e.pos.x,2,e.pos.z,2.2);
         if(e.base){announce('bturret',e.owner);const h=hqs[e.owner];if(h&&hqVulnerable(h))announce('shield',e.owner);}}
       else if(by>=0){setOwner(e,by);e.hp=e.maxHp;points[by]+=10;boom(e.pos.x,2,e.pos.z,1.8);announce('cap',by);}
@@ -729,7 +739,7 @@ function buy(team,what,laneIdx){
 }
 function spawnUnit(team,what,laneIdx,at){
   if(blocked(team,what,at))return false;
-  const cost=costAt(team,what,at);points[team]-=cost;
+  const cost=costAt(team,what,at);points[team]-=cost;stat(team,'buy');
   const air=!!ST[what].air,out=!!(at&&at.where==='out');
   spawnQ[team].push({what,cost,laneIdx,o:out?at.o:null,key:out?'o'+at.o.i:air?'h'+team:'g'+team});
   if(spawnQ[team].length>1||!exitClear(team,spawnQ[team][0]))announce('queue',team,what);
@@ -833,7 +843,7 @@ function updateUnitsHost(dt){
       if(eb!==undefined){
         if(!gdd()){finish(u.team);return;}
         // règle du descriptif : le tank se jette sur le réacteur du QG
-        const h=hqs[eb];u.dead=true;scene.remove(u.mesh);boom(u.pos.x,2,u.pos.z,3.6);announce('hqhit',eb);
+        const h=hqs[eb];u.dead=true;scene.remove(u.mesh);boom(u.pos.x,2,u.pos.z,3.6);stat(u.team,'hqh');announce('hqhit',eb);
         hurt(h,u.type==='dread'?480:200,u.team);if(state!=='play')return;continue;
       }
     }else{
@@ -905,7 +915,7 @@ function updateCaptureHost(dt){
       if(o.capT!==capper){o.capT=capper;o.capP=0;}
       o.capP+=dt/(o.owner<0?4:7*(o.spec==='bastion'?2:1));
       if(o.owner>=0&&o.owner!==capper)outHurtT[o.i]=clock;
-      if(o.capP>=1){o.capP=0;o.capT=-1;setOutpost(o,capper,0);announce('out',capper);points[capper]+=10;}
+      if(o.capP>=1){o.capP=0;o.capT=-1;setOutpost(o,capper,0);stat(capper,'cap');announce('out',capper);points[capper]+=10;}
     }else{o.capP=Math.max(0,o.capP-dt*0.4);if(o.capP<=0)o.capT=-1;}
   }
 }
@@ -934,7 +944,7 @@ function eliminate(t,by){
 }
 function finish(team,at){
   if(state!=='play')return;winner=team;state='end';
-  if(role==='host')G.Net.send({t:'end',w:team,rk:rank,h:at?at.team:-1,fx:at?[r1(at.pos.x),r1(at.pos.z)]:0});
+  if(role==='host')G.Net.send({t:'end',w:team,rk:rank,st:gs,h:at?at.team:-1,fx:at?[r1(at.pos.x),r1(at.pos.z)]:0});
   if(at)endSlow(at);else showEnd();
 }
 /* ralenti sur l'explosion du QG, puis l'écran de fin */
@@ -945,6 +955,8 @@ function endSlow(at){
 function onKill(by,e,how){
   if(by<0||by>=TE.length||state!=='play')return;
   const k=kc[by];k.n=clock-k.t<3?k.n+1:1;k.t=clock;
+  stat(by,e.kind==='p'?'pk':'u');if(how==='p')stat(by,pilots[by].pri);if(how==='ram')stat(by,'ram');if(k.n===2)stat(by,'multi');
+  {const c=pilots[by].cos;if(c&&c.k)vfx('k',r1(e.pos.x),r1(e.pos.z),c.k,by);}
   if(how==='ram')announce('ram',by);
   if(k.n>=2)announce('multi',by,k.n);
   streak[by]++;if(streak[by]%5===0)announce('streak',by,streak[by]);
@@ -966,6 +978,7 @@ function runVfx(a){
   if(c==='L'){const[,x1,z1,x2,z2,t]=a,col=[0x6ad8ff,0xff5a4a,0x7dff5a,0xffd23a][t],y=2.6+city.groundAt(x1,z1);beam(x1,y,z1,x2,y,z2,col,2.6,0.9);beam(x1,y,z1,x2,y,z2,0xffffff,0.9,0.7);
     for(let i=0;i<10;i++){const k=i/9;fx.sparks(x1+(x2-x1)*k,y,z1+(z2-z1)*k,col);}G.sfx.zap();G.shake=Math.max(G.shake,0.9);}
   else if(c==='w'){const[,x,z,t]=a,col=[0x7fe8ff,0xff7a5a,0x9aff6a,0xffe060][t],y=city.groundAt(x,z);fx.ring(x,y,z,col,16);fx.ring(x,y,z,0xffffff,11);fx.explode(x,y+1,z,2.5);G.shake=Math.max(G.shake,1.2);}
+  else if(c==='k'){const[,x,z,k,t]=a;G.Prog.killFx(fx,x,city.groundAt(x,z),z,k,TEAM[t].hex);}
   else if(c==='o'){const[,x,z]=a;mark(x,z,0xff3040,2,9);G.sfx.alarm();}
   else if(c==='O'){const[,x,z]=a,y=city.groundAt(x,z);beam(x,y,z,x,y+60,z,0xffe8a0,3,0.7);beam(x,y,z,x,y+60,z,0xffffff,1,0.5);}
 }
@@ -982,7 +995,7 @@ function doSuper(p){
   if(p.mode==='car'){
     vfx('w',r1(p.pos.x),r1(p.pos.z),t);
     for(const e of hostileTo(t)){const d=Math.hypot(e.pos.x-p.pos.x,e.pos.z-p.pos.z)-radOf(e);if(d<16)hurt(e,120*(1-Math.max(0,d)/32),t,'sup');}
-    announce('super',t,'w');
+    stat(t,'sup');announce('super',t,'w');
   }else{
     const a=p.aimA,x1=p.pos.x+Math.sin(a)*2,z1=p.pos.z+Math.cos(a)*2;let L=46;
     for(let s=2;s<46;s+=1.5){if(city.inBuilding(p.pos.x+Math.sin(a)*s,p.pos.z+Math.cos(a)*s,2.6+(p.gy||0))){L=s;break;}}
@@ -990,7 +1003,7 @@ function doSuper(p){
     vfx('L',r1(x1),r1(z1),r1(x2),r1(z2),t);
     for(const e of hostileTo(t)){const ex=e.pos.x-x1,ez=e.pos.z-z1,k=Math.max(0,Math.min(L,ex*Math.sin(a)+ez*Math.cos(a)));
       if(Math.hypot(e.pos.x-(x1+Math.sin(a)*k),e.pos.z-(z1+Math.cos(a)*k))<2.8+radOf(e))hurt(e,160,t,'sup');}
-    announce('super',t,'L');
+    stat(t,'sup');announce('super',t,'L');
   }
 }
 
@@ -1213,7 +1226,7 @@ function updateSurvHost(dt){
   if(surv.wave>0&&!alive){surv.score+=500*surv.wave;surv.brk=7;
     if(surv.wave%3===0&&surv.lives<5)surv.lives++;
     for(const p of humans()){if(p.alive){p.hp=Math.min(p.maxHp,p.hp+30);p.ammoM=AMMO_M;p.ammoH=AMMO_H;}else if(respawnT[p.team]>100&&surv.lives>0){surv.lives--;respawnT[p.team]=1;}}
-    announce('wavedone',-1,surv.wave);}
+    for(const p of humans())stat(p.team,'wave');announce('wavedone',-1,surv.wave);}
 }
 
 /* ---------- largages : une caisse tombe au centre de la carte toutes les 60 à 90 s ---------- */
@@ -1242,7 +1255,7 @@ function updateDropHost(dt){
   if(!drop){dropT-=dt;if(dropT<=0){const s=pickDropSpot();drop={x:s.x,z:s.z,t:3,type:DROPK[(Math.random()*DROPK.length)|0]};announce('drop',-1);}return;}
   if(drop.t>0){drop.t-=dt;if(drop.t<=0){drop.t=0;boom(drop.x,1,drop.z,1.2);}return;}
   for(const p of pilots)if(p.alive&&Math.hypot(p.pos.x-drop.x,p.pos.z-drop.z)<3.2){
-    const ty=drop.type,t=p.team;announce('dropgot',t,ty);vfx('w',r1(drop.x),r1(drop.z),t);
+    const ty=drop.type,t=p.team;stat(t,'drop');announce('dropgot',t,ty);vfx('w',r1(drop.x),r1(drop.z),t);
     if(ty==='shield')p.shieldT=10;else if(ty==='dmg')p.dmgT=10;else if(ty==='inf'){p.infT=10;p.ammoM=AMMO_M;p.ammoH=AMMO_H;}
     else{const L=VAR==='surv'?[]:pilots.filter(q=>q.team!==t&&q.alive),q=L.length?L[(Math.random()*L.length)|0]:{alive:false},f=VAR==='surv'?1-t:q.alive?q.team:nearFoe(t,p.pos.x,p.pos.z);let tx,tz;
       const us=units.filter(u=>!u.dead&&u.team!==t);
@@ -1545,7 +1558,7 @@ function onMessage({from,msg}){
     if(msg.t==='resume'){netResume();return;}
     if(netWait)return;
     if(msg.t==='s')applySnap(msg);
-    else if(msg.t==='end'){winner=msg.w;if(msg.rk)rank=msg.rk;state='end';if(msg.fx)endSlow({pos:{x:msg.fx[0],z:msg.fx[1]}});else showEnd();}
+    else if(msg.t==='end'){winner=msg.w;if(msg.rk)rank=msg.rk;if(msg.st)gs=msg.st;state='end';if(msg.fx)endSlow({pos:{x:msg.fx[0],z:msg.fx[1]}});else showEnd();}
   }
 }
 /* 3 et 4 joueurs : un invité coupé ne bloque pas les autres ; son robot attend, puis il est éliminé après NET_WAIT s */
@@ -1569,9 +1582,10 @@ function netTick(dt){
 }
 function netResume(){if(!netWait)return;netWait=null;$('netWait').style.display='none';lastSnapAt=lastRx=clock;lastRxA=each(clock);G.say('Reconnecté');}
 G.btn('btnNetQuit',()=>{$('netWait').style.display='none';netWait=null;leave();});
+let snapN=0;
 function packSnap(){
   const ev=events;events=[];
-  return {t:'s',pts:points.map(Math.floor),q:queued,ou:out.map(o=>o?1:0),
+  return {st:(snapN=(snapN+1)%15)===0?gs:undefined,t:'s',pts:points.map(Math.floor),q:queued,ou:out.map(o=>o?1:0),
     pl:pilots.map((p,i)=>[r1(p.pos.x),r1(p.pos.z),r1(p.vel.x),r1(p.vel.z),p.mode==='car'?1:0,r2(p.aimA),r2(p.legA),r2(p.carA),Math.ceil(p.hp),p.alive?1:0,spawnSeq[i],p.boostT>0?1:0,Math.ceil(respawnT[i]),p.ammoM,p.ammoH,Math.max(0,Math.ceil(p.shieldT)),Math.max(0,Math.ceil(p.powerT)),Math.floor(sup[i]),Math.max(0,Math.ceil(p.dmgT||0)),Math.max(0,Math.ceil(p.infT||0))]),dr:drop?[r1(drop.x),r1(drop.z),r2(drop.t),drop.type]:0,bk:live.barrels.map(b=>b.alive?1:0),kh:VAR==='koth'?[hill.i,r1(hill.t),r1(hill.sc[0]),r1(hill.sc[1]),hill.own]:0,rc:VAR==='race'?[race.prog[0],race.prog[1],r2(race.t)]:0,sv:VAR==='surv'?[surv.wave,surv.lives,surv.q.length,Math.ceil(surv.brk),surv.score]:0,
     u:units.filter(u=>!u.dead).map(u=>[u.id,UT[u.type],u.team,r1(u.pos.x),r1(u.pos.z),r2(u.head),r2(u.aux),Math.ceil(u.hp),Math.ceil(u.maxHp),u.sz||1].concat(u.type==='gun'?[u.home===undefined?-1:u.home]:[])),
     tu:turrets.map(t=>[t.owner,Math.ceil(t.hp),r2(t.head),t.alive?1:0,t.maxHp]),
@@ -1582,6 +1596,7 @@ function packSnap(){
 function applySnap(m){
   lastSnapAt=clock;points=m.pts;if(m.q)queued=m.q;
   if(m.ou)out=m.ou.map(Boolean);
+  if(m.st)gs=m.st;
   m.pl.forEach((a,i)=>{if(i===myTeam)return;const p0=pilots[i];
     if(!p0.net||a[10]!==p0.seq){p0.seq=a[10];p0.pos.set(a[0],0,a[1]);}
     p0.net={x:a[0],z:a[1],vx:a[2],vz:a[3],m:a[4]?'car':'mech',a:a[5],l:a[6],c:a[7]};if(a[8]<p0.hp&&p0.alive)showDmg(p0,p0.hp-a[8]);p0.hp=a[8];p0.alive=!!a[9];p0.boostT=a[11]?0.1:0;p0.shieldT=a[15]||0;p0.powerT=a[16]||0;sup[i]=a[17]||0;p0.dmgT=a[18]||0;p0.infT=a[19]||0;});
@@ -1761,7 +1776,8 @@ function hudSplit(){
     drawMini(h.mini,flipT(i),i);
   });
 }
-function showEnd(){
+function showEnd(){award();endScreen();G.Prog.renderEnd();}
+function endScreen(){
   G.playing=false;G.music(false);G.resetSticks();buyEl.className='';buyShown=null;SP.forEach(h=>{h.shown=null;h.buy.className='spBuy';});
   const pts=points[myTeam];
   if(winner===-2){G.showEnd('ADVERSAIRE DÉCONNECTÉ',false,'La partie est interrompue.',[{label:'MENU',fn:()=>leave()}]);return;}
@@ -1814,6 +1830,8 @@ const Assault=G.Assault={
     turrets.forEach(t=>{const off=VAR==='race'||VAR==='surv';t.mesh.visible=!off;if(off){t.alive=false;t.respawnT=1e9;}});live.portals.forEach(o=>o.mesh.visible=VAR!=='race');
     live.barrels.forEach(b=>{b.alive=true;b.dead=false;b.hp=b.maxHp;b.mesh.visible=true;b.respawnT=0;});pilots.forEach(p=>{p.hopT=0;p.tpCd=p.padCd=0;});
     {const rr=sid?((sid*9301+49297)%233280)/233280:Math.random(),w=(opts&&opts.tuto)?'clear':(opts&&opts.weather)||(rr<0.6?'clear':rr<0.8?'night':'storm');setWeather(w);}
+    gs=[{},{},{},{}];awarded=false;liveT=0;cosL=(opts&&opts.cos)||[];
+    pilots.forEach((p,i)=>G.Prog.dress(p,i===myTeam||(r==='local'&&i===0)?G.Prog.cos():cosL[i]));
     kc=[0,1,2,3].map(()=>({n:0,t:-9}));streak=each(0);slowT=0;endTok++;endFocus=null;sup=each(0);drop=null;dropT=45;strikes=[];vfxL.forEach(v=>scene.remove(v.m));vfxL=[];$('netWait').style.display='none';hqHurtT=each(-99);outHurtT=[];
     pilots.forEach((p,t)=>{p.reset(ofx(t),MAP.spawnZ*sgn(t),sgn(t)>0?Math.PI:0);p.net=null;p.seq=undefined;});
     if(r==='solo')loads[1]={pri:['mg','flame','zap'][(Math.random()*3)|0],sec:['missile','mortar','torp'][(Math.random()*3)|0]};
@@ -1849,8 +1867,9 @@ const Assault=G.Assault={
   /* identifiants réseau des invités, dans l'ordre des équipes (1, 2, 3) */
   setPeers(ids){peerOf=[null,...ids];},
   release(){tutoHold=false;},get tutoHold(){return tutoHold;},
-  get debug(){return {TE,ucount,gunsAt,get out(){return out;},get rank(){return rank;},get gone(){return gone;},foeOrder,eliminate,pathToFoe,get myTeam(){return myTeam;},makeUnit,setDrop,get surv(){return surv;},survSpawn,get hill(){return hill;},get race(){return race;},track,hillList,get VAR(){return VAR;},live,get weather(){return weather;},setWeather,get sup(){return sup;},get drop(){return drop;},set dropT(v){dropT=v;},strikes,doSuper,netLost,get netWait(){return netWait;},fx,fireSecondary,up,setBaseUp,setOutLvl,setOutpost,city,merged:caches[MAP.id]&&caches[MAP.id].merged,stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
-  stop(){state='off';endTok++;slowT=0;$('btnSuper').style.display='none';netWait=null;$('netWait').style.display='none';[$('upgInfo'),...SP.map(h=>h.upg)].forEach(el=>{el._h=null;el.style.display='none';});G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
+  get debug(){return {TE,get gs(){return gs;},ucount,gunsAt,get out(){return out;},get rank(){return rank;},get gone(){return gone;},foeOrder,eliminate,pathToFoe,get myTeam(){return myTeam;},makeUnit,setDrop,get surv(){return surv;},survSpawn,get hill(){return hill;},get race(){return race;},track,hillList,get VAR(){return VAR;},live,get weather(){return weather;},setWeather,get sup(){return sup;},get drop(){return drop;},set dropT(v){dropT=v;},strikes,doSuper,netLost,get netWait(){return netWait;},fx,fireSecondary,up,setBaseUp,setOutLvl,setOutpost,city,merged:caches[MAP.id]&&caches[MAP.id].merged,stuckLog,spawnQ,bullets,units,turrets,outposts,pilots,points,role,buy,hurt,bot,hqs,mines,powers,map:MAP,step:dt=>Assault.update(dt)};},
+  stop(){if(state==='play'&&!awarded&&!tutoHold){if(out[myTeam])award();else{awarded=true;G.Prog.keep(myStats());}} // éliminé puis parti : ses gains sont comptés
+    state='off';endTok++;slowT=0;$('btnSuper').style.display='none';netWait=null;$('netWait').style.display='none';[$('upgInfo'),...SP.map(h=>h.upg)].forEach(el=>{el._h=null;el.style.display='none';});G.playing=false;G.music(false);offNet.forEach(f=>f());offNet=[];G.camFlip=false;G.split=false;buyEl.className='';buyShown=null;
     $('hqBarsN').style.display='none';$('ptsWrap').style.display='none';$('hud').classList.remove('split');document.body.classList.remove('split');$('splitHud').style.display='none';G.renderer.setScissorTest(false);},
   action(a,who){
     if(a==='pause'||(a==='hidden'&&(role==='solo'||role==='local'))){if(state==='play')G.pause(role==='solo'||role==='local',leave);return;}
@@ -1999,6 +2018,7 @@ const Assault=G.Assault={
         m=Math.max(m,near?Math.min(1,0.5+near*0.2):0.35);if(p.hp<p.maxHp*0.35)m=1;}
       if(alertT[myTeam]>9||clock-hqHurtT[myTeam]<6)m=Math.max(m,0.8);G.musicMood(m);}
     refreshBuy();G.musicTick();
+    if((liveT-=dt)<=0){liveT=1;if(!tutoHold)G.Prog.live(myStats());}
     if(role==='client'&&clock-lastSnapAt>6&&lastSnapAt>0)netLost(); // plus d'état reçu de l'hôte (6 s : tolère les ralentissements)
     if(role==='host')for(let t=1;t<TE.length;t++){ // plus de nouvelles d'un invité
       if(!ffa()){if(clock-lastRxA[1]>6)netLost();}

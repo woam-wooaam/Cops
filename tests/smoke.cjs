@@ -101,6 +101,19 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
           o.capP=0;if(o.owner!==1)D.setOutpost(o,1,0);D.bullets.forEach(b=>{b.life=0;});D.step(1/60);let hit=false;p.alive=true;p.hp=p.maxHp;for(let k=0;k<60*6&&!hit;k++){p.pos.set(q.x,0,q.z);p.vel.set(0,0,0);p.inv=0;p.shieldT=0;for(let t=1;t<D.pilots.length;t++){if(duo)D.pilots[t].alive=false;else D.gone[t]=1e9;}D.step(1/60);hit=p.hp<p.maxHp-0.5||!p.alive;}
           r.n++;if(!hit)r.safe.push([id,i,u,v]);}});A.stop();}return r;});
     ok(cov.n>150&&!cov.safe.length,'tourelles : aucun angle mort dans les avant-postes',cov);
+    // progression : niveaux, défis du jour, série, bilan de fin de partie, départ en cours de partie
+    const pr=await pg.evaluate(()=>{const P=G.Prog,d=P.debug,r={},keep0=localStorage.cops_prog;localStorage.removeItem('cops_prog');d.load();d.refresh();
+      r.uniq=true;for(let i=0;i<400;i++){const k=d.dayKey(new Date(2026,0,1+i)),C=d.challengesOf(k);if(C.length!==3||new Set(C.map(c=>c.k)).size!==3||JSON.stringify(C)!==JSON.stringify(d.challengesOf(k)))r.uniq=false;}
+      r.all=Array.from({length:19},(_,i)=>d.unlocksAt(i+2).length).every(n=>n===1);r.lock=P.equip('p',8);
+      const go=(end,t)=>{const A=G.Assault;A.start('solo','J1','Bot','normal','secteur',[{pri:'mg',sec:'missile'},null],{upg:true,weather:'clear'});const D=A.debug;D.bot.buyT=1e9;D.points[1]=0;for(let i=0;i<t*60;i++){D.pilots[0].inv=9;D.pilots[1].alive=false;D.pilots[1].respawnT=9;D.step(1/60);if(A.state!=='play')break;}D.pilots[1].alive=true;D.pilots[1].inv=0;D.pilots[1].hp=5;D.hurt(D.pilots[1],50,0,'p');end(D,A);};
+      d.CH=[{k:'pk',n:2,txt:'a',xp:50},{k:'win',n:1,txt:'b',xp:80},{k:'race',n:1,txt:'c',xp:120}];
+      go((D,A)=>A.stop(),2);r.quit=[d.S.ch[0],d.S.games,d.S.xp];                       // quitté : le défi avance, pas de gain de partie
+      go((D,A)=>{D.hurt(D.hqs[1],1e6,0);},50);
+      return new Promise(res=>{const w=()=>{if(document.getElementById('endOv').style.display!=='flex'){G.Assault.update(0.05);setTimeout(w,60);return;}
+        r.done=d.S.done.slice();r.streak=P.streakNow();r.xp=d.S.xp;r.lv=d.levelOf(d.S.xp).l;r.txt=/NIVEAU 2/.test(document.getElementById('endXp').innerText);r.eq=P.equip('t',1);
+        const x=d.S.xp;d.S.last=d.dayKey(new Date(Date.now()-3*864e5));d.S.streak=5;r.gap=P.streakNow();G.Assault.stop();r.once=d.S.xp===x;G.closeOverlays();
+        if(keep0)localStorage.cops_prog=keep0;else localStorage.removeItem('cops_prog');d.load();res(r);};w();});});
+    ok(pr.uniq&&pr.all&&!pr.lock&&pr.quit.join()==='1,0,0'&&pr.done.join()==='true,true,false'&&pr.streak===1&&pr.xp>200&&pr.lv>=2&&pr.txt&&pr.eq&&pr.gap===3&&pr.once,'progression : grades, défis du jour, série, bilan',pr);
     // hélicos de garde : 2 par base, 1 par avant-poste, hors limite d'unités ; missiles à portée limitée
     const gn=await pg.evaluate(()=>{const A=G.Assault,r={};A.start('solo','J1','Bot','facile','secteur',[{pri:'mg',sec:'missile'},null],{upg:true,weather:'clear'});const D=A.debug,p=D.pilots[0],n=()=>D.units.filter(u=>!u.dead&&u.team===0&&u.type==='gun');
       D.pilots[1].alive=false;D.bot.buyT=1e9;D.turrets.forEach(t=>{t.alive=false;t.respawnT=1e9;});const run=s=>{for(let i=0;i<s*60;i++){p.inv=99;D.pilots[1].respawnT=99;D.pilots[1].alive=false;D.step(1/60);}};
@@ -288,8 +301,9 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       await adv(3);await d.evaluate(()=>G.Assault.debug.netLost());
       stage='17';let back3=false,paused=false;for(let k=0;k<60&&!back3;k++){await adv(1);paused=paused||await h.evaluate(()=>!!G.Assault.debug.netWait);back3=await d.evaluate(()=>!G.Assault.debug.netWait);}
       await d.evaluate(()=>{const p=G.Assault.debug.pilots[2];p.pos.set(33,0,-25);p.vel.set(0,0,0);});await adv(8);
-      const t3={map:await d.evaluate(()=>G.Assault.map.id),me:[await c.evaluate(()=>G.Assault.debug.myTeam),await d.evaluate(()=>G.Assault.debug.myTeam)],paused,back3,sees:[await h.evaluate(()=>Math.round(G.Assault.debug.pilots[2].pos.x)),await c.evaluate(()=>Math.round(G.Assault.debug.pilots[2].pos.x))]};
-      ok(t3.map==='trois'&&t3.me.join()==='1,2'&&!t3.paused&&t3.back3&&t3.sees.every(x=>Math.abs(x-33)<=1),'EN LIGNE à 3 : carte à 3 territoires, coupure sans pause, retour',t3);
+      await h.evaluate(()=>{const D=G.Assault.debug;D.pilots[1].inv=0;D.pilots[1].hp=1;D.hurt(D.pilots[1],50,2,'p');});await adv(9);
+      const t3={st:await d.evaluate(()=>G.Assault.debug.gs[2].pk),cos:await d.evaluate(()=>G.Assault.debug.pilots[0].cos.l>=1),map:await d.evaluate(()=>G.Assault.map.id),me:[await c.evaluate(()=>G.Assault.debug.myTeam),await d.evaluate(()=>G.Assault.debug.myTeam)],paused,back3,sees:[await h.evaluate(()=>Math.round(G.Assault.debug.pilots[2].pos.x)),await c.evaluate(()=>Math.round(G.Assault.debug.pilots[2].pos.x))]};
+      ok(t3.st===1&&t3.cos&&t3.map==='trois'&&t3.me.join()==='1,2'&&!t3.paused&&t3.back3&&t3.sees.every(x=>Math.abs(x-33)<=1),'EN LIGNE à 3 : carte à 3 territoires, coupure sans pause, retour',t3);
       for(const q of[h,c,d])await q.evaluate(()=>{G.Assault.stop();G.Net.close();G.Net.online.disconnect();G.Net.useLan();});
      }catch(e){const dump=q=>q.evaluate(()=>({last:G.Lobby._last,mode:G.Net.mode,conn:G.Net.online.connected(),scr:['lanHome','lanHost','lanJoin','lanOnline'].filter(i=>document.getElementById(i).style.display==='block').join(),hostIp:document.getElementById('hostIp').textContent,hs:document.getElementById('hostStatus').textContent,js:document.getElementById('joinStatus').textContent,err:document.getElementById('onErr').textContent,st:G.Assault.state})).catch(x=>String(x));
        ok(false,'EN LIGNE (étape '+stage+')',{e:String(e&&e.message||e),h:await dump(h),c:await dump(c)});}

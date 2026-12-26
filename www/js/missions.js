@@ -261,6 +261,7 @@ function end(win){
   G.showEnd(win?'MISSION ACCOMPLIE':'MISSION ÉCHOUÉE',win,
     `Score : <b>${String(score).padStart(7,'0')}</b>${rec?' — <b style="color:#ffe060">NOUVEAU RECORD</b>':''}<br>Ennemis abattus : <b>${kills}</b><br>Générateurs : <b>${4-gensLeft} / 4</b><br>Temps : <b>${m}:${s}</b>`,
     [{label:'↻ REJOUER',fn:()=>Missions.start()},{label:'MENU',fn:()=>G.toMenu(),alt:true}]);
+  G.Prog.finish({mode:'mission',role:'mission',time:gameTime,win,n:1},{foe:kills,gen:4-gensLeft});G.Prog.renderEnd();
 }
 
 const Missions=G.Missions={

@@ -59,7 +59,7 @@ const hostMap=G.mapPicker('hostMaps','cops_map_lan',()=>sendRoom()),
 const hostUpg=()=>true; // améliorations toujours actives
 const mapName=id=>(G.Maps[id]||G.Maps.secteur).name;
 function updateHost(){
-  const n=L.opps.length+1,name=(o,i)=>`<b style="color:${G.TEAM[i+1].css}">${esc(o.name)}</b>`,ffa=n>2;
+  const n=L.opps.length+1,name=(o,i)=>`<b style="color:${G.TEAM[i+1].css}">${esc(o.name)}</b>${o.cos?` <small>${G.Prog.gradeName(o.cos.l)}</small>`:''}`,ffa=n>2;
   $('hostStatus').innerHTML=n===1?'En attente de joueurs… (2 à 4)':n===2?`${name(L.opps[0],0)} a rejoint le salon.`:`${n} joueurs : <b style="color:${G.TEAM[0].css}">${esc(myName())}</b>, ${L.opps.map(name).join(', ')}`;
   // à 3 et 4, la carte est divisée en autant de territoires : pas de choix de mode ni de carte
   $('hostGames').style.display=$('hostMaps').style.display=ffa?'none':'';$('hostFfa').style.display=ffa?'block':'none';
@@ -73,17 +73,17 @@ function sendRoom(){if(L.mode!=='host')return;const n=L.opps.length+1;L.opps.for
 G.Lobby.launch=function(prev){
   L.opps=L.opps.filter(o=>!o.gone);G.Lobby._last={opp:!!L.opps.length,mode:L.mode,net:G.Net.mode}; // diagnostic (tests)
   if(L.mode!=='host'||!L.opps.length)return false;
-  const n=L.opps.length+1,map=G.mapFor(n,prev?prev.map:hostMap()),game=n>2?'assault':prev?prev.game:hostGame(),sid=1+(Math.random()*2e9|0),names=[myName(),...L.opps.map(o=>o.name)];
-  L.opps.forEach((o,i)=>G.Net.send({t:'start',map,game,upg:hostUpg(),sid,tm:i+1,names},o.id));
+  const n=L.opps.length+1,map=G.mapFor(n,prev?prev.map:hostMap()),game=n>2?'assault':prev?prev.game:hostGame(),sid=1+(Math.random()*2e9|0),names=[myName(),...L.opps.map(o=>o.name)],cos=[G.Prog.cos(),...L.opps.map(o=>o.cos)];
+  L.opps.forEach((o,i)=>G.Net.send({t:'start',map,game,upg:hostUpg(),sid,tm:i+1,names,cos},o.id));
   G.Lobby.close();G.Assault.setPeers(L.opps.map(o=>o.id));
-  G.Assault.start('host',myName(),L.opps[0].name,null,map,[G.loadout(0),...L.opps.map(o=>o.load)],{upg:hostUpg(),sid,game,names});return true;
+  G.Assault.start('host',myName(),L.opps[0].name,null,map,[G.loadout(0),...L.opps.map(o=>o.load)],{upg:hostUpg(),sid,game,names,cos});return true;
 };
 async function join(ip,port,name){
   err('');stopDiscovery();$('joinStatus').textContent='Connexion…';show('lanJoin');
   try{
     await G.Net.join(ip,port);
     L.mode='client';L.hostName=name||ip;L.ip=ip;L.port=port;
-    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO,load:G.loadout(0)});
+    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO,load:G.loadout(0),cos:G.Prog.cos()});
     clearTimeout(L.joinTimer);L.joinTimer=setTimeout(()=>{if(L.mode==='client'&&!L.welcomed){fail('L\'hôte ne répond pas.');}},5000);
     L.welcomed=false;
   }catch(e){fail(e.message||String(e));}
@@ -100,7 +100,7 @@ G.Net.on('message',({from,msg})=>{
       if(G.Assault.state!=='off'){G.Net.send({t:'busy'},from);setTimeout(()=>G.Net.kick(from),300);return;}
       if(L.opps.length>=MAXG){G.Net.send({t:'full'},from);setTimeout(()=>G.Net.kick(from),300);return;}
       if(msg.v!==G.Net.PROTO){G.Net.send({t:'bad'},from);setTimeout(()=>G.Net.kick(from),300);return;}
-      const ld=msg.load||{};L.opps.push({id:from,name:String(msg.name||'Adversaire').slice(0,16),load:{pri:G.WEAP[ld.pri]?ld.pri:'mg',sec:G.SEC[ld.sec]?ld.sec:'missile'}});
+      const ld=msg.load||{};L.opps.push({id:from,name:String(msg.name||'Adversaire').slice(0,16),load:{pri:G.WEAP[ld.pri]?ld.pri:'mg',sec:G.SEC[ld.sec]?ld.sec:'missile'},cos:G.Prog.clean(msg.cos)});
       G.Net.send({t:'welcome',name:myName(),map:G.mapFor(L.opps.length+1,hostMap()),game:roomGame(),upg:hostUpg(),n:L.opps.length+1,tm:L.opps.length},from);updateHost();sendRoom();G.sfx.capture();
     }
   }else if(L.mode==='client'){
@@ -109,7 +109,7 @@ G.Net.on('message',({from,msg})=>{
     else if(msg.t==='full')fail('Ce salon est complet.');
     else if(msg.t==='busy')fail('Une partie est en cours dans ce salon.');
     else if(msg.t==='bad')fail('Versions différentes : mettez tous les téléphones à jour.');
-    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName,null,msg.map,Object.assign([],{[msg.tm||1]:G.loadout(0)}),{upg:msg.upg!==false,sid:msg.sid,game:msg.game,tm:msg.tm||1,names:(msg.names||[]).map(n=>String(n).slice(0,16))});}
+    else if(msg.t==='start'){G.closeOverlays();G.Lobby.close();G.Assault.start('client',myName(),L.hostName,null,msg.map,Object.assign([],{[msg.tm||1]:G.loadout(0)}),{upg:msg.upg!==false,sid:msg.sid,game:msg.game,tm:msg.tm||1,names:(msg.names||[]).map(n=>String(n).slice(0,16)),cos:(Array.isArray(msg.cos)?msg.cos:[]).slice(0,4).map(G.Prog.clean)});}
   }
 });
 G.Net.on('peerLeft',ev=>{
@@ -172,7 +172,7 @@ G.Net.on('room',r=>{
     $('hostIp').innerHTML=`Code de la partie : <b style="font-size:1.4em;letter-spacing:.15em">${esc(r.code)}</b>`;updateHost();
   }else{
     L.mode='client';L.hostName=r.peer||'Hôte';L.ip='online';L.port=r.code;L.welcomed=false;show('lanJoin');$('joinStatus').textContent='Connexion…';
-    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO,load:G.loadout(0)});
+    G.Net.send({t:'hello',name:myName(),v:G.Net.PROTO,load:G.loadout(0),cos:G.Prog.cos()});
     clearTimeout(L.joinTimer);L.joinTimer=setTimeout(()=>{if(L.mode==='client'&&!L.welcomed)fail('L\'hôte ne répond pas.');},6000);
   }
 });

@@ -9,6 +9,7 @@ Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` 
 ## Carte du code (objet global `G`)
 - `www/js/core.js` : `G.loadModels` (robot + chars découpés caisse/tourelle : `TANK_T` petit, `HEAVY_T` gros = dread ; `prepCar` = forme voiture du robot), renderer, matériaux, ville, effets, robot (`G.buildRobot`, classe pilote), `G.perfTick`
 - `www/js/assault.js` : Assaut (solo / écran partagé / LAN / en ligne) ; variantes `opts.game` = `assault`|`koth`|`race`|`surv` (`VAR` ; survie = joueurs alliés contre le gang, équipe 2) ; médailles, super (`sup`), largages (`drop`), carte vivante (`live` : barils, accélérateurs, téléporteurs, météo) ; `G.Assault.debug` pour les tests
+- `www/js/prog.js` : progression (XP, grades, déblocages visuels, défis du jour), sauvegarde `cops_prog` ; compteurs de partie par `stat(équipe, clé)` dans `assault.js`, tenus par l'hôte et envoyés aux invités (`st`)
 - 3 et 4 joueurs (LAN / en ligne, chacun pour soi) dans `assault.js` : `TE` équipes, `ffa()`, `out`/`rank` éliminés, `eliminate`, `foeOrder` (boutons de voie = cible), `peerOf[équipe]` ; un invité coupé a 60 s pour revenir sans bloquer les autres
 - `www/js/missions.js` : mode Missions · `maps.js` : cartes (secteur, port, collines ; `trois` / `quatre` = cartes à territoires pour 3 et 4 joueurs, `frontMap`, `G.mapFor(n)`, bases par `map.sides`), `G.mapPicker`, `G.gamePicker`
 - `www/js/main.js` : menu + boucle `frame()` · `padui.js` : navigation manette

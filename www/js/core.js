@@ -1096,7 +1096,7 @@ G.Pilot=class{
     if(car){
       r.car.rotation.y=this.carA;r.carGun.rotation.y=this.aimA-this.carA;r.car.position.y=Math.sin(clock*6)*0.12;
       const va=Math.atan2(this.vel.x,this.vel.z);r.car.rotation.z=clamp(-angDiff(this.carA,va)*0.3*Math.min(1,this.speed/20),-0.2,0.2);
-      if(fx&&(this.boostT>0||Math.random()<this.speed/80)){const bx=this.pos.x-Math.sin(this.carA)*2.4,bz=this.pos.z-Math.cos(this.carA)*2.4;fx.spawn(bx,1,bz,R(-1,1),R(0,1),R(-1,1),this.boostT>0?0.8:0.4,this.boostT>0?0xffe060:0x4ff0ff,0.25,false);}
+      if(fx&&(this.boostT>0||Math.random()<this.speed/80)){const bx=this.pos.x-Math.sin(this.carA)*2.4,bz=this.pos.z-Math.cos(this.carA)*2.4;const T=this.trail;fx.spawn(bx,1,bz,R(-1,1),R(0,1),R(-1,1),(this.boostT>0?0.8:0.4)*(T?1.35:1),T?T[(clock*9|0)%T.length]:this.boostT>0?0xffe060:0x4ff0ff,T?0.5:0.25,false);}
     }else if(r.bones){this.poseRig(dt,clock);
     }else{
       r.legs.rotation.y=this.legA;r.torso.rotation.y=this.aimA;

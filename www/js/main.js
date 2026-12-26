@@ -18,7 +18,7 @@ G.btn('btnQuit',()=>{$('pauseOv').style.display='none';paused=false;const f=G._o
 G.showEnd=function(title,win,html,buttons){
   G.playing=false;G.resetSticks();
   const t=$('endTitle');t.textContent=title;t.className='big '+(win?'win':'lose');
-  $('endStats').innerHTML=html;
+  $('endStats').innerHTML=html;$('endXp').innerHTML='';
   const box=$('endBtns');box.innerHTML='';
   buttons.forEach(b=>{const e=document.createElement('button');e.className='go'+(b.alt?' alt':'');e.textContent=b.label;e.addEventListener('click',()=>{$('endOv').style.display='none';b.fn();});box.appendChild(e);});
   $('endOv').style.display='flex';
@@ -33,7 +33,7 @@ G.toMenu=function(){
   if(G.active&&G.active.stop)G.active.stop();
   G.active=null;G.playing=false;G.camFlip=false;G.closeOverlays();G.showGame(false);
   if(G.lobbyReset)G.lobbyReset();
-  $('lanOv').style.display='none';$('shareOv').style.display='none';$('guideOv').style.display='none';$('nameOv').style.display='none';$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';fitMenu();
+  $('lanOv').style.display='none';$('shareOv').style.display='none';$('guideOv').style.display='none';$('nameOv').style.display='none';G.Prog.close();G.Prog.label();$('soloOv').style.display='none';$('splitOv').style.display='none';$('menu').style.display='flex';fitMenu();
   const best=+G.store.get('patrolx_best',0)||0;$('hiTxt').textContent=best?`Record missions : ${String(best).padStart(7,'0')}`:'';
   if(G.Updater)G.Updater.check();
 };
@@ -95,6 +95,7 @@ function frame(now){
   let scene=null;
   if(G.active){if(!paused)G.active.update(dt);scene=G.active.scene;}
   const t1=performance.now();
+  if(!scene)scene=G.Prog.scene(dt);
   if(!scene){
     scene=G.Missions.scene;orbit+=dt*0.06;
     G.camera.position.set(Math.sin(orbit)*70,55,Math.cos(orbit)*70);G.camera.lookAt(0,0,0);

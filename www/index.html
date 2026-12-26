@@ -259,6 +259,16 @@ html,body{letter-spacing:.3px}
 .ldb.sel,.mapb.sel,.opt.on{background:linear-gradient(#ffe070,#ffb020)!important;color:var(--ink)!important;text-shadow:none}
 .ov{background:radial-gradient(ellipse at center,rgba(70,140,230,.55),rgba(20,30,80,.88))!important}
 .gpf{outline:4px solid #ffd23a!important;outline-offset:3px;transform:scale(1.05);position:relative;z-index:2;filter:brightness(1.12)}
+.xpTop{display:flex;align-items:baseline;gap:8px;font:400 16px 'Lilita One',sans-serif;color:#fff;text-shadow:var(--ol)}.xpTop strong{margin-left:auto;color:#ffe060;font-weight:400}.lv{font-size:12px;color:#9fe0ff}
+.xpBar{height:12px;border:3px solid var(--ink);border-radius:9px;background:#241c40;overflow:hidden;margin:3px 0}.xpBar i{display:block;height:100%;background:linear-gradient(#ffe880,#ffb020);border-radius:6px;transition:width 1.1s ease-out}
+.xpL{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:center;font-size:12px;color:#cfe6ff}.xpL b{color:#ffe060}.xpUp{color:#7dff8a;font:400 15px 'Lilita One',sans-serif;text-shadow:var(--ol);margin:3px 0}
+#endXp{max-width:640px;margin:4px auto 0}#endXp:empty{display:none}#endXp .ldb{min-height:26px!important}.chals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:5px}
+.chal{background:rgba(20,14,50,.65);border:2px solid var(--ink);border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.25;color:#cfe6ff;text-align:left;display:grid;grid-template-columns:1fr auto;gap:0 8px}.chal b{grid-column:1/3;color:#fff;font-weight:400}.chal em{font-style:normal;color:#ffe060}.chal.done{background:rgba(30,110,60,.75)}.chal.done b{color:#b8ffc0}
+#btnProf{display:flex;align-items:center;gap:10px;margin:4px auto 8px;padding:5px 14px;border:3px solid var(--ink);border-radius:14px;background:linear-gradient(#4a3a90,#2c2260);box-shadow:0 4px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.25);color:#fff;font:400 14px 'Lilita One',sans-serif;text-shadow:var(--ol);cursor:pointer}#btnProf b{color:#ffe060;font-weight:400}#btnProf .xpBar{width:120px;margin:0}#btnProf .df{font-size:12px;color:#ffc8a0}#btnProf .df.ok{color:#7dff8a}
+#profOv{background:linear-gradient(90deg,rgba(20,20,70,.9) 45%,rgba(20,20,70,.1) 72%)!important;justify-content:flex-start;align-items:center}#profOv>.panel{width:64%;max-width:640px;margin:auto 0;text-align:left;padding:8px 14px!important}#pfCh{display:grid;gap:7px;margin:8px 0}#pfCh .chal{padding:8px 12px;font-size:14px}.pfN{font-size:13px;color:#9fd8ff}#pfCh[hidden],#pfEq[hidden]{display:none}.pfTabs{display:flex;gap:8px;align-items:center;margin:6px 0}.pfTabs .ldb{font-size:13px!important;padding:5px 14px!important}.pfTabs .opt{margin:0 0 0 auto!important}
+.pfR{margin:5px 0}.pfR .ldK{display:block;text-align:left;width:auto;margin-bottom:2px}.pfR>div{display:flex;flex-wrap:wrap;gap:5px}.pfR .ldb u{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);margin-right:4px;vertical-align:-2px}.pfR .ldb{white-space:nowrap}.pfR .ldb.lock{filter:grayscale(.75) brightness(.7)}.pfR .ldb small{font-size:9px;margin-left:4px;opacity:.85}
+#chToast{position:fixed;left:50%;top:0;transform:translate(-50%,-110%);z-index:15;background:linear-gradient(#3fae5a,#237a3c);border:3px solid var(--ink);border-top:0;border-radius:0 0 14px 14px;padding:calc(5px + env(safe-area-inset-top)) 16px 6px;color:#fff;font:400 14px 'Lilita One',sans-serif;text-shadow:var(--ol);pointer-events:none;transition:transform .35s;white-space:nowrap}#chToast.on{transform:translate(-50%,0)}#chToast b,#chToast i{color:#ffe060;font-style:normal;font-weight:400}
+@media (max-height:430px){#menu .sub{display:none}#btnProf{margin:0 auto 5px;padding:3px 12px}#endOv .big{font-size:30px;margin:0}#endOv .stats{font-size:13px;line-height:1.35;margin:2px 0}#endOv .panel{padding:6px 14px!important}#endBtns .go{padding:6px 18px;margin:5px 6px 2px}}
 .logoSvg{display:block;width:min(94vw,596px);height:auto;margin:0 auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.35));overflow:visible}
 @media (max-height:440px){.logoSvg{width:auto;height:96px}}
 .logo{color:#ffd23a!important;text-shadow:var(--ol),0 6px 0 var(--ink),0 10px 18px rgba(0,0,0,.4)!important;letter-spacing:1px}
@@ -338,6 +348,7 @@ html,body{letter-spacing:.3px}
   </g>
 </svg></div>
   <div class="sub">UNITÉ X-9 · SECTEUR LOS ANGELES · 2098</div>
+  <button id="btnProf"></button>
   <div id="updBanner"><span id="updTxt"></span><button id="btnUpd">INSTALLER</button></div>
   <div class="modes">
     <div class="grp g2"><div class="gt">SOLO</div><div class="gc">
@@ -442,6 +453,7 @@ html,body{letter-spacing:.3px}
       <div class="gdCard img"><img loading="lazy" src="img/guide/mode_surv.jpg" alt=""><div><h3>SURVIE</h3><p>Seul ou <b>en équipe</b> contre les vagues du gang. Un <b>Goliath</b> toutes les 5 vagues, une vie bonus toutes les 3. Tiens le plus longtemps possible.</p></div></div>
     </div>
     <p class="gdNote"><b>À 3 OU 4 (LAN et EN LIGNE)</b> : la carte est divisée en autant de territoires, une base par joueur, chacun pour soi. Les boutons de voie choisissent l'adversaire visé par tes chars. QG détruit = éliminé ; le dernier debout gagne.</p>
+    <p class="gdNote"><b>GRADES ET DÉFIS</b> : chaque partie rapporte de l'expérience, même perdue. Chaque niveau débloque une peinture, une traînée ou un effet d'élimination (visuel seulement). Trois défis par jour ; jouer plusieurs jours de suite donne jusqu'à +50 % d'XP. Touche ton grade dans le menu pour tout voir.</p>
     <p class="gdNote">Les modes se choisissent avant la partie : contre le Capitaine Orage (ASSAUT), À DEUX, en LAN ou EN LIGNE. <b>MISSIONS</b> : campagne solo, détruis les 4 générateurs puis le Goliath.</p>
   </section>
   <section data-t="units" hidden>
@@ -498,7 +510,14 @@ html,body{letter-spacing:.3px}
 </div></div>
 <div class="ov" id="pauseOv" style="display:none"><div class="panel"><div class="big" style="color:#9fd8ff;text-shadow:0 0 12px #2a8cff">PAUSE</div><div class="note" id="pauseNote"></div><button class="go" id="btnResume">▶ REPRENDRE</button><button class="go alt" id="btnQuit">QUITTER</button></div></div>
 <div class="ov" id="netWait" style="display:none"><div class="panel"><div class="big" style="color:#ffd27a;text-shadow:0 0 12px #ff9a2a">CONNEXION PERDUE</div><div class="note" id="netWaitTxt">Reconnexion…</div><button class="go alt" id="btnNetQuit">ABANDONNER</button></div></div>
-<div class="ov" id="endOv" style="display:none"><div class="panel"><div class="big" id="endTitle"></div><div class="stats" id="endStats"></div><div id="endBtns"></div></div></div>
+<div class="ov" id="profOv" style="display:none"><div class="panel">
+  <div id="pfTop"></div>
+  <div class="pfTabs"><button class="ldb" id="pfTabCh">DÉFIS DU JOUR</button><button class="ldb" id="pfTabEq">ÉQUIPEMENT</button><button class="opt" id="btnProfBack">RETOUR</button></div>
+  <div id="pfCh"></div><div id="pfEq" hidden></div>
+</div></div>
+<div id="chToast"></div>
+
+<div class="ov" id="endOv" style="display:none"><div class="panel"><div class="big" id="endTitle"></div><div class="stats" id="endStats"></div><div id="endXp"></div><div id="endBtns"></div></div></div>
 
 <script src="js/capacitor.js"></script>
 <script src="js/three.min.js"></script>
@@ -506,6 +525,7 @@ html,body{letter-spacing:.3px}
 <script src="js/SkeletonUtils.js"></script>
 <script src="js/core.js"></script>
 <script src="js/net.js"></script>
+<script src="js/prog.js"></script>
 <script src="js/missions.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/assault.js"></script>
