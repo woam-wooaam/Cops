@@ -8,8 +8,8 @@
                surchauffe, missiles et mines limités, rechargés aux plateformes de maintenance. */
 (function(){
 const {$,R,TAU,M,box,basic,part,angLerp,angDiff,TEAM}=G;
-const UNAME={tank:'CHAR BÉLIER',dread:'CHAR TITAN',gun:'HÉLICO FRELON',fort:'ZEPPELIN BLINDÉ'},
-      USHORT={tank:'BÉLIER',dread:'TITAN',gun:'FRELON',fort:'ZEPPELIN'};
+const UNAME={tank:'CHAR BÉLIER',dread:'CHAR TITAN',gun:'HÉLICO',fort:'ZEPPELIN BLINDÉ'},
+      USHORT={tank:'BÉLIER',dread:'TITAN',gun:'HÉLICO',fort:'ZEPPELIN'};
 const UTN=['tank','dread','gun','fort'],UT={tank:0,dread:1,gun:2,fort:3};
 const ST={tank:{hp:120,sp:7,r:2.2,range:26,cd:2.0,dmg:12,reward:6,air:0},
           dread:{hp:520,sp:4.5,r:3.6,range:30,cd:1.1,dmg:16,reward:20,air:0},
@@ -392,7 +392,7 @@ function makeUnit(id,type,team,x,z){
       u.tur=tu;
     }
     g.add(G.makeShadow(10));hpBar(u,5,u.hm?5:7.2);
-  }else if(type==='gun'){ // hélico Frelon : fuselage rond, grande verrière, poutre de queue, nacelles à roquettes
+  }else if(type==='gun'){ // hélico : fuselage rond, grande verrière, poutre de queue, nacelles à roquettes
     const b=new THREE.Group();g.add(b);u.body=b;
     rb(2.1,1.7,3.8,0.42,T.body,0,0,0.2,b);rb(1.6,1.1,1.6,0.5,basic(team?0xffc0a0:0xb0f0ff),0,0.35,1.35,b);
     rb(2.15,0.3,2.0,0.5,white,0,-0.55,0,b);

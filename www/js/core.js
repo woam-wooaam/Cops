@@ -741,7 +741,7 @@ $('btnMute').style.opacity=A.muted?0.4:1;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)act('hidden');});
 const tmpV=new THREE.Vector3();
 /* manettes : stick gauche déplacer, stick droit viser/tirer (ou gâchette droite), A spécial, B transformer, X mine,
-   croix : achats (haut Bélier, droite Frelon, bas Titan, gauche Zeppelin), LB/RB voie */
+   croix : achats (haut Bélier, droite Hélico, bas Titan, gauche Zeppelin), LB/RB voie */
 const padPrev=[[],[]];
 function pad(i){try{const ps=navigator.getGamepads?navigator.getGamepads():[];const list=[];for(const p of ps)if(p&&p.connected)list.push(p);return list[i]||null;}catch(e){return null;}}
 const dz=v=>Math.abs(v)<0.18?0:v;
