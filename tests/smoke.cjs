@@ -90,6 +90,20 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
       ok(f.n===map&&!f.bad&&!f.miss.length&&f.aim&&f.out&&f.re&&f.pts&&f.end==='end'&&f.rank[0]===0&&f.rank.length===n,`carte à ${n} territoires : trajets, éliminations, victoire`,f);
     }
 
+    // téléporteurs : hors de la chaussée, loin des avant-postes et des bases, avec une sortie réciproque ou en boucle
+    const tpp=await pg.evaluate(()=>{const A=G.Assault,r={};for(const id of['secteur','port','collines','trois','quatre']){A.setPeers([]);A.start('host','A',null,null,id,[],{sid:7,weather:'clear'});const D=A.debug,m=D.map,P=D.live.portals;
+      r[id]={n:P.length,bad:P.filter(o=>m.lanes.some(x=>Math.abs(x-o.x)<10)||m.zs.some(z=>Math.abs(z-o.z)<10)||m.outposts.some(q=>Math.hypot(q.x-o.x,q.z-o.z)<18)||!P[o.to]||D.city.inBuilding(o.x,o.z,1)).length,at:P.map(o=>[Math.round(o.x),Math.round(o.z)])};A.stop();}return r;});
+    ok(Object.entries(tpp).every(([k,v])=>!v.bad&&v.n===(k==='trois'?3:4)),'téléporteurs hors des routes',tpp);
+    // hélicos de garde : 2 par base, 1 par avant-poste, hors limite d'unités ; missiles à portée limitée
+    const gn=await pg.evaluate(()=>{const A=G.Assault,r={};A.start('solo','J1','Bot','facile','secteur',[{pri:'mg',sec:'missile'},null],{upg:true,weather:'clear'});const D=A.debug,p=D.pilots[0],n=()=>D.units.filter(u=>!u.dead&&u.team===0&&u.type==='gun');
+      D.pilots[1].alive=false;D.bot.buyT=1e9;D.turrets.forEach(t=>{t.alive=false;t.respawnT=1e9;});const run=s=>{for(let i=0;i<s*60;i++){p.inv=99;D.pilots[1].respawnT=99;D.pilots[1].alive=false;D.step(1/60);}};
+      D.points[0]=999;p.pos.set(0,0,D.map.spawnZ);D.step(1/60);for(let i=0;i<4;i++)D.buy(0,'gun',1);run(8);r.base=n().length;
+      const o=D.outposts[0];D.setOutpost(o,0,0);p.pos.set(o.pos.x,0,o.pos.z);p.gy=D.city.groundAt(o.pos.x,o.pos.z);D.step(1/60);for(let i=0;i<3;i++)D.buy(0,'gun',1);run(8);r.out=n().length;
+      const g=n().find(u=>u.home===o.i);r.guard=g?Math.round(Math.hypot(g.pos.x-o.pos.x,g.pos.z-o.pos.z)):-1;
+      p.pos.set(0,0,D.map.spawnZ);D.points[0]=9999;for(let i=0;i<12;i++)D.buy(0,'tank',1);r.cap=D.ucount(0);r.txt=document.querySelector('#bGun i').textContent;
+      D.units.forEach(u=>{u.dead=true;});D.step(1/60);D.bullets.length=0;p.pos.set(55,0,90);p.gy=0;p.aimA=Math.PI+0.275;D.fireSecondary(p);const b=D.bullets[D.bullets.length-3],z0=b.z,x0=b.x;let far=0;for(let i=0;i<120&&D.bullets.includes(b);i++){D.step(1/60);far=Math.max(far,Math.hypot(b.x-x0,b.z-z0));}r.far=Math.round(far);A.stop();return r;});
+    ok(gn.base===2&&gn.out===3&&gn.guard>=0&&gn.guard<25&&gn.cap===8&&gn.far>25&&gn.far<45,'hélicos de garde et portée des missiles',gn);
+
     // améliorations : changements visibles sur tourelles, avant-postes et QG
     const uv=await pg.evaluate(()=>{G.Assault.start('solo','T','O','normal','port',[null,null],{upg:true});const D=G.Assault.debug;
       D.setBaseUp(0,'tur',3);D.setBaseUp(0,'hq',2);const o=D.outposts[0];D.setOutpost(o,0,300);D.setOutLvl(o,3,'factory');for(let i=0;i<12;i++)D.step(1/60);

@@ -186,7 +186,7 @@ const secteur={
   outposts:[C(-55,0,-1,0),C(55,0,1,0)],
   get turrets(){return linkTurrets(this.outposts).concat([[-12,99,0],[12,99,0],[-12,-99,1],[12,-99,1]].map(([x,z,t])=>({x,z,base:true,team:t})));},
   powerups:[{x:-27,z:0},{x:27,z:0},{x:-55,z:-62},{x:55,z:62},{x:55,z:-40},{x:-55,z:40},{x:-39,z:-31},{x:39,z:31}],
-  costs:{tank:15,dread:50,gun:20,fort:50},units:['tank','dread','gun','fort'],capR:9,
+  costs:{tank:25,dread:80,gun:35,fort:80},units:['tank','dread','gun','fort'],capR:9,
   /* relief (moitié nord + miroir) : voie centrale surélevée à 3 m (rampes aux deux bouts, échangeur sur la rue transversale),
      toit-terrasse relié à la voie, ascenseur vers un toit à 9 m avec bonus */
   relief:[{k:'plat',x0:-7,x1:7,z0:-38,z1:38,h:3,road:true,once:true},{k:'ramp',x0:-7,x1:7,z0:-47,z1:-38,ha:0,hb:3,axis:'z',road:true},
@@ -232,7 +232,7 @@ const port={
   outposts:[C(0,0,1,2,false,-0.6),C(-60,-55,-1,0),C(60,55,1,0),C(60,-55,1,0),C(-60,55,-1,0)],
   powerups:[{x:-35,z:-77},{x:35,z:77},{x:0,z:-40},{x:0,z:40},{x:-60,z:0},{x:60,z:0}],
   get turrets(){return linkTurrets(this.outposts).concat([[-12,101,0],[12,101,0],[-12,-101,1],[12,-101,1]].map(([x,z,t])=>({x,z,base:true,team:t})));},
-  costs:{tank:10,dread:45,gun:18},units:['tank','dread','gun'],
+  costs:{tank:18,dread:70,gun:30},units:['tank','dread','gun'],
   capR:10,
   /* relief (moitié nord, copiée en miroir) : quai surélevé à 3 m avec deux rampes, plateau à 7 m desservi par un ascenseur */
   relief:[{k:'plat',x0:-52,x1:-14,z0:-47,z1:-28,h:3},{k:'ramp',x0:-36,x1:-24,z0:-28,z1:-20,ha:3,hb:0,axis:'z'},{k:'ramp',x0:-14,x1:-7,z0:-44,z1:-32,ha:3,hb:0,axis:'x'},
@@ -418,7 +418,7 @@ const collines={
   outposts:[C(0,0,1,5,false),C(-60,-55,-1,3,true),C(60,55,1,3,true),C(60,-55,1,3,true),C(-60,55,-1,3,true)],
   powerups:[{x:32,z:-77},{x:-32,z:77},{x:-30,z:-55},{x:30,z:55},{x:0,z:-42},{x:0,z:42}],
   get turrets(){return linkTurrets(this.outposts).concat([[-12,101,0],[12,101,0],[-12,-101,1],[12,-101,1]].map(([x,z,t])=>({x,z,base:true,team:t})));},
-  costs:{tank:10,dread:45,gun:18},units:['tank','dread','gun'],
+  costs:{tank:18,dread:70,gun:30},units:['tank','dread','gun'],
   capR:10,
   /* moitié nord (+ miroir) : colline centrale à 5 m (rampes sur la voie centrale), crête à 8 m desservie par un ascenseur avec un bonus */
   relief:[{k:'plat',x0:-20,x1:7,z0:-14,z1:14,h:5,once:true},{k:'ramp',x0:-7,x1:7,z0:-29,z1:-14,ha:0,hb:5,axis:'z',road:true},

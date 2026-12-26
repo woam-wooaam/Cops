@@ -108,10 +108,10 @@ function special(){
   if(!pilot.alive)return;
   if(pilot.mode==='car'){pilot.boost();return;}
   if(pilot.missCd>0)return;pilot.missCd=5;G.sfx.missile();
-  const cand=enemies.filter(e=>!e.dead&&!(e.dropT>0)&&Math.hypot(e.pos.x-pilot.pos.x,e.pos.z-pilot.pos.z)<55)
+  const cand=enemies.filter(e=>!e.dead&&!(e.dropT>0)&&Math.hypot(e.pos.x-pilot.pos.x,e.pos.z-pilot.pos.z)<G.MISS.range)
     .sort((a,b)=>Math.hypot(a.pos.x-pilot.pos.x,a.pos.z-pilot.pos.z)-Math.hypot(b.pos.x-pilot.pos.x,b.pos.z-pilot.pos.z));
   for(let i=0;i<4;i++){const a=pilot.aimA+(i-1.5)*0.55,sp=22;
-    spawnBullet(pilot.pos.x+Math.sin(a)*1.2,5,pilot.pos.z+Math.cos(a)*1.2,Math.sin(a)*sp,Math.cos(a)*sp,{kind:'m',friendly:true,dmg:45,splash:6,life:3,target:cand.length?cand[i%cand.length]:null});}
+    spawnBullet(pilot.pos.x+Math.sin(a)*1.2,5,pilot.pos.z+Math.cos(a)*1.2,Math.sin(a)*sp,Math.cos(a)*sp,{kind:'m',friendly:true,dmg:45,splash:6,life:G.MISS.life,target:cand.length?cand[i%cand.length]:null});}
 }
 function damagePlayer(d){
   if(!pilot.alive||pilot.inv>0)return;
@@ -195,7 +195,7 @@ function updateBullets(dt){
   for(let i=bullets.length-1;i>=0;i--){
     const b=bullets[i];
     if(b.kind==='m'){
-      if(!b.target||b.target.dead)b.target=nearestEnemy(b.x,b.z,60);
+      if(!b.target||b.target.dead)b.target=nearestEnemy(b.x,b.z,G.MISS.seek);
       const sp=Math.min(55,Math.hypot(b.vx,b.vz)+dt*60);let a=Math.atan2(b.vx,b.vz);
       if(b.target)a=angLerp(a,Math.atan2(b.target.pos.x-b.x,b.target.pos.z-b.z),dt*5);
       b.vx=Math.sin(a)*sp;b.vz=Math.cos(a)*sp;b.y+=(3-b.y)*Math.min(1,dt*2);

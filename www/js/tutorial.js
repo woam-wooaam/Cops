@@ -22,7 +22,7 @@ const STEPS=[
     ok:()=>me().boostT>0,pre:()=>me().mode!=='car'?'Repasse d\'abord en hovercar.':''},
   {t:'MODE ROBOT',pad:'B pour redevenir robot : plus solide, avec missiles.',touch:'TRANSFORMER pour redevenir robot : plus solide, avec missiles.',kb:'Maj ou E pour redevenir robot : plus solide, avec missiles.',
     ok:()=>me().mode!=='car'},
-  {t:'ACHETER UN TANK',pad:'Dans ta base, le panneau d\'achat s\'affiche en bas : croix ▲ pour un HOVERTANK. Il part attaquer tout seul.',touch:'Dans ta base, le panneau d\'achat s\'affiche en bas : touche HOVERTANK. Il part attaquer tout seul.',kb:'Dans ta base, le panneau d\'achat s\'affiche en bas : clique sur HOVERTANK. Il part attaquer tout seul.',
+  {t:'ACHETER UN TANK',pad:'Dans ta base, le panneau d\'achat s\'affiche en bas : croix ▲ pour un CHAR BÉLIER. Il part attaquer tout seul.',touch:'Dans ta base, le panneau d\'achat s\'affiche en bas : touche CHAR BÉLIER. Il part attaquer tout seul.',kb:'Dans ta base, le panneau d\'achat s\'affiche en bas : clique sur CHAR BÉLIER. Il part attaquer tout seul.',
     ok:()=>D().units.some(u=>u.team===0&&!u.dead)||D().spawnQ[0].length>0,
     pre:()=>$('buyPanel').classList.contains('show')?'':`Retourne dans ta base (zone de départ) : ${Math.round(dist(me(),0,D().map.spawnZ))} m.`},
   {t:'MINES',pad:'Bouton X : pose une mine derrière toi.',touch:'Bouton MINE : pose une mine derrière toi.',kb:'F : pose une mine derrière toi.',

@@ -2,7 +2,7 @@
 /* Réseau local. Dans l'application : plugin natif « Lan » (TCP + annonces UDP).
    Dans un navigateur : simulation entre onglets via BroadcastChannel (pour les tests). */
 (function(){
-const PROTO=8,MAXP=4; // joueurs max par partie
+const PROTO=9,MAXP=4; // joueurs max par partie
 const isNative=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 const handlers={message:[],peerJoined:[],peerLeft:[],lobby:[],invite:[],declined:[],cancelled:[],room:[],status:[]};
 function emit(type,arg){for(const fn of handlers[type])try{fn(arg);}catch(e){console.error(e);}}

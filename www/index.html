@@ -167,10 +167,10 @@ button.ver{background:none;border:0;font:inherit;color:inherit;cursor:pointer;pa
   <button class="tabb" id="bTab" data-pad="Y">AMÉLIO-<br>RER ▸</button>
   <div class="upg" id="upgRow"></div>
   <div class="lanes"><button class="ln" id="ln0" data-l="0" data-pad="LB">◀ G</button><button class="ln" id="ln1" data-l="1">C</button><button class="ln" id="ln2" data-l="2" data-pad="RB">D ▶</button></div>
-  <button class="bt unitbt" id="bTank" data-u="tank" data-pad="▲">HOVERTANK<i>15</i></button>
-  <button class="bt unitbt" id="bDread" data-u="dread" data-pad="▼">DREAD-<br>NOUGHT<i>50</i></button>
-  <button class="bt unitbt" id="bGun" data-u="gun" data-pad="▶">GUNSHIP<i>20</i></button>
-  <button class="bt unitbt" id="bFort" data-u="fort" data-pad="◀">FORTERESSE<i>50</i></button>
+  <button class="bt unitbt" id="bTank" data-u="tank" data-pad="▲">CHAR<br>BÉLIER<i>25</i></button>
+  <button class="bt unitbt" id="bDread" data-u="dread" data-pad="▼">CHAR<br>TITAN<i>80</i></button>
+  <button class="bt unitbt" id="bGun" data-u="gun" data-pad="▶">HÉLICO<br>FRELON<i>35</i></button>
+  <button class="bt unitbt" id="bFort" data-u="fort" data-pad="◀">ZEPPELIN<br>BLINDÉ<i>80</i></button>
   <button class="bt" id="bOut" data-u="outpost" data-pad="▲">CONSTRUIRE L'AVANT-POSTE<i>30</i></button>
 </div>
 <div id="splitHud"></div>
@@ -419,7 +419,7 @@ html,body{letter-spacing:.3px}
       <div class="gdCard"><h3>🎮 MANETTE</h3><ul class="keys">
         <li><kbd>Stick G</kbd>se déplacer</li><li><kbd>Stick D</kbd>viser (tir auto) · <kbd>RT</kbd> tirer</li>
         <li><kbd class="pa">A</kbd>missiles / turbo</li><li><kbd class="pb">B</kbd>transformer</li><li><kbd class="px">X</kbd>mine · <kbd>LT</kbd> super</li>
-        <li><kbd>Croix</kbd>acheter : ▲ tank ◀ forteresse ▼ dread ▶ hélico</li><li><kbd class="py">Y</kbd>onglet améliorer · <kbd>LB</kbd><kbd>RB</kbd> voie</li><li><kbd>Start</kbd>pause · <kbd>Select</kbd> passer (didacticiel)</li></ul></div>
+        <li><kbd>Croix</kbd>acheter : ▲ Bélier ◀ Zeppelin ▼ Titan ▶ Frelon</li><li><kbd class="py">Y</kbd>onglet améliorer · <kbd>LB</kbd><kbd>RB</kbd> voie</li><li><kbd>Start</kbd>pause · <kbd>Select</kbd> passer (didacticiel)</li></ul></div>
       <div class="gdCard"><h3>⌨️ CLAVIER</h3><ul class="keys">
         <li><kbd>Z Q S D</kbd>/ flèches : se déplacer</li><li><kbd>Souris</kbd>viser · <kbd>Clic</kbd> tirer</li>
         <li><kbd>Espace</kbd>missiles / turbo</li><li><kbd>Maj</kbd>ou <kbd>E</kbd> transformer</li><li><kbd>F</kbd>mine · <kbd>C</kbd> super</li><li><kbd>Échap</kbd>pause</li>
@@ -446,12 +446,12 @@ html,body{letter-spacing:.3px}
   </section>
   <section data-t="units" hidden>
     <div class="gdGrid g4">
-      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_tank.jpg" alt=""><h3>HOVERTANK <span class="cost">15</span></h3><p>Rapide et bon marché. Suit sa voie jusqu'à la base ennemie.</p></div>
-      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_dread.jpg" alt=""><h3>DREADNOUGHT <span class="cost">50</span></h3><p>Forteresse lente, deux canons. Un seul à la fois par équipe.</p></div>
-      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_gun.jpg" alt=""><h3>HÉLICO <span class="cost">20</span></h3><p>Garde ta base et abat les tanks qui approchent.</p></div>
-      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_fort.jpg" alt=""><h3>FORTERESSE <span class="cost">50</span></h3><p>Dirigeable blindé, longue portée. Un seul à la fois.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_tank.jpg" alt=""><h3>CHAR BÉLIER <span class="cost">25</span></h3><p>Rapide et bon marché. Fonce percuter le QG ennemi.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_dread.jpg" alt=""><h3>CHAR TITAN <span class="cost">80</span></h3><p>Colosse lent, deux canons. Un seul à la fois par équipe.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_gun.jpg" alt=""><h3>HÉLICO FRELON <span class="cost">35</span></h3><p>Garde l'endroit où tu l'achètes : 2 par base, 1 par avant-poste.</p></div>
+      <div class="gdCard unit"><img loading="lazy" src="img/guide/unit_fort.jpg" alt=""><h3>ZEPPELIN BLINDÉ <span class="cost">80</span></h3><p>Dirigeable blindé, longue portée. Un seul à la fois.</p></div>
     </div>
-    <p class="gdNote">Achète dans ta base ou un avant-poste (panneau du bas). Choisis la voie : gauche, centre ou droite. 8 unités maximum.</p>
+    <p class="gdNote">Achète dans ta base ou un avant-poste (panneau du bas). Choisis la voie : gauche, centre ou droite. 8 unités maximum, sans compter les hélicos. Prix un peu plus bas au Port et aux Collines.</p>
   </section>
   <section data-t="map" hidden>
     <div class="gdGrid g3">
