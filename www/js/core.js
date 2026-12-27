@@ -827,12 +827,12 @@ const rb=(w,h,d,e,mat,x,y,z,par)=>part(G.rbox(w,h,d,e),mat,x,y,z,par);
 /* ---------- modèles 3D externes (glTF) : chargés au démarrage, formes en code en secours ---------- */
 G.models={};
 /* texture d'équipe réduite à 1024 px : bleu d'origine ; rouge = teintes bleues -> rouge, cyan -> orange ; 2 = gang (vert) */
-/* ---------- matériau du robot ----------
-   Une seule texture pour toutes les équipes : robot_color.jpg (peinture, ombres de contact, joints ; ombrage seul sur les parties
-   d'équipe) et robot_mask.png (R = couleur d'équipe, V = parties à peindre, B = lumières, R et V ensemble = feux clignotants).
+/* ---------- matériau du robot, des chars et de l'hélico ----------
+   Une seule texture par modèle pour toutes les équipes : <modèle>_color.jpg (peinture, ombres de contact, joints ; ombrage seul sur les parties
+   d'équipe) et <modèle>_mask.png (R = couleur d'équipe, V = parties à peindre, B = lumières, R et V ensemble = feux clignotants).
    Peinture calculée par tools/robot. Graphismes détaillés : matériau physique avec reflets ; simples : Phong. */
 const ROBOT_T=[0x1c5ae0,0xd62a1e,0x2a9e28,0xee9a0c],ROBOT_G=[0x50e8ff,0xff9a30,0xa8ff38,0xffe040];
-const robotTime={value:0},robotMats={};let robotTex=null,robotEnv;
+const robotTime={value:0},robotMats={},skinTex={};let robotEnv;
 G.robotTime=robotTime;
 /* décor de studio miniature pour les reflets : ciel, sol, deux panneaux lumineux */
 function robotEnvMap(){
@@ -845,12 +845,13 @@ function robotEnvMap(){
     const pm=new THREE.PMREMGenerator(renderer);robotEnv=pm.fromScene(s,0.02).texture;pm.dispose();}catch(e){console.warn('reflets robot',e);}
   return robotEnv;
 }
-/* paint : {c:couleur, k:métal} ou rien */
-G.robotMat=function(team,paint){
-  const id=team+'_'+(paint&&paint.c!==undefined?paint.c+(paint.k?'m':''):'');if(robotMats[id])return robotMats[id];
+/* k : modèle (robot, tank, heavy, heli) ; paint : {c:couleur, k:métal} ou rien */
+G.robotMat=(team,paint)=>skinMat('robot',team,paint);
+function skinMat(k,team,paint){
+  const robotTex=skinTex[k],id=k+team+'_'+(paint&&paint.c!==undefined?paint.c+(paint.k?'m':''):'');if(robotMats[id])return robotMats[id];
   const env=G.hi?robotEnvMap():null,pbr=!!env;
   const m=pbr?new THREE.MeshStandardMaterial({map:robotTex.color,envMap:env,envMapIntensity:0.34,roughness:0.45,metalness:0}):new THREE.MeshPhongMaterial({map:robotTex.color,shininess:38,specular:0x3a3a44});
-  m.skinning=true;
+  m.skinning=k==='robot';
   const U={tM:{value:robotTex.mask},uTeam:{value:new THREE.Color(ROBOT_T[team])},uGlow:{value:new THREE.Color(ROBOT_G[team])},uPaint:{value:new THREE.Color(paint&&paint.c!==undefined?paint.c:0xffffff)},uP:{value:new THREE.Vector2(paint&&paint.c!==undefined?1:0,paint&&paint.k?1:0)},uT:robotTime};
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
     let f=sh.fragmentShader.replace('#include <common>',`#include <common>
@@ -870,9 +871,13 @@ diffuseColor.rgb*=rbBase*(1.-rbM.b*.88);`)
     if(pbr)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.5,.4,rbTeam),.2,max(rbDark*.8,rbLens));roughnessFactor=mix(roughnessFactor,.24,rbPaint*uP.y);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(rbDark*.35,rbPaint*uP.y*.75);');
     sh.fragmentShader=f;};
-  m.customProgramCacheKey=()=>'robot'+(pbr?'P':'S');
+  m.customProgramCacheKey=()=>'skin'+(pbr?'P':'S');
   return robotMats[id]=m;
-};
+}
+const skinMats=k=>lazyMats(t=>skinMat(k,+t));
+/* attributs compacts du fichier -> tableaux simples (fusion des pièces) */
+function plainGeo(g){const o=new THREE.BufferGeometry();for(const k in g.attributes){const a=g.attributes[k],n=a.itemSize,f=new Float32Array(a.count*n);for(let i=0;i<a.count;i++){f[i*n]=a.getX(i);f[i*n+1]=a.getY(i);if(n>2)f[i*n+2]=a.getZ(i);}
+  if(a.normalized){const d=(a.data?a.data.array:a.array) instanceof Int8Array?127:65535;for(let i=0;i<f.length;i++)f[i]/=d;}o.setAttribute(k,new THREE.BufferAttribute(f,n));}o.setIndex(g.index);return o;}
 function teamTex(img,red,enc){
   const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.drawImage(img,0,0,1024,1024);
         if(red){const d=x.getImageData(0,0,1024,1024),a=d.data;
@@ -886,17 +891,17 @@ function teamTex(img,red,enc){
 /* chars glTF (Tripo) livrés d'une seule pièce : découpés en caisse + tourelle (canon compris) pour que la tourelle pivote.
    Repère du modèle : sol à y=0 ; T = axe de la tourelle (x,z), hauteur du disque qui bouche le trou (y), rayon (r), test tourelle(x,y,z) par triangle. */
 // petit char : longueur 1 sur x, canon vers -x
-const TANK_T={x:0.05,z:0,r:0.17,y:0.295,tur:(x,y,z)=>y>0.295&&((x-0.05)**2+z*z<0.0289||(x<0.05&&Math.abs(z)<0.06))};
+const TANK_T={k:'tank',x:0.05,z:0,r:0.17,y:0.295,tur:(x,y,z)=>y>0.295&&((x-0.05)**2+z*z<0.0289||(x<0.05&&Math.abs(z)<0.06))};
 // gros char : longueur 1 sur z, canon vers +z (déjà dans l'axe du jeu)
-const HEAVY_T={x:0,z:-0.12,r:0.22,y:0.295,tur:(x,y,z)=>y>0.295&&((Math.abs(x)<0.22&&z>-0.34&&z<0.1)||(z>=0.1&&Math.abs(x+0.03)<0.07))};
+const HEAVY_T={k:'heavy',x:0,z:-0.12,r:0.22,y:0.295,tur:(x,y,z)=>y>0.295&&((Math.abs(x)<0.22&&z>-0.34&&z<0.1)||(z>=0.1&&Math.abs(x+0.03)<0.07))};
 function prepTank(g,T){
   let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});
-  const geo=src.geometry,P=geo.attributes.position,a=[],b=[];
+  const geo=plainGeo(src.geometry),P=geo.attributes.position,a=[],b=[];
   const I=geo.index?geo.index.array:Array.from({length:P.count},(_,i)=>i);
   for(let i=0;i<I.length;i+=3){let x=0,y=0,z=0;for(let k=0;k<3;k++){const v=I[i+k];x+=P.getX(v);y+=P.getY(v);z+=P.getZ(v);}x/=3;y/=3;z/=3;
     (T.tur(x,y,z)?b:a).push(I[i],I[i+1],I[i+2]);}
   const sub=ix=>{const q=new THREE.BufferGeometry();for(const k in geo.attributes)q.setAttribute(k,geo.attributes[k]);q.setIndex(ix);q.computeBoundingSphere();return q;};
-  return {hull:sub(a),tur:sub(b),T,cap:new THREE.CircleGeometry(T.r,20),mats:teamMats(src.material.map,1.3,true)};
+  return {hull:sub(a),tur:sub(b),T,cap:new THREE.CircleGeometry(T.r,20),mats:skinMats(T.k)};
 }
 // matériaux bleu / rouge ; tint : teinte d'équipe + éclaircissement (texture PBR sombre une fois en Lambert)
 function teamMats(map,bright,tint){const mk=red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(map.image,red,map.encoding),side:THREE.DoubleSide});
@@ -904,19 +909,24 @@ function teamMats(map,bright,tint){const mk=red=>{const m=new THREE.MeshLambertM
   return lazyMats(mk);}
 // vert (gang ou 3e joueur) et jaune (4e joueur) : créés à la première utilisation
 function lazyMats(mk){const a=[mk(false),mk(true)],c={};for(const k of[2,3])Object.defineProperty(a,k,{get:()=>c[k]||(c[k]=mk(k))});return a;}
+/* hélico : une pièce (avant +z) ; les rotors, animés, sont ajoutés par makeUnit */
+function prepHeli(g){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:plainGeo(src.geometry),mats:skinMats('heli')};}
 /* voiture de police (forme « car » du robot) : une seule pièce, avant vers +x, longueur 1 */
 function prepCar(g){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:src.geometry,mats:teamMats(src.material.map,1.15,false)};}
 G.loadModels=function(done){
-  let finished=false,left=6,rbScene=null;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
+  let finished=false,left=8,rbScene=null;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
   if(!THREE.GLTFLoader){end();return;}
   const loader=new THREE.GLTFLoader();
   // robot : modèle et ses deux textures ; s'il en manque une, le robot simple dessiné par le code le remplace
-  const tex={},ready=()=>{if(rbScene&&tex.color&&tex.mask)try{robotTex=tex;G.models.robot={scene:rbScene,mats:lazyMats(t=>G.robotMat(+t))};}catch(e){console.warn('modèle robot',e);}one();};
+  const tex={},ready=()=>{if(rbScene&&tex.color&&tex.mask)try{skinTex.robot=tex;G.models.robot={scene:rbScene,mats:skinMats('robot')};}catch(e){console.warn('modèle robot',e);}one();};
   loader.load('models/robot.glb',g=>{rbScene=g.scene;ready();},undefined,one);
   for(const[k,f]of[['color','robot_color.jpg'],['mask','robot_mask.png']])
     new THREE.TextureLoader().load('models/'+f,t=>{t.flipY=false;t.anisotropy=4;tex[k]=t;ready();},undefined,one);
-  for(const[k,f,T]of[['tank','tank.glb',TANK_T],['heavy','heavy.glb',HEAVY_T]])
-    loader.load('models/'+f,g=>{try{G.models[k]=prepTank(g,T);}catch(e){console.warn('modèle '+k,e);}one();},undefined,one);
+  // chars et hélico : prêts quand le modèle et ses deux textures sont là
+  for(const[k,prep]of[['tank',g=>prepTank(g,TANK_T)],['heavy',g=>prepTank(g,HEAVY_T)],['heli',prepHeli]]){
+    let scene=null,n=0;const t={},step=()=>{if(++n<3)return;if(scene&&t.color&&t.mask)try{skinTex[k]=t;G.models[k]=prep(scene);}catch(e){console.warn('modèle '+k,e);}one();};
+    loader.load(`models/${k}.glb`,g=>{scene=g;step();},undefined,step);
+    for(const[q,x]of[['color','jpg'],['mask','png']])new THREE.TextureLoader().load(`models/${k}_${q}.${x}`,i=>{i.flipY=false;i.anisotropy=4;t[q]=i;step();},undefined,step);}
   loader.load('models/car.glb',g=>{try{G.models.car=prepCar(g);}catch(e){console.warn('modèle voiture',e);}one();},undefined,one);
 };
 /* robot issu du modèle glTF (squelette Mixamo) : renvoie les os animés par le code */

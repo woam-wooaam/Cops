@@ -369,6 +369,8 @@ function warmUp(){
   fc.forEach(o=>o.frustumCulled=true);shown.forEach(o=>o.visible=false);tmp.forEach(m=>scene.remove(m));
   if(G.perfWarm)G.perfWarm();
 }
+/* disque de flou du rotor d'hélico */
+const discGeo=new THREE.RingGeometry(0.4,3.85,40),discMat=new THREE.MeshBasicMaterial({color:0xe8f0ff,transparent:true,opacity:0.13,depthWrite:false,side:THREE.DoubleSide});
 function makeUnit(id,type,team,x,z){
   const s=ST[type],T=TEAM[team],u={kind:'u',id,type,team,pos:new THREE.Vector3(x,0,z),y:s.air,head:sgn(team)>0?Math.PI:0,aux:0,hp:s.hp,maxHp:s.hp,r:s.r,cd:R(0.5,1.5),wp:[],k:0,dead:false,flash:0,t:Math.random()*9,mesh:new THREE.Group(),rammable:!s.air,net:null};
   const g=u.mesh,dark=team?M.eDark:M.dark,glow=T.glow;
@@ -403,6 +405,15 @@ function makeUnit(id,type,team,x,z){
     g.add(G.makeShadow(10));hpBar(u,5,u.hm?5:7.2);
   }else if(type==='gun'){ // hélico : fuselage rond, grande verrière, poutre de queue, nacelles à roquettes
     const b=new THREE.Group();g.add(b);u.body=b;
+    if(G.models.heli){const H=G.models.heli,m=new THREE.Group();m.scale.setScalar(0.82);b.add(m);m.add(new THREE.Mesh(H.geo,H.mats[team]));
+      const tr=new THREE.Group();tr.position.set(0,0.86,-4.95);m.add(tr);for(const a of[0,1])part(box(0.05,1.02,0.15),M.gray,0,0,0,tr).rotation.x=a*Math.PI/2;u.trot=tr;
+      // rotor : moyeu, 4 pales à bout de la couleur d'équipe, disque de flou
+      const rot=new THREE.Group();rot.position.y=1.68;m.add(rot);cyl(0.26,0.32,0.22,dark,0,0,0,rot,12);cyl(0.12,0.12,0.4,M.gray,0,0.05,0,rot,8);
+      for(let i=0;i<4;i++){const a=i*Math.PI/2,at=(w,h,l,mat,r)=>{part(box(w,h,l),mat,Math.sin(a)*r,0.04,Math.cos(a)*r,rot).rotation.y=a;};
+        at(0.2,0.1,0.9,M.gray,0.55);at(0.42,0.06,3.0,dark,2.35);at(0.43,0.07,0.42,T.neon,3.66);}
+      const disc=new THREE.Mesh(discGeo,discMat);disc.rotation.x=-Math.PI/2;disc.position.y=0.06;rot.add(disc);u.rot=rot;
+      u.shadow=G.makeShadow(5);g.add(u.shadow);hpBar(u,3,3.2);
+    }else{
     rb(2.1,1.7,3.8,0.42,T.body,0,0,0.2,b);rb(1.6,1.1,1.6,0.5,basic(team?0xffc0a0:0xb0f0ff),0,0.35,1.35,b);
     rb(2.15,0.3,2.0,0.5,white,0,-0.55,0,b);
     const tail=cyl(0.2,0.4,3.4,T.body,0,0.3,-2.6,b,10);tail.rotation.x=Math.PI/2;
@@ -411,7 +422,7 @@ function makeUnit(id,type,team,x,z){
       rb(0.15,0.15,2.4,0.6,M.gray,sx*0.7,-1.0,0.2,b);}
     cyl(0.14,0.14,0.55,M.gray,0,1.0,0.1,b,8);
     const rot=new THREE.Group();rot.position.y=1.3;b.add(rot);cyl(0.3,0.3,0.15,dark,0,0,0,rot,10);for(const a of[0,1,2])rb(6.6,0.08,0.45,0.6,M.gray,0,0,0,rot).rotation.y=a*Math.PI/3;u.rot=rot;
-    u.shadow=G.makeShadow(4);g.add(u.shadow);hpBar(u,3,2.8);
+    u.shadow=G.makeShadow(4);g.add(u.shadow);hpBar(u,3,2.8);}
   }else{ // zeppelin : dirigeable dodu, nacelle, 4 rotors carénés
     const b=new THREE.Group();g.add(b);u.body=b;
     rb(6.8,3.0,9.5,0.55,T.body,0,0.4,0,b);rb(6.9,0.5,9.6,0.6,white,0,0.0,0,b);
