@@ -16,7 +16,13 @@ Jeu de robot policier en 3D au style cartoon (aplats, contours, ombres portées)
 ## Installation et mises à jour
 
 Chaque envoi sur `main` compile un APK signé et publie une Release `build-N`.
-Au démarrage, l'application compare sa version à la dernière Release et propose de l'installer.
+Quand le menu s'affiche, l'application compare sa version à la dernière Release (au plus une fois par minute) :
+
+- **seul le jeu a changé** (cas courant) : elle télécharge l'APK, vérifie sa signature et en extrait le jeu dans son stockage privé. Rien à installer : la nouvelle version sert au lancement suivant, ou tout de suite avec RELANCER. Sur données mobiles, elle demande avant de télécharger ;
+- **la partie Android a changé** (nombre du fichier `NATIVE` augmenté) : installation classique de l'APK.
+
+Si une version téléchargée ne démarre pas (erreur, pas de menu en 25 s, ou deux démarrages ratés), l'application revient au jeu d'origine et n'essaie plus cette version.
+Essai complet sur Android émulé : `tools/essai-maj/`, lancé par une branche `essai-…`.
 
 Première installation : télécharger l'APK de la dernière Release depuis le téléphone et l'ouvrir.
 
@@ -32,7 +38,7 @@ Sans eux, le build produit un APK non signé et ne publie pas de Release. Garder
 - `www/` : le jeu (HTML + JavaScript, Three.js r128)
   - `js/core.js` moteur, contrôles, robot · `js/missions.js` mode solo · `js/maps.js` cartes de l'Assaut · `js/assault.js` mode Assaut et IA
   - `js/net.js` réseau (plugin natif, ou simulation entre onglets dans un navigateur) · `js/lobby.js` salons · `js/updater.js` mises à jour
-- `android/` : projet Capacitor ; plugins natifs `LanPlugin.java` (TCP + annonces UDP, ports 47800/47801) et `UpdaterPlugin.java`
+- `android/` : projet Capacitor ; plugins natifs `LanPlugin.java` (TCP + annonces UDP, ports 47800/47801) et `UpdaterPlugin.java` + `WebBundle.java` (mises à jour)
 - `.github/workflows/build.yml` : compilation et publication
 
 ## Tests automatiques

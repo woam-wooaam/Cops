@@ -1,6 +1,7 @@
 node_modules/
 .DS_Store
 www/build.json
+/apk/
 
 # Clés de signature : jamais dans le repo
 *.p12

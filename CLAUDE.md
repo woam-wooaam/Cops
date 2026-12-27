@@ -17,7 +17,9 @@ Jeu Three.js empaqueté en APK Android via Capacitor 6. Pas de bundler : `www/` 
 - `www/js/tutorial.js` : didacticiel `G.Tutorial` (étapes + conditions) ; Assaut solo Secteur 7 avec `opts.tuto` : bot figé jusqu'à `G.Assault.release()`
 - `www/js/net.js` + `lobby.js` : LAN (plugin natif `LanPlugin.java`, BroadcastChannel en navigateur) et EN LIGNE (WebSocket vers `server/relay.js`, adresse intégrée et non affichée `G.Lobby.srv`, même interface G.Net ; `G.Net.useOnline()/useLan()`)
 - `server/relay.js` : serveur relais Node (Raspberry Pi) : présence + défi, codes de partie, relais, reconnexion ; guide `server/README.md`
-- `www/js/updater.js` + `UpdaterPlugin.java` : mise à jour via GitHub Releases
+- Mise à jour via GitHub Releases (`build-N`) : `www/js/updater.js` (bandeau) + `UpdaterPlugin.java` (vérification, téléchargement, signature, surveillance du démarrage) + `WebBundle.java` (extraction dans `no_backup/www-N`, choix de version, retour arrière) + `www/js/sauvegarde.js` (premier script : erreurs de démarrage, copie des réglages). Seul le jeu est remplacé, sans réinstaller ; `bundle.json` est écrit par Gradle
+- **`NATIVE`** (racine) : l'augmenter de 1 dès qu'on touche à `android/`, `capacitor.config.json` ou `package*.json` (la CI bloque sinon) ; les applis installées repassent alors par l'installation classique. Ne pas l'augmenter pour un changement de `www/` seul
+- Tout changement du système de mise à jour : pousser une branche `essai-…` (essai complet sur Android 9, 11 et 14 émulés, `tools/essai-maj/`) avant `main`
 
 ## Lire efficacement
 Lignes très longues (code compacté) : `grep -n` ciblé puis `sed -n A,Bp`, jamais le fichier entier.

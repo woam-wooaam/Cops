@@ -107,6 +107,7 @@ function frame(now){
   if(G.active&&G.active.render&&G.active.scene===scene)G.active.render();else G.renderer.render(scene,G.camera);
   if(G.post)G.post.end();
   G.lastCpu=performance.now()-t0;perfHud(rawDt,t1-t0,performance.now()-t1);
+  if(!G.Shell.booted)G.Shell.ok(); // première image affichée : cette version démarre bien
 }
 let pN=0,pT=0,pU=0,pR=0,pMax=0;
 function perfHud(dt,u,r){if(!document.body.classList.contains('perf'))return;pN++;pT+=dt;pU+=u;pR+=r;pMax=Math.max(pMax,dt);if(pT<0.5)return;
