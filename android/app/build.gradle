@@ -2,6 +2,16 @@ apply plugin: 'com.android.application'
 
 // Numéro de build fourni par GitHub Actions (sert aussi au système de mise à jour)
 def copsVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+// Niveau de la partie Android (fichier NATIVE à la racine) : à augmenter dès que le Java, le manifeste, les ressources
+// ou Capacitor changent. Les applis d'un niveau plus ancien passent alors par une installation classique.
+def copsNative = rootProject.file("../NATIVE").text.trim().toInteger()
+// Adresse consultée pour les mises à jour ; remplaçable pour les essais (tools/essai-maj)
+def copsUpdateApi = findProperty("updateApi") ?: "https://api.github.com/repos/woam-wooaam/Cops/releases/latest"
+def copsTest = findProperty("testBuild") == "1"
+// Carte d'identité du jeu, rangée avec lui dans l'APK (lue par WebBundle.java)
+def copsBundle = new File(buildDir, "generated/bundle")
+new File(copsBundle, "public").mkdirs()
+new File(copsBundle, "public/bundle.json").text = """{"version":"1.0.${copsVersionCode}","code":${copsVersionCode},"native":${copsNative}}"""
 def copsKeystore = System.getenv("KEYSTORE_FILE")
 
 android {
@@ -13,6 +23,9 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode copsVersionCode
         versionName "1.0." + copsVersionCode
+        buildConfigField "int", "NATIVE_LEVEL", "${copsNative}"
+        buildConfigField "String", "UPDATE_API", "\"${copsUpdateApi}\""
+        buildConfigField "boolean", "TEST_BUILD", "${copsTest}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -20,6 +33,12 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig true
+    }
+    sourceSets.main.assets.srcDir copsBundle
+    // essais seulement : autorise http:// vers le faux GitHub local
+    if (copsTest) sourceSets.release.manifest.srcFile "src/essai/AndroidManifest.xml"
     signingConfigs {
         release {
             if (copsKeystore) {

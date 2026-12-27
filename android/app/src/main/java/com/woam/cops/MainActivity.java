@@ -4,19 +4,26 @@ import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.WindowManager;
+import android.webkit.WebView;
 
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.ServerPath;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LanPlugin.class);
         registerPlugin(UpdaterPlugin.class);
+        // jeu téléchargé s'il y en a un plus récent, sinon celui de l'appli (même adresse interne : les sauvegardes suivent)
+        WebBundle bundle = WebBundle.get(this);
+        bundle.select();
+        if (bundle.dir() != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, bundle.dir().getPath()));
         super.onCreate(savedInstanceState);
+        if (BuildConfig.TEST_BUILD) WebView.setWebContentsDebuggingEnabled(true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemBars();
     }

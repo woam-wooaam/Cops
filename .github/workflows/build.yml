@@ -21,6 +21,26 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Les applis installées ne téléchargent que le jeu, sauf si NATIVE augmente : un changement Android oublié les casserait.
+      - name: Niveau de la partie Android (NATIVE)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NEW=$(tr -d '[:space:]' < NATIVE)
+          [[ "$NEW" =~ ^[1-9][0-9]*$ ]] || { echo "::error file=NATIVE::« $NEW » n'est pas un nombre entier"; exit 1; }
+          TAG=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          git fetch -q --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          OLD=$(git show "$TAG:NATIVE" 2>/dev/null | tr -d '[:space:]' || true)
+          OLD=${OLD:-0}
+          if [ "$NEW" -lt "$OLD" ]; then
+            echo "::error file=NATIVE::Le niveau ne doit jamais baisser ($OLD -> $NEW)."; exit 1
+          fi
+          if [ "$NEW" -le "$OLD" ] && ! git diff --quiet "$TAG" HEAD -- android capacitor.config.json package.json package-lock.json; then
+            git diff --stat "$TAG" HEAD -- android capacitor.config.json package.json package-lock.json
+            echo "::error file=NATIVE::La partie Android a changé depuis $TAG : augmente le nombre dans NATIVE (actuellement $NEW)."; exit 1
+          fi
+          echo "Niveau Android : $OLD -> $NEW"
+
       - uses: actions/setup-node@v5
         with:
           node-version: 20
@@ -69,9 +89,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Copie du jeu dans le projet Android
-        run: |
-          echo "{\"versionCode\":${VERSION_CODE},\"commit\":\"${GITHUB_SHA::7}\"}" > www/build.json
-          npx cap sync android
+        run: npx cap sync android
 
       - name: Compilation de l'APK
         working-directory: android
@@ -93,6 +111,13 @@ jobs:
             cp app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/cops-${VERSION_CODE}.apk"
             echo "UNSIGNED=1" >> "$GITHUB_ENV"
           fi
+
+      # La carte d'identité du jeu doit correspondre à l'APK, sinon les applis installées la refuseraient
+      - name: Contrôle du colis
+        run: |
+          unzip -p "cops-${VERSION_CODE}.apk" assets/public/bundle.json | tee bundle.json
+          python3 -c "import json,os;o=json.load(open('bundle.json'));assert o['code']==int(os.environ['VERSION_CODE']) and o['native']==int(open('NATIVE').read())"
+          unzip -l "cops-${VERSION_CODE}.apk" | grep -q assets/public/index.html
 
       - uses: actions/upload-artifact@v4
         with:

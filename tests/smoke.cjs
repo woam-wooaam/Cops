@@ -203,6 +203,16 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     const vt=await pg.evaluate(()=>G.$('verTxt').textContent);
     ok(/Dernière version : 1\.0\.\d+|Impossible de vérifier/.test(vt),'appui sur Version : recherche de mise à jour',vt);
 
+    // appli Android simulée : démarrage confirmé, réglages remis depuis la copie, erreur de démarrage signalée
+    const sh=async bad=>{const q=await ctx.newPage();await q.addInitScript(b=>{if(sessionStorage.getItem('v'))return;sessionStorage.setItem('v','1');const c=window.__c=[];let st=JSON.stringify({cops_name:'Copie'});localStorage.clear();
+        window.CopsShell={bootOk(){c.push('ok');},bootFail(){c.push('fail');},loadStore(){return st;},saveStore(j){st=j;c.push('save');}};
+        if(b)addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{throw new Error('essai');},0);});},bad);
+      await q.goto(URL);await q.waitForFunction(()=>window.CopsBoot&&CopsBoot.booted,null,{timeout:15000});
+      const r=await q.evaluate(()=>{const n=localStorage.getItem('cops_name');CopsBoot.save();return {n,c:window.__c.join()};});await q.close();return r;};
+    const keep=await pg.evaluate(()=>JSON.stringify(localStorage)),s1=await sh(false),s2=await sh(true);
+    await pg.evaluate(j=>{localStorage.clear();const o=JSON.parse(j);for(const k in o)localStorage.setItem(k,o[k]);},keep);
+    ok(s1.n==='Copie'&&s1.c==='ok,save'&&s2.c==='fail,save','mise à jour du jeu seul : démarrage confirmé, erreur signalée, copie des réglages',{s1,s2});
+
     const tu=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const D=()=>G.Assault.debug;
       G.$('btnTuto').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await w(500);
       const r={s0:G.Tutorial.step,box:G.$('tuto').style.display,map:D().map.id};const b=D().pilots[1].pos,bx=b.x,bz=b.z;
