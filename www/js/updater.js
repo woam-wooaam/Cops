@@ -28,14 +28,14 @@ function say(t,keep){clearTimeout(sayT);ver.textContent=t;ver.classList.add('bus
   if(!keep)sayT=setTimeout(()=>{ver.textContent=base;ver.classList.remove('busy');},4000);}
 // force=true : appui sur la ligne « Version » du menu (résultat affiché)
 async function check(force){
-  if(busy)return;
+  if(busy){if(force)say('Téléchargement en cours…');return;}
   const now=Date.now();if(!force&&(!info||now-last<GAP))return;last=now;
   const tell=force?say:()=>{};tell('Recherche de mise à jour…',true);
   if(!info)return web(tell);
   try{
     const r=await Up.check();if(busy)return;
     if(!r.available){tell(`À jour : ${info.versionName} est la dernière version ✓`);return;}
-    if(!st||st.n!==r.latest||r.ready)st={n:r.latest,size:r.size,kind:r.ready?'ready':r.quick?'web':'apk',tries:0};
+    if(!st||st.n!==r.latest||r.ready){banner.style.display='none';st={n:r.latest,size:r.size,kind:r.ready?'ready':r.quick?'web':'apk',tries:0};}
     tell(`Nouvelle version 1.0.${st.n} disponible`);
     if(st.kind==='web'&&!r.metered&&!st.tries)fetchWeb(false);else show(); // données mobiles : on demande avant de télécharger
   }catch(e){tell('Impossible de vérifier (réseau)');}
