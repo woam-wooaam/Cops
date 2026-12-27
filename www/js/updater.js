@@ -13,6 +13,9 @@ async function init(){
   if(!G.Net.isNative){base='Version navigateur';ver.textContent=base;return;}
   Up=Capacitor.registerPlugin('Updater');
   try{info=await Up.getInfo();base='Version '+info.versionName;ver.textContent=base;}catch(e){ver.textContent='';return;}
+  // premier lancement d'une version arrivée sans installation : on le dit
+  if(info.downloaded&&+G.store.get('cops_ver',0)!==info.versionCode)say(`Mis à jour : ${info.versionName} ✓`,false,12000);
+  G.store.set('cops_ver',info.versionCode);
   Up.addListener('progress',ev=>{if(busy==='show'&&ev.percent>=0)btn.textContent=ev.percent+' %';});
   check();
 }
@@ -24,8 +27,8 @@ function show(){
   else{txt.textContent=`Nouvelle version ${v} à installer (${mo(st.size)})`;btn.textContent='INSTALLER';}
   banner.style.display='flex';if(G.fitMenu)G.fitMenu();
 }
-function say(t,keep){clearTimeout(sayT);ver.textContent=t;ver.classList.add('busy');
-  if(!keep)sayT=setTimeout(()=>{ver.textContent=base;ver.classList.remove('busy');},4000);}
+function say(t,keep,ms){clearTimeout(sayT);ver.textContent=t;ver.classList.add('busy');
+  if(!keep)sayT=setTimeout(()=>{ver.textContent=base;ver.classList.remove('busy');},ms||4000);}
 // force=true : appui sur la ligne « Version » du menu (résultat affiché)
 async function check(force){
   if(busy){if(force)say('Téléchargement en cours…');return;}
