@@ -130,7 +130,7 @@ const clean=o=>({p:int(o&&o.p,0,PAINT.length-1),t:int(o&&o.t,0,TRAIL.length-1),k
 function dress(pilot,cos){
   const c=pilot.cos=clean(cos),M3=G.models.robot,CM=G.models.car;
   pilot.trail=TRAIL[c.t].c||null;
-  if(M3)pilot.r.mech.traverse(o=>{if(o.isSkinnedMesh)o.material=c.p?paintMat(M3.mats[pilot.team],'r'+pilot.team,c.p):M3.mats[pilot.team];});
+  if(M3)pilot.r.mech.traverse(o=>{if(o.isSkinnedMesh)o.material=G.robotMat(pilot.team,PAINT[c.p]);});
   if(CM)pilot.r.car.traverse(o=>{if(o.geometry===CM.geo)o.material=c.p?paintMat(CM.mats[pilot.team],'c'+pilot.team,c.p):CM.mats[pilot.team];});
 }
 function killFx(fx,x,y,z,k,col){

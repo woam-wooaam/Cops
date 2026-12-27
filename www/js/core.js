@@ -827,6 +827,52 @@ const rb=(w,h,d,e,mat,x,y,z,par)=>part(G.rbox(w,h,d,e),mat,x,y,z,par);
 /* ---------- modèles 3D externes (glTF) : chargés au démarrage, formes en code en secours ---------- */
 G.models={};
 /* texture d'équipe réduite à 1024 px : bleu d'origine ; rouge = teintes bleues -> rouge, cyan -> orange ; 2 = gang (vert) */
+/* ---------- matériau du robot ----------
+   Une seule texture pour toutes les équipes : robot_color.jpg (peinture, ombres de contact, joints ; ombrage seul sur les parties
+   d'équipe) et robot_mask.png (R = couleur d'équipe, V = parties à peindre, B = lumières, R et V ensemble = feux clignotants).
+   Peinture calculée par tools/robot. Graphismes détaillés : matériau physique avec reflets ; simples : Phong. */
+const ROBOT_T=[0x1c5ae0,0xd62a1e,0x2a9e28,0xee9a0c],ROBOT_G=[0x50e8ff,0xff9a30,0xa8ff38,0xffe040];
+const robotTime={value:0},robotMats={};let robotTex=null,robotEnv;
+G.robotTime=robotTime;
+/* décor de studio miniature pour les reflets : ciel, sol, deux panneaux lumineux */
+function robotEnvMap(){
+  if(robotEnv!==undefined)return robotEnv;robotEnv=null;
+  try{const s=new THREE.Scene(),box=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);s.add(m);return m;};
+    const g=new THREE.SphereGeometry(40,24,16),c=[],P=g.attributes.position,a=new THREE.Color(0xa8c8f0),h=new THREE.Color(0xd8d4cc),b=new THREE.Color(0x4a4640),q=new THREE.Color();
+    for(let i=0;i<P.count;i++){const y=P.getY(i)/40;q.copy(y>0?h:b).lerp(y>0?a:h,y>0?Math.min(1,y*1.6):Math.max(0,1+y*3));c.push(q.r,q.g,q.b);}
+    g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));s.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+    box(16,0.5,9,0xffffff,-8,26,8).material.color.setScalar(5);box(0.5,10,16,0xffffff,24,12,-4).material.color.setScalar(2.2);
+    const pm=new THREE.PMREMGenerator(renderer);robotEnv=pm.fromScene(s,0.02).texture;pm.dispose();}catch(e){console.warn('reflets robot',e);}
+  return robotEnv;
+}
+/* paint : {c:couleur, k:métal} ou rien */
+G.robotMat=function(team,paint){
+  const id=team+'_'+(paint&&paint.c!==undefined?paint.c+(paint.k?'m':''):'');if(robotMats[id])return robotMats[id];
+  const env=G.hi?robotEnvMap():null,pbr=!!env;
+  const m=pbr?new THREE.MeshStandardMaterial({map:robotTex.color,envMap:env,envMapIntensity:0.34,roughness:0.45,metalness:0}):new THREE.MeshPhongMaterial({map:robotTex.color,shininess:38,specular:0x3a3a44});
+  m.skinning=true;
+  const U={tM:{value:robotTex.mask},uTeam:{value:new THREE.Color(ROBOT_T[team])},uGlow:{value:new THREE.Color(ROBOT_G[team])},uPaint:{value:new THREE.Color(paint&&paint.c!==undefined?paint.c:0xffffff)},uP:{value:new THREE.Vector2(paint&&paint.c!==undefined?1:0,paint&&paint.k?1:0)},uT:robotTime};
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+    let f=sh.fragmentShader.replace('#include <common>',`#include <common>
+uniform sampler2D tM;uniform vec3 uTeam,uGlow,uPaint;uniform vec2 uP;uniform float uT;vec3 rbBase;float rbTeam,rbPaint,rbLens,rbDark;`)
+     .replace('#include <map_fragment>',`vec3 rbC=texture2D(map,vUv).rgb,rbM=texture2D(tM,vUv).rgb;
+rbLens=rbM.r*rbM.g;rbTeam=rbM.r*(1.-rbM.g);rbPaint=rbM.g*(1.-rbM.r);
+{float s=clamp(rbC.g*1.25,0.,1.),h=clamp((rbC.g-.8)*5.,0.,1.);
+ vec3 t=mix(uTeam*mix(vec3(.3,.26,.42),vec3(1.),s),vec3(1.),h*.28);
+ float l=dot(rbC,vec3(.3,.59,.11));vec3 p=uPaint*(l*l*.75+l*.38);
+ rbBase=mix(mix(rbC,p,rbPaint*uP.x),t,rbTeam);}
+rbDark=(1.-smoothstep(.18,.5,dot(rbC,vec3(.333))))*(1.-rbTeam);
+diffuseColor.rgb*=rbBase*(1.-rbM.b*.88);`)
+     .replace('#include <emissivemap_fragment>',`{vec3 V=normalize(vViewPosition),upV=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+ float r=pow(1.-clamp(dot(V,normal),0.,1.),2.4)*smoothstep(-.35,.75,dot(normal,upV));
+ totalEmissiveRadiance+=(rbBase*.55+vec3(.16,.19,.26))*r*.6+uGlow*rbM.b*(.95+.1*sin(uT*5.))+rbBase*rbBase*.07;
+ float b=step(0.,sin(uT*9.+(rbC.r>rbC.b?0.:3.1416)));totalEmissiveRadiance+=rbBase*rbLens*(.15+.75*b);}`);
+    if(pbr)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.5,.4,rbTeam),.2,max(rbDark*.8,rbLens));roughnessFactor=mix(roughnessFactor,.24,rbPaint*uP.y);')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(rbDark*.35,rbPaint*uP.y*.75);');
+    sh.fragmentShader=f;};
+  m.customProgramCacheKey=()=>'robot'+(pbr?'P':'S');
+  return robotMats[id]=m;
+};
 function teamTex(img,red,enc){
   const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.drawImage(img,0,0,1024,1024);
         if(red){const d=x.getImageData(0,0,1024,1024),a=d.data;
@@ -861,17 +907,14 @@ function lazyMats(mk){const a=[mk(false),mk(true)],c={};for(const k of[2,3])Obje
 /* voiture de police (forme « car » du robot) : une seule pièce, avant vers +x, longueur 1 */
 function prepCar(g){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:src.geometry,mats:teamMats(src.material.map,1.15,false)};}
 G.loadModels=function(done){
-  let finished=false,left=4;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
+  let finished=false,left=6,rbScene=null;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
   if(!THREE.GLTFLoader){end();return;}
   const loader=new THREE.GLTFLoader();
-  loader.load('models/robot.glb',g=>{
-    try{
-      let src=null;g.scene.traverse(o=>{if(o.isSkinnedMesh&&!src)src=o;});
-      const img=src.material.map&&src.material.map.image;
-      const mk=red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(img,red,src.material.map.encoding)});m.skinning=true;return m;};
-      G.models.robot={scene:g.scene,mats:lazyMats(mk)};
-    }catch(e){console.warn('modèle robot',e);}
-    one();},undefined,one);
+  // robot : modèle et ses deux textures ; s'il en manque une, le robot simple dessiné par le code le remplace
+  const tex={},ready=()=>{if(rbScene&&tex.color&&tex.mask)try{robotTex=tex;G.models.robot={scene:rbScene,mats:lazyMats(t=>G.robotMat(+t))};}catch(e){console.warn('modèle robot',e);}one();};
+  loader.load('models/robot.glb',g=>{rbScene=g.scene;ready();},undefined,one);
+  for(const[k,f]of[['color','robot_color.jpg'],['mask','robot_mask.png']])
+    new THREE.TextureLoader().load('models/'+f,t=>{t.flipY=false;t.anisotropy=4;tex[k]=t;ready();},undefined,one);
   for(const[k,f,T]of[['tank','tank.glb',TANK_T],['heavy','heavy.glb',HEAVY_T]])
     loader.load('models/'+f,g=>{try{G.models[k]=prepTank(g,T);}catch(e){console.warn('modèle '+k,e);}one();},undefined,one);
   loader.load('models/car.glb',g=>{try{G.models.car=prepCar(g);}catch(e){console.warn('modèle voiture',e);}one();},undefined,one);
@@ -1068,6 +1111,7 @@ G.Pilot=class{
   /* applique l'état aux maillages ; appelé chaque image pour les pilotes locaux et distants */
   /* animation du robot glTF par les os : marche, rotation du buste vers la visée, bras-canons, recul, respiration */
   poseRig(dt,clock){
+    robotTime.value=clock;
     const r=this.r,B=r.bones,root=B._root;
     let tw=angDiff(this.legA,this.aimA);if(Math.abs(tw)>1.1&&this.speed<1)this.legA=angLerp(this.legA,this.aimA,dt*5);
     tw=Math.max(-1.3,Math.min(1.3,angDiff(this.legA,this.aimA)));
