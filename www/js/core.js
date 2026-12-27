@@ -845,8 +845,8 @@ function robotEnvMap(){
     const pm=new THREE.PMREMGenerator(renderer);robotEnv=pm.fromScene(s,0.02).texture;pm.dispose();}catch(e){console.warn('reflets robot',e);}
   return robotEnv;
 }
-/* k : modèle (robot, tank, heavy, heli) ; paint : {c:couleur, k:métal} ou rien */
-G.robotMat=(team,paint)=>skinMat('robot',team,paint);
+/* k : modèle (robot, tank, heavy, heli, fort, car) ; paint : {c:couleur, k:métal} ou rien */
+G.skinMat=skinMat;
 function skinMat(k,team,paint){
   const robotTex=skinTex[k],id=k+team+'_'+(paint&&paint.c!==undefined?paint.c+(paint.k?'m':''):'');if(robotMats[id])return robotMats[id];
   const env=G.hi?robotEnvMap():null,pbr=!!env;
@@ -878,16 +878,6 @@ const skinMats=k=>lazyMats(t=>skinMat(k,+t));
 /* attributs compacts du fichier -> tableaux simples (fusion des pièces) */
 function plainGeo(g){const o=new THREE.BufferGeometry();for(const k in g.attributes){const a=g.attributes[k],n=a.itemSize,f=new Float32Array(a.count*n);for(let i=0;i<a.count;i++){f[i*n]=a.getX(i);f[i*n+1]=a.getY(i);if(n>2)f[i*n+2]=a.getZ(i);}
   if(a.normalized){const d=(a.data?a.data.array:a.array) instanceof Int8Array?127:65535;for(let i=0;i<f.length;i++)f[i]/=d;}o.setAttribute(k,new THREE.BufferAttribute(f,n));}o.setIndex(g.index);return o;}
-function teamTex(img,red,enc){
-  const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.drawImage(img,0,0,1024,1024);
-        if(red){const d=x.getImageData(0,0,1024,1024),a=d.data;
-          for(let i=0;i<a.length;i+=4){const r=a[i]/255,gg=a[i+1]/255,b=a[i+2]/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),l=(mx+mn)/2,dd=mx-mn;if(dd<0.12)continue;
-            const sat=dd/(1-Math.abs(2*l-1));if(sat<0.3||l>0.86)continue;let h=mx===r?((gg-b)/dd)%6:mx===gg?(b-r)/dd+2:(r-gg)/dd+4;h*=60;if(h<0)h+=360;
-            let nh=null;if(h>=198&&h<=265)nh=red===3?45+(h-230)*0.25:red===2?h-100:(h+140)%360;else if(h>=165&&h<198)nh=red===3?58:red===2?70:28;if(nh===null)continue;
-            const C=(1-Math.abs(2*l-1))*sat,X=C*(1-Math.abs((nh/60)%2-1)),m=l-C/2,k=nh/60|0,rgb=[[C,X,0],[X,C,0],[0,C,X],[0,X,C],[X,0,C],[C,0,X]][k%6];
-            a[i]=(rgb[0]+m)*255;a[i+1]=(rgb[1]+m)*255;a[i+2]=(rgb[2]+m)*255;}
-          x.putImageData(d,0,0);}
-  const t=new THREE.CanvasTexture(c);t.flipY=false;t.encoding=enc;t.anisotropy=4;return t;}
 /* chars glTF (Tripo) livrés d'une seule pièce : découpés en caisse + tourelle (canon compris) pour que la tourelle pivote.
    Repère du modèle : sol à y=0 ; T = axe de la tourelle (x,z), hauteur du disque qui bouche le trou (y), rayon (r), test tourelle(x,y,z) par triangle. */
 // petit char : longueur 1 sur x, canon vers -x
@@ -904,15 +894,10 @@ function prepTank(g,T){
   return {hull:sub(a),tur:sub(b),T,cap:new THREE.CircleGeometry(T.r,20),mats:skinMats(T.k)};
 }
 // matériaux bleu / rouge ; tint : teinte d'équipe + éclaircissement (texture PBR sombre une fois en Lambert)
-function teamMats(map,bright,tint){const mk=red=>{const m=new THREE.MeshLambertMaterial({map:teamTex(map.image,red,map.encoding),side:THREE.DoubleSide});
-  m.color.set(tint?(red===3?0xfff0c0:red===2?0xd8ffcc:red?0xffccc4:0xcce0ff):0xffffff).multiplyScalar(bright);return m;};
-  return lazyMats(mk);}
 // vert (gang ou 3e joueur) et jaune (4e joueur) : créés à la première utilisation
 function lazyMats(mk){const a=[mk(false),mk(true)],c={};for(const k of[2,3])Object.defineProperty(a,k,{get:()=>c[k]||(c[k]=mk(k))});return a;}
-/* hélico : une pièce (avant +z) ; les rotors, animés, sont ajoutés par makeUnit */
-function prepHeli(g){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:plainGeo(src.geometry),mats:skinMats('heli')};}
-/* voiture de police (forme « car » du robot) : une seule pièce, avant vers +x, longueur 1 */
-function prepCar(g){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:src.geometry,mats:teamMats(src.material.map,1.15,false)};}
+/* hélico et zeppelin (avant +z), voiture de police (forme « car » du robot, avant +x, longueur 1) : une seule pièce ; les rotors, animés, sont ajoutés par makeUnit */
+function prepOne(g,k){let src=null;g.scene.traverse(o=>{if(o.isMesh&&!src)src=o;});return {geo:plainGeo(src.geometry),mats:skinMats(k)};}
 G.loadModels=function(done){
   let finished=false,left=8,rbScene=null;const end=()=>{if(!finished){finished=true;G.ready=true;done();}},one=()=>{if(--left<=0)end();};setTimeout(end,6000);
   if(!THREE.GLTFLoader){end();return;}
@@ -923,11 +908,10 @@ G.loadModels=function(done){
   for(const[k,f]of[['color','robot_color.jpg'],['mask','robot_mask.png']])
     new THREE.TextureLoader().load('models/'+f,t=>{t.flipY=false;t.anisotropy=4;tex[k]=t;ready();},undefined,one);
   // chars et hélico : prêts quand le modèle et ses deux textures sont là
-  for(const[k,prep]of[['tank',g=>prepTank(g,TANK_T)],['heavy',g=>prepTank(g,HEAVY_T)],['heli',prepHeli]]){
+  for(const[k,prep]of[['tank',g=>prepTank(g,TANK_T)],['heavy',g=>prepTank(g,HEAVY_T)],['heli',g=>prepOne(g,'heli')],['fort',g=>prepOne(g,'fort')],['car',g=>prepOne(g,'car')]]){
     let scene=null,n=0;const t={},step=()=>{if(++n<3)return;if(scene&&t.color&&t.mask)try{skinTex[k]=t;G.models[k]=prep(scene);}catch(e){console.warn('modèle '+k,e);}one();};
     loader.load(`models/${k}.glb`,g=>{scene=g;step();},undefined,step);
     for(const[q,x]of[['color','jpg'],['mask','png']])new THREE.TextureLoader().load(`models/${k}_${q}.${x}`,i=>{i.flipY=false;i.anisotropy=4;t[q]=i;step();},undefined,step);}
-  loader.load('models/car.glb',g=>{try{G.models.car=prepCar(g);}catch(e){console.warn('modèle voiture',e);}one();},undefined,one);
 };
 /* robot issu du modèle glTF (squelette Mixamo) : renvoie les os animés par le code */
 function gltfRobot(mech,team){
@@ -1014,9 +998,8 @@ G.buildRobot=function(scene,team){
   // hovercar de police : coque arrondie, verrière, rampe de gyrophares, flotteurs lumineux
   const car=new THREE.Group();group.add(car);car.visible=false;let carModel=null;
   const CM=G.models.car;
-  if(CM){ // modèle 3D (Tripo) : avant +x -> +z, longueur 4,75 ; gyrophares clignotants posés sur sa rampe
+  if(CM){ // modèle 3D (Tripo) : avant +x -> +z, longueur 4,75 ; son gyrophare clignote dans la texture (skinMat)
     carModel=new THREE.Mesh(CM.geo,CM.mats[team]);carModel.rotation.y=-Math.PI/2;carModel.scale.setScalar(4.75);carModel.position.y=0.35;car.add(carModel);
-    sirens.push(rb(0.55,0.22,0.42,0.45,M.red,-0.33,2.2,-0.24,car),rb(0.55,0.22,0.42,0.45,M.bluel,0.33,2.2,-0.24,car));
   }else{
     rb(3.1,1.15,4.7,0.4,body,0,1.3,0,car);
     rb(3.15,0.5,4.75,0.5,dark,0,0.85,0,car);
@@ -1030,10 +1013,10 @@ G.buildRobot=function(scene,team){
     const halo=cyl(1.8,2.0,0.1,glow,0,0.45,0,car,20);halo.scale.set(1,1,1.5);
   }
   const carGun=new THREE.Group();carGun.position.y=2.75;carGun.position.z=0.9;car.add(carGun);
-  rb(0.95,0.6,0.95,0.5,dark,0,0,0,carGun);const cg=cyl(0.15,0.18,1.6,gray,0,0.05,0.85,carGun,10);cg.rotation.x=Math.PI/2;
+  rb(0.95,0.6,0.95,0.5,CM?gray:dark,0,0,0,carGun);const cg=cyl(0.15,0.18,1.6,gray,0,0.05,0.85,carGun,10);cg.rotation.x=Math.PI/2;
   cyl(0.22,0.22,0.14,glow,0,0.05,1.62,carGun,12).rotation.x=Math.PI/2;
   const bubble=new THREE.Mesh(new THREE.SphereGeometry(3.4,16,12),new THREE.MeshBasicMaterial({color:0x7fe8ff,transparent:true,opacity:0.22,depthWrite:false}));bubble.position.y=2.6;bubble.visible=false;group.add(bubble);
-  if(CM){carGun.position.set(0,1.72,1.35);carGun.scale.setScalar(0.8);} // canon de toit sur le capot
+  if(CM){carGun.position.set(0,1.72,1.35);carGun.scale.setScalar(0.62);} // canon de toit sur le capot
   const r={group,mech,legs,torso,legL,legR,car,carGun,carModel,sirens,bubble,head,scan,guns,bones};G.optimize(group,r);G.shadowify(group,true);group.userData.castOnly=true;return r;
 };
 

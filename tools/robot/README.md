@@ -9,4 +9,4 @@
 - `paint.py` : livrée (bandes, joints, visière, dorsal X-9, gyrophare). Aperçu : `paint.png`.
 - `classes.png` : zones de la texture d'origine (blanc, gris, sombre, équipe, cyan, rouge, orange).
 
-Le matériau (couleur d'équipe, reflets, lumières) est dans `G.robotMat`, `www/js/core.js`.
+Le matériau (couleur d'équipe, reflets, lumières) est dans `G.skinMat`, `www/js/core.js`.

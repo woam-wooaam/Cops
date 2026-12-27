@@ -73,3 +73,49 @@ for i in range(7):
     an=i*np.pi/3;cx,cyy=(0,0) if i==6 else (.185*np.cos(an),.185*np.sin(an));rr=np.hypot(ax-1.62-cx,y+.68-cyy);k.put(face*(1-ss(.062,.072,rr)),(14,14,20));k.put(face*(1-ss(.034,.044,rr)),RED)
 k.put(np.isin(pid,(14,))*box(z,.60,.72,e),RED);k.put(np.isin(pid,(14,))*(z>.95),DARK);k.put(np.isin(pid,(8,))*(z>3.24),GUN);k.put(np.isin(pid,(13,)),RED,l=1)
 k.save((0,0,1),edge=(.5,.9))
+
+def text(t,X,Y,w,h,th=2.2):
+    """texte centré en 0 ; X vers la droite, Y vers le haut, largeur w et hauteur h"""
+    f=cv2.FONT_HERSHEY_DUPLEX;(a,b),_=cv2.getTextSize(t,f,8,int(th*22));im=np.zeros((b+80,a+80),np.uint8);cv2.putText(im,t,(40,b+40),f,8,255,int(th*22),cv2.LINE_AA)
+    return cv2.remap(im,((X/w+.5)*im.shape[1]).astype(np.float32),((.5-Y/h)*im.shape[0]).astype(np.float32),cv2.INTER_LINEAR,borderValue=0)/255.*(np.abs(X)<w/2)*(np.abs(Y)<h/2)
+# --- bolide (avant +x)
+k=Kit('car');x,y,z=k.P[...,0],k.P[...,1],k.P[...,2];az=abs(z);nx,ny,nz=k.N[...,0],k.N[...,1],k.N[...,2];o=k.d['o'].astype(np.float32);mx,mn=o.max(2),o.min(2);l=o.mean(2);l0=l/(.6+.4*k.ao);R_,G_,B_=o[...,0],o[...,1],o[...,2]
+cy=soft((B_>120)&(G_>110)&(B_-R_>70)&(y<.33),1.2);bar=(y>.355)&(x>-.13)&(x<.03);gold=soft((R_>150)&(G_>110)&(B_<90)&(y<.33));red=soft((R_>130)&(G_<100)&(B_<100)&(y<.33));navy=soft((B_-R_>28)&(l<110)&(B_>62)&(cy<.3)&~bar);wh=soft(l0>125)*(1-cy)*(1-gold)*(1-red)
+c=k.cov.astype(np.float32);loc=cv2.GaussianBlur(fill(l,k.cov),(0,0),14);k.det=np.clip(1+(l-loc)/(loc+30)*.6,.6,1.18)
+k.put(k.cov,GUN);k.put(ss(52,26,l0),DARK);k.put(wh,WHITE,p=1);k.put(navy,t=1)
+top=(ny>.25)*wh
+k.put(top*(x>.19)*(az<.125),t=1);k.put(top*(x>.19)*box(az,.090,.101,.0012),WHITE,p=1);k.ln(top*(x>.19)*(np.abs(az-.127)<.0016)) # capot
+k.put(top*(x<.13)*(x>-.03)*(az<.12)*(y>.25),t=1)                                                                          # toit
+k.put(top*(x<-.085)*(x>-.235),t=1);k.put(top*(x<-.085)*(x>-.235)*box(x+az*.35,-.125,-.108,.0012),WHITE,p=1);k.put(top*(x<-.085)*(x>-.235)*box(x+az*.35,-.098,-.090,.001),WHITE,p=1)
+fin=(y>.262)&(x<-.20)&(np.abs(nz)>.5);k.put(soft(fin&(l0>45)),t=1);k.put(soft(fin&(y>.345)),WHITE,p=1)
+k.put(soft((x<-.40)&(y>.13)&(y<.30)&(ny>.1)),GUN);k.put(soft((nx<-.55)&(az<.17)&(y>.205)&(y<.225)&(x<-.35)),(30,70,84),g=1)  # poupe et rampe lumineuse
+# verrière
+gl=soft(cv2.medianBlur(((l0<70)&(x>-.01)&(x<.345)&(y>.205)&(az<.135)&(ny>.05)&~bar).astype(np.uint8)*255,13)/255.,1.5);k.det=k.det*(1-gl)+gl;k.put(gl,(18,24,46));k.col+=(gl*ss(.22,.32,y))[...,None]*np.array([26,44,80],np.float32)
+sl=gl*(box(x+z*.7,.165,.192,.003)+.6*box(x+z*.7,.205,.214,.002));k.col+=sl[...,None]*np.array([80,110,150],np.float32)
+k.det=k.det*(1-cy)+cy;k.put(cy,(30,70,84),g=1);k.put(gold,GOLD);k.put(red,RED)
+# rampe de gyrophares
+b=soft(bar&(y>.362),.9);k.det=np.where(bar,1,k.det);k.put(soft(bar),GUN);k.put(b*(az<.022),LIGHT,p=1);k.put(b*(z<-.026),RED,l=1);k.put(b*(z>.026),(60,130,255),l=1)
+k.save((1,0,0))
+# --- Zeppelin Blindé (avant +z)
+k=Kit('fort');pid=k.d['pid'];Y0=.45;x,y,z=k.P[...,0],k.P[...,1],k.P[...,2];ax=abs(x);nx,ny,nz=k.N[...,0],k.N[...,1],k.N[...,2];S=lambda *a:np.isin(pid,a)*1.;e=.012
+k.put(k.cov,GUN);k.put(soft(np.isin(pid,(1,9,13)),.6),t=1);k.put(S(6,8,12,14),DARK);k.put(S(10),WHITE,p=1);k.put(S(2),(112,120,142))
+b=S(1);an=np.arctan2((y-Y0)*1.9,x);k.ln(b*(np.abs(np.abs(an)-np.pi/2+.62)<.008));k.ln(b*(np.abs(y-Y0)<.014)*(ax>1.))
+for a in(-4.35,-2.42,-.6,1.32,3.3):k.ln(b*(np.abs(z-a)<.016))
+k.put(b*(ny>.15)*(box(ax,1.42,1.66,e)+box(ax,1.76,1.84,e))*(z>-3.13)*(z<2.13),WHITE,p=1)                       # bandes du dessus
+k.put(b*(y<Y0-.62),(96,104,126))                                                                              # ventre acier
+k.put(b*(ny>.2)*text('X-9',-x,z-3.28,2.5,1.0),WHITE,p=1)
+r=S(2);k.ln(r*(np.abs(np.abs(an)*180/np.pi%22.5-11.25)<.35))
+n=S(3);hz=n*(z<4.80);k.put(n,WHITE,p=1);k.put(hz,GOLD);k.put(hz*(np.sin(an*13)>0),DARK);k.ln(n*(np.abs(z-4.82)<.016));k.put(n*(z>5.42),RED)
+# pont dorsal : évents, liseré, trappes ; dôme vitré
+d=S(4)*(ny>.5);k.put(d*box(ax,.60,.66,e),WHITE,p=1);v=d*(ax<.42)*(z>-1.45)*(z<-.75);k.put(v*(np.sin(z*2*np.pi/.14)>0),(24,26,36));q=np.maximum(ax-.36,np.abs(z-1.15)-.34);k.ln(d*(np.abs(q)<.018));k.put(d*(np.hypot(x,z-1.15)<.20)*(np.hypot(x,z-1.15)>.13),GOLD)
+v=d*(ax<.42)*(z<-2.05)*(z>-2.75);k.ln(v*(np.abs(np.sin(z*np.pi/.24))<.12))
+g=S(5);k.put(g,(18,26,50));k.col+=(g*ss(2.3,2.85,y))[...,None]*np.array([40,70,120],np.float32);k.put(g*((np.abs(x)<.03)|(np.abs(z)<.03)),LIGHT)
+# passerelle : baies éclairées et montants, bande d'équipe
+k.put(S(6)*box(y,-.98,-.86,e)*(ax>.4),t=1);k.put(S(6)*(ny<-.6)*(np.abs(z+.2)<1.2)*(ax<.55)*(np.sin(z*2*np.pi/.5)>.75),GOLD)
+w=S(7);k.put(w,(40,90,110),g=1);k.put(w*(np.abs(np.sin((an+.4)*9))<.16),DARK);k.put(w*((y>-.90)|(y<-1.25)),DARK)
+# casemates, hélices carénées, ailerons, tuyères, canons, feux
+k.put(S(9)*box(z,.42,.56,e),WHITE,p=1);k.ln(S(9)*(np.abs(z-.18)<.014))
+cz=np.where(z>0,3.0,-3.0);ta=np.arctan2(z-cz,ax-4.85);rr=np.hypot(z-cz,ax-4.85);u=S(10);sg=np.abs(((ta/np.pi*2+.5)%1)-.5)<.17;k.put(u*soft(sg,1)*(rr>1.33),t=1);k.put(u*(rr<1.33),DARK);k.ln(u*(np.abs(np.abs(((ta/np.pi*2+.5)%1)-.5)-.19)<.008));k.ln(u*(np.abs(y-Y0)<.012)*(rr>1.55))
+f=S(13);rf=np.hypot(x,y-Y0);k.put(f*(rf>2.35),WHITE,p=1);k.put(f*box(rf,2.08,2.20,e),WHITE,p=1);k.ln(f*(np.abs(z+5.0-(rf-1.7)*-.35)<.014))
+k.put(S(14)*(z<-5.94),(40,70,80),g=1);k.put(S(14)*box(z,-5.42,-5.30,e),(112,120,142));k.put(S(8)*(ax<.6)*(z>3.48),GUN);k.put(S(8)*(ax>3)*(z>2.29),GUN);k.put(S(15),RED,l=1)
+k.save((0,0,1),edge=(.5,.9))

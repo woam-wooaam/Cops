@@ -36,8 +36,8 @@ const ok=(cond,name,info)=>{console.log(`${cond?'OK  ':'ÉCHEC'} ${name}${info!=
     await pg.goto(URL);await pg.waitForFunction(()=>window.G&&G.Assault&&G.Maps&&G.ready,null,{timeout:15000});
     ok(!!G_model(await pg.evaluate(()=>!!(G.models.robot&&G.models.robot.mats.length>=2))),'modèle 3D du robot chargé');
     ok(true,'chargement');
-    const um=await pg.evaluate(()=>['tank','heavy','heli'].map(k=>{const m=G.models[k];return m&&[0,1,2,3].every(t=>m.mats[t]&&m.mats[t].map&&m.mats[t].map.image.width===1024)&&(m.geo||(m.tur.index.count>300&&m.hull)).index.count>3000;}));
-    ok(um.every(Boolean),'chars et hélico : modèles, textures et 4 couleurs',um);
+    const um=await pg.evaluate(()=>['tank','heavy','heli','fort','car'].map(k=>{const m=G.models[k];return m&&[0,1,2,3].every(t=>m.mats[t]&&m.mats[t].map&&m.mats[t].map.image.width===1024)&&(m.geo||(m.tur.index.count>300&&m.hull)).index.count>2500;}));
+    ok(um.every(Boolean),'véhicules : modèles, textures et 4 couleurs',um);
 
     for(const map of['secteur','port','collines']){
       const r=await pg.evaluate(m=>{

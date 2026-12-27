@@ -425,6 +425,12 @@ function makeUnit(id,type,team,x,z){
     u.shadow=G.makeShadow(4);g.add(u.shadow);hpBar(u,3,2.8);}
   }else{ // zeppelin : dirigeable dodu, nacelle, 4 rotors carénés
     const b=new THREE.Group();g.add(b);u.body=b;
+    if(G.models.fort){const F=G.models.fort;b.add(new THREE.Mesh(F.geo,F.mats[team]));u.rot=new THREE.Group();b.add(u.rot);
+      for(const sx of[-4.85,4.85])for(const sz of[-3,3]){const r=new THREE.Group();r.position.set(sx,0.5,sz);u.rot.add(r); // hélices : 3 pales et disque de flou
+        cyl(0.2,0.24,0.2,dark,0,0,0,r,10);for(let i=0;i<3;i++){const a=i*TAU/3;part(box(0.3,0.06,1.05),M.gray,Math.sin(a)*0.68,0.02,Math.cos(a)*0.68,r).rotation.y=a;}
+        const d=new THREE.Mesh(discGeo,discMat);d.rotation.x=-Math.PI/2;d.scale.setScalar(0.325);r.add(d);}
+      u.shadow=G.makeShadow(12);g.add(u.shadow);hpBar(u,6,4.8);
+    }else{
     rb(6.8,3.0,9.5,0.55,T.body,0,0.4,0,b);rb(6.9,0.5,9.6,0.6,white,0,0.0,0,b);
     rb(2.8,1.3,3.6,0.4,dark,0,-1.4,0.6,b);rb(2.9,0.4,0.6,0.5,glow,0,-1.15,2.4,b);
     for(const sx of[-1,1]){const fin=rb(0.3,1.8,1.8,0.5,T.body,sx*1.4,1.5,-5.0,b);fin.rotation.z=sx*0.5;}
@@ -432,7 +438,7 @@ function makeUnit(id,type,team,x,z){
     for(const sx of[-4.9,4.9])for(const sz of[-3,3]){const duct=new THREE.Mesh(new THREE.TorusGeometry(1.3,0.32,8,18),M.white);duct.rotation.x=Math.PI/2;duct.position.set(sx,0.4,sz);b.add(duct);
       rb(1.8,0.3,0.5,0.5,dark,sx*0.82,0.4,sz,b);
       const r=new THREE.Group();r.position.set(sx,0.4,sz);u.rot.add(r);rb(2.4,0.06,0.3,0.6,M.gray,0,0,0,r);rb(0.3,0.06,2.4,0.6,M.gray,0,0,0,r);}
-    u.shadow=G.makeShadow(12);g.add(u.shadow);hpBar(u,6,4.2);
+    u.shadow=G.makeShadow(12);g.add(u.shadow);hpBar(u,6,4.2);}
   }
   g.position.set(x,u.y,z);scene.add(g);G.optimize(g,u);return u; // pas d'ombre calculée : ombre ronde (makeShadow), -1 dessin par pièce
 }
@@ -1069,6 +1075,7 @@ function buildLive(c){
     const chev=new THREE.Group();chev.position.y=0.04;g.add(chev);
     for(let i=-1;i<=1;i++){const sh=new THREE.Shape();sh.moveTo(-1.2,0);sh.lineTo(0,1);sh.lineTo(1.2,0);sh.lineTo(1.2,-0.5);sh.lineTo(0,0.5);sh.lineTo(-1.2,-0.5);
       const cm=new THREE.Mesh(new THREE.ShapeGeometry(sh),m);cm.rotation.x=-Math.PI/2;cm.position.z=-i*1.2;chev.add(cm);}
+    G.applyOrder(g);if(gy>0.3)G.raise(g); // couche « sol » : sous les véhicules
     o.mesh=g;o.chev=chev;o.gy=gy;}
   for(const o of barrels){const g=new THREE.Group(),gy=city.groundAt(o.x,o.z);g.position.set(o.x,gy,o.z);S.add(g);
     part(new THREE.CylinderGeometry(0.95,0.95,2.1,12),G.lam(0xd8322a),0,1.05,0,g);part(new THREE.CylinderGeometry(0.98,0.98,0.22,12),M.yellow,0,0.55,0,g);part(new THREE.CylinderGeometry(0.98,0.98,0.22,12),M.yellow,0,1.55,0,g);

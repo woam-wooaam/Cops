@@ -115,23 +115,12 @@ $('pfEq').addEventListener('click',e=>{const b=e.target.closest('.ldb');if(!b)re
   show(s,i);});
 
 /* ---------- peinture, traînée et effet d'élimination ---------- */
-const mats={};
-function paintMat(base,key,i){
-  const id=key+'_'+i;if(mats[id])return mats[id];const P=PAINT[i],src=base.map.image,c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
-  const d=x.getImageData(0,0,c.width,c.height),a=d.data,pr=P.c>>16&255,pg=P.c>>8&255,pb=P.c&255;
-  for(let q=0;q<a.length;q+=4){const r=a[q],g=a[q+1],b=a[q+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/510,dd=(mx-mn)/255;
-    const sat=dd/(1-Math.abs(2*l-1)+0.001);if(dd>=0.12&&sat>=0.3&&l<=0.86||l<0.16)continue; // couleur d'équipe et joints sombres inchangés
-    let k=0.25+l*0.95;if(P.k)k=0.2+Math.pow(l,1.8)*1.35; // métal : plus contrasté
-    a[q]=Math.min(255,pr*k);a[q+1]=Math.min(255,pg*k);a[q+2]=Math.min(255,pb*k);}
-  x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.flipY=false;t.encoding=base.map.encoding;t.anisotropy=4;
-  const m=base.clone();m.map=t;m.skinning=base.skinning;return mats[id]=m;
-}
 const clean=o=>({p:int(o&&o.p,0,PAINT.length-1),t:int(o&&o.t,0,TRAIL.length-1),k:int(o&&o.k,0,KILL.length-1),l:int(o&&o.l,1,999)});
 function dress(pilot,cos){
   const c=pilot.cos=clean(cos),M3=G.models.robot,CM=G.models.car;
   pilot.trail=TRAIL[c.t].c||null;
-  if(M3)pilot.r.mech.traverse(o=>{if(o.isSkinnedMesh)o.material=G.robotMat(pilot.team,PAINT[c.p]);});
-  if(CM)pilot.r.car.traverse(o=>{if(o.geometry===CM.geo)o.material=c.p?paintMat(CM.mats[pilot.team],'c'+pilot.team,c.p):CM.mats[pilot.team];});
+  if(M3)pilot.r.mech.traverse(o=>{if(o.isSkinnedMesh)o.material=G.skinMat('robot',pilot.team,PAINT[c.p]);});
+  if(CM)pilot.r.car.traverse(o=>{if(o.geometry===CM.geo)o.material=G.skinMat('car',pilot.team,PAINT[c.p]);});
 }
 function killFx(fx,x,y,z,k,col){
   const burst=(px,py,pz,n,cols,sp,up,sz)=>{for(let i=0;i<n;i++){const a=Math.random()*6.283,s=R(0.4,1)*sp;fx.spawn(px,py,pz,Math.cos(a)*s,R(0.4,1)*up,Math.sin(a)*s,R(0.6,1)*sz,cols[(Math.random()*cols.length)|0],R(0.8,1.5),true);}};
